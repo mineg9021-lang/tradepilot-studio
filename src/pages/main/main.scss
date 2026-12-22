@@ -754,3 +754,80 @@
     align-items: center;
     justify-content: center;
 }
+
+
+/* TradePilot dark workspace skin — preserves the upstream Blockly and trading logic. */
+.main {
+    background: #0b0b0d;
+    color: #ededed;
+    padding: 0;
+    height: calc(100vh - 14rem);
+
+    @include mobile-or-tablet-screen {
+        height: calc(100vh - 14rem);
+        padding: 0;
+    }
+
+    &__container {
+        background: #0b0b0d;
+
+        .dc-tabs {
+            &__list {
+                background: #151616;
+                border-bottom: 1px solid #25282a;
+
+                @include mobile-or-tablet-screen {
+                    padding: 0.8rem 1.6rem 0;
+                }
+            }
+
+            &__item {
+                color: #b9bec1;
+                background: #151616;
+                border-radius: 1.6rem 1.6rem 0 0;
+                min-height: 6.4rem;
+                padding: 0 2rem;
+
+                &__icon,
+                svg {
+                    color: #b9bec1;
+                }
+            }
+
+            &__active {
+                background: #090a0b;
+                color: #f4f6f7;
+                font-weight: 700;
+            }
+
+            &__active-line {
+                background: #090a0b;
+            }
+
+            &__content {
+                background: #0b0b0d;
+            }
+        }
+    }
+}
+
+.bot-dashboard,
+.main__container,
+.main__container > div,
+.main__container .dc-tabs__content {
+    background-color: #0b0b0d;
+}
+
+@media (max-width: 767px) {
+    .main {
+        height: calc(100vh - 14rem);
+    }
+    .main__container .dc-tabs__item {
+        min-width: 20rem;
+        min-height: 7.2rem;
+        font-size: 1.8rem;
+    }
+    .main__container .dc-tabs__item svg {
+        margin-inline-end: 0.6rem;
+    }
+}
