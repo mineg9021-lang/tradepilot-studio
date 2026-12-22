@@ -92,11 +92,11 @@ const PremiumBots = observer(() => {
                     <span className='premium-bots__pending'>Template · demo validation needed</span>
                 </div>
                 <dl>
-                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake placeholder 1 USD (change it in Bot Builder)</dd></div>
+                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · 1-tick stake; base stake 1 USD; martingale ceiling 8 USD; max 3 consecutive losses</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.entry}</dd></div>
-                    <div><dt>3. Sell conditions</dt><dd>Use the existing Deriv contract sell/check-sell block and settle the open contract.</dd></div>
-                    <div><dt>4. Restart trading conditions</dt><dd>Restart after contract settlement using the strategy's after-purchase block.</dd></div>
-                    <div><dt>Run once at start</dt><dd>Strategy initialization is included where required by the Blockly template.</dd></div>
+                    <div><dt>3. Sell conditions</dt><dd>Deriv check-sell block monitors the open contract and uses the platform's contract settlement.</dd></div>
+                    <div><dt>4. Restart trading conditions</dt><dd>After settlement, restart automatically; martingale doubles after a loss, resets after a win, and resets after 3 consecutive losses.</dd></div>
+                    <div><dt>Run once at start</dt><dd>Initializes base stake, current stake, loss counter and starting direction before trading.</dd></div>
                 </dl>
                 <p className='premium-bots__note'>{bot.detail}</p>
                 {message && <p className='premium-bots__note' role='status'>{message}</p>}
