@@ -46,6 +46,7 @@ import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const Tutorial = lazy(() => import('../tutorials'));
+const PremiumBots = lazy(() => import('../premium-bots/premium-bots'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -78,7 +79,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial'];
+    const hash = ['dashboard', 'bot_builder', 'premium_bots', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -405,6 +406,19 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bot-builder'
                             />
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon height='24px' width='24px' fill='#a98bff' />
+                                        <Localize i18n_default_text='Premium Bots' />
+                                    </>
+                                }
+                                id='id-premium-bots'
+                            >
+                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading Premium Bots...')} />}>
+                                    <PremiumBots />
+                                </Suspense>
+                            </div>
                             <div
                                 label={
                                     <>
