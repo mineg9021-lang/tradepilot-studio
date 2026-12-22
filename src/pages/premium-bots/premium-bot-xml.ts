@@ -1,65 +1,115 @@
-// Premium strategy XML templates. These use Blockly block types already registered by DBot.
-const digitTemplate = (contract: 'DIGITOVER' | 'DIGITUNDER', prediction: number) => `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-digit-root" x="0" y="0">
+// Complete, self-contained Premium Bot XML templates built from registered DBot blocks.
+// Martingale is deliberately capped: base stake 1, maximum stake 8, reset after a win
+// or after three consecutive losses. These values are editable in Blockly.
+const sharedInit = (name: string, direction: string) => `
+  <statement name="INITIALIZATION">
+    <block type="variables_set" id="${name}-base">
+      <field name="VAR">Premium Base Stake</field>
+      <value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value>
+      <next><block type="variables_set" id="${name}-stake">
+        <field name="VAR">Premium Current Stake</field>
+        <value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
+        <next><block type="variables_set" id="${name}-losses">
+          <field name="VAR">Premium Consecutive Losses</field>
+          <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
+          ${direction ? `<next><block type="variables_set" id="${name}-direction"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${direction}</field></block></value></block></next>` : ""}
+        </block></next>
+      </block></next>
+    </block>
+  </statement>`;
+
+const martingaleAfterPurchase = (name: string, alternate: boolean) => `
+  <block type="controls_if" id="${name}-martingale-loss">
+    <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
+    <statement name="DO0">
+      <block type="controls_if" id="${name}-martingale-cap">
+        <value name="IF0"><block type="logic_compare"><field name="OP">LT</field>
+          <value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value>
+          <value name="B"><block type="math_number"><field name="NUM">3</field></block></value>
+        </block></value>
+        <statement name="DO0">
+          <block type="variables_set"><field name="VAR">Premium Current Stake</field>
+            <value name="VALUE"><block type="math_arithmetic"><field name="OP">MIN</field>
+              <value name="A"><block type="math_arithmetic"><field name="OP">MULTIPLY</field>
+                <value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
+                <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
+              </block></value>
+              <value name="B"><block type="math_number"><field name="NUM">8</field></block></value>
+            </block></value>
+            <next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value></block></next>
+          </block>
+        </statement>
+        <statement name="ELSE">
+          <block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
+            <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
+          </block>
+        </statement>
+      </block>
+    </statement>
+    <next>
+      <block type="controls_if" id="${name}-martingale-win">
+        <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
+        <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field>
+          <value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
+          <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
+        </block></statement>
+      </block>
+    </next>
+    ${alternate ? `<next><block type="controls_if" id="${name}-switch-direction">
+      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
+      <statement name="DO0"><block type="controls_if"><mutation else="1"/>
+        <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Direction</field></block></value><value name="B"><block type="text"><field name="TEXT">${alternate === true ? "Call" : "Even"}</field></block></value></block></value>
+        <statement name="DO0"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${alternate === true ? "Put" : "Odd"}</field></block></value></block></statement>
+        <statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${alternate === true ? "Call" : "Even"}</field></block></value></block></statement>
+      </block></statement>
+    </block></next>` : ""}
+    <next><block type="trade_again"/></next>
+  </block>`;
+
+const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "") => `
+<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
+  <block type="trade" id="${id}-root" x="0" y="0">
     <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
-    <field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">overunder</field><field name="TYPE_LIST">${contract}</field>
-    <field name="CANDLEINTERVAL_LIST">60</field>
-    <statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Premium Digit strategy initialized</field></shadow></value></block></statement>
-    <statement name="SUBMARKET"><block type="tradeOptions" id="premium-digit-options">
+    <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field><field name="TYPE_LIST">${contract}</field>
+    <field name="CANDLEINTERVAL_LIST">60</field><field name="RESTARTONERROR">FALSE</field><field name="TIME_MACHINE_ENABLED">FALSE</field>
+    ${sharedInit(id, direction)}
+    <statement name="SUBMARKET"><block type="tradeOptions" id="${id}-trade-options">
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
-      <value name="DURATION"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-      <value name="AMOUNT"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-      <value name="PREDICTION"><shadow type="math_number"><field name="NUM">${prediction}</field></shadow></value>
+      <value name="DURATION"><shadow type="math_number"><field name="NUM">${duration}</field></shadow></value>
+      <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
-  <block type="before_purchase" id="premium-digit-buy" x="0" y="280"><statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${contract}</field></block></statement></block>
-  <block type="during_purchase" id="premium-digit-sell" x="0" y="380"><statement name="DURING_PURCHASE_STACK"><block type="controls_if"><value name="IF0"><block type="check_sell"/></value></block></statement></block>
-  <block type="after_purchase" id="premium-digit-restart" x="0" y="480"><statement name="AFTERPURCHASE_STACK"><block type="trade_again"/></statement></block>
+  <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
+  <block type="during_purchase" id="${id}-during" x="0" y="500">
+    <statement name="DURING_PURCHASE_STACK"><block type="controls_if"><value name="IF0"><block type="check_sell"/></value></block></statement>
+  </block>
+  <block type="after_purchase" id="${id}-after" x="0" y="650">
+    <statement name="AFTERPURCHASE_STACK">${martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
+  </block>
 </xml>`;
 
-const parityXml = `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-parity-root" x="0" y="0"><statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Parity strategy initialized</field></shadow></value></block></statement><statement name="SUBMARKET">
-    <block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Even</field></block></value>
-    <next><block type="market"><field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field><field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">evenodd</field><field name="TYPE_LIST">both</field><field name="CANDLEINTERVAL_LIST">60</field><field name="DURATIONTYPE_LIST">t</field><field name="PAYOUTTYPE_LIST">stake</field><field name="CURRENCY_LIST">USD</field><field name="RESTARTONERROR">FALSE</field>
-      <value name="DURATION"><block type="math_number"><field name="NUM">1</field></block></value><value name="AMOUNT"><block type="math_number"><field name="NUM">1</field></block></value>
-    </block></next></block>
-  </statement></block>
-  <block type="before_purchase" id="premium-parity-buy" x="0" y="280"><statement name="BEFOREPURCHASE_STACK">
-    <block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Type</field></block></value><value name="B"><block type="text"><field name="TEXT">Even</field></block></value></block></value>
-    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement><statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
-  </block></statement></block>
-  <block type="after_purchase" id="premium-parity-restart" x="0" y="460"><statement name="AFTERPURCHASE_STACK">
-    <block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Type</field></block></value><value name="B"><block type="text"><field name="TEXT">Even</field></block></value></block></value>
-    <statement name="DO0"><block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Odd</field></block></value></block></statement>
-    <statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Even</field></block></value></block></statement>
-    <next><block type="trade_again"/></next>
-  </block></statement></block>
-</xml>`;
+const choose = (variable: string, first: string, second: string, firstPurchase: string, secondPurchase: string) => `
+<block type="controls_if"><mutation else="1"/>
+  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">${variable}</field></block></value><value name="B"><block type="text"><field name="TEXT">${first}</field></block></value></block></value>
+  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">${firstPurchase}</field></block></statement>
+  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
+</block>`;
 
-const callPutXml = (duration: number) => `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-rise-root" x="0" y="0"><statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Rise Fall strategy initialized</field></shadow></value></block></statement><statement name="SUBMARKET">
-    <block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Call</field></block></value>
-    <next><block type="market"><field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field><field name="TRADETYPECAT_LIST">callput</field><field name="TRADETYPE_LIST">risefall</field><field name="TYPE_LIST">both</field><field name="CANDLEINTERVAL_LIST">60</field><field name="DURATIONTYPE_LIST">t</field><field name="PAYOUTTYPE_LIST">stake</field><field name="CURRENCY_LIST">USD</field><field name="RESTARTONERROR">FALSE</field>
-      <value name="DURATION"><block type="math_number"><field name="NUM">${duration}</field></block></value><value name="AMOUNT"><block type="math_number"><field name="NUM">1</field></block></value>
-    </block></next></block>
-  </statement></block>
-  <block type="before_purchase" id="premium-rise-buy" x="0" y="280"><statement name="BEFOREPURCHASE_STACK">
-    <block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Type</field></block></value><value name="B"><block type="text"><field name="TEXT">Call</field></block></value></block></value>
-    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">CALL</field></block></statement><statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">PUT</field></block></statement>
-  </block></statement></block>
-  <block type="after_purchase" id="premium-rise-restart" x="0" y="460"><statement name="AFTERPURCHASE_STACK">
-    <block type="controls_if"><mutation else="1"/><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
-    <statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Type</field></block></value><value name="B"><block type="text"><field name="TEXT">Call</field></block></value></block></value>
-      <statement name="DO0"><block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Put</field></block></value></block></statement>
-      <statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Call</field></block></value></block></statement>
-    </block></statement><next><block type="trade_again"/></next>
-  </block></statement></block>
-</xml>`;
+const digitOver = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1,
+  '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>');
+const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
+  `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`);
+const parity = botXml("premium-parity", "digits", "evenodd", "both", 1,
+  choose("Contract Direction", "Even", "Odd", "DIGITEVEN", "DIGITODD"), "Even");
+const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
+  choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
+const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
+  choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-    'over-two': digitTemplate('DIGITOVER', 2),
-    'loss-under-seven': digitTemplate('DIGITUNDER', 7),
-    'parity-ai': parityXml,
-    'only-up-down': callPutXml(2),
-    'rise-fall': callPutXml(1),
+  "over-two": digitOver,
+  "loss-under-seven": lossUnderSeven,
+  "parity-ai": parity,
+  "only-up-down": onlyUpDown,
+  "rise-fall": riseFall,
 };
