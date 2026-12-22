@@ -18,55 +18,18 @@ const sharedInit = (name: string, direction: string) => `
     </block>
   </statement>`;
 
-const martingaleAfterPurchase = (name: string, alternate: boolean) => `
-  <block type="controls_if" id="${name}-martingale-loss">
-    <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
-    <statement name="DO0">
-      <block type="controls_if" id="${name}-martingale-cap">
-        <value name="IF0"><block type="logic_compare"><field name="OP">LT</field>
-          <value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value>
-          <value name="B"><block type="math_number"><field name="NUM">3</field></block></value>
-        </block></value>
-        <statement name="DO0">
-          <block type="variables_set"><field name="VAR">Premium Current Stake</field>
-            <value name="VALUE"><block type="math_arithmetic"><field name="OP">MIN</field>
-              <value name="A"><block type="math_arithmetic"><field name="OP">MULTIPLY</field>
-                <value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
-                <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
-              </block></value>
-              <value name="B"><block type="math_number"><field name="NUM">8</field></block></value>
-            </block></value>
-            <next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value></block></next>
-          </block>
-        </statement>
-        <statement name="ELSE">
-          <block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
-            <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
-          </block>
-        </statement>
-      </block>
-    </statement>
-    <next>
-      <block type="controls_if" id="${name}-martingale-win">
-        <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
-        <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field>
-          <value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
-          <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
-        </block></statement>
-      </block>
-    </next>
-    ${alternate ? `<next><block type="controls_if" id="${name}-switch-direction">
-      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
-      <statement name="DO0"><block type="controls_if"><mutation else="1"/>
-        <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Direction</field></block></value><value name="B"><block type="text"><field name="TEXT">${alternate === true ? "Call" : "Even"}</field></block></value></block></value>
-        <statement name="DO0"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${alternate === true ? "Put" : "Odd"}</field></block></value></block></statement>
-        <statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${alternate === true ? "Call" : "Even"}</field></block></value></block></statement>
-      </block></statement>
-    </block></next>` : ""}
-    <next><block type="trade_again"/></next>
-  </block>`;
-
-const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "") => `
+const martingaleAfterPurchase = (name: string, alternate: boolean) =>
+  '<block type="controls_if" id="' + name + '-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>' +
+  '<statement name="DO0"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value><value name="B"><block type="math_number"><field name="NUM">3</field></block></value></block></value>' +
+  '<statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">4</field></block></value></block></value>' +
+  '<statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">2</field></block></value></block></value></block></statement>' +
+  '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_number"><field name="NUM">8</field></block></value></block></statement>' +
+  '<next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value></block></next></block></statement>' +
+  '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value><next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next></block></statement></block></statement>' +
+  '<next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value><statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value><next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next></block></statement>' +
+  (alternate ? '<next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value><statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Direction</field></block></value><value name="B"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Even' : 'Call') + '</field></block></value></block></value><statement name="DO0"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Odd' : 'Put') + '</field></block></value></block></statement><statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Even' : 'Call') + '</field></block></value></block></statement></block></statement></block></next>' : '') +
+  '<next><block type="trade_again"/></next></block></next></block>';
+const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
   <block type="trade" id="${id}-root" x="0" y="0">
     <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
@@ -76,6 +39,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
     <statement name="SUBMARKET"><block type="tradeOptions" id="${id}-trade-options">
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
       <value name="DURATION"><shadow type="math_number"><field name="NUM">${duration}</field></shadow></value>
+      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number"><field name="NUM">${prediction}</field></shadow></value>`}
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
@@ -96,7 +60,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 </block>`;
 
 const digitOver = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1,
-  '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>');
+  '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 2);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`);
 const parity = botXml("premium-parity", "digits", "evenodd", "both", 1,
