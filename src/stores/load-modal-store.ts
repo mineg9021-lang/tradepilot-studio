@@ -47,6 +47,7 @@ export default class LoadModalStore {
             getSelectedStrategyID: action.bound,
             refreshStrategies: action.bound,
             loadStrategyToBuilder: action.bound,
+            loadPremiumBotStrategy: action.bound,
             refreshStrategiesTheme: action.bound,
             handleFileChange: action.bound,
             loadFileFromRecent: action.bound,
@@ -286,6 +287,24 @@ export default class LoadModalStore {
             window.Blockly.Xml.domToWorkspace(window.Blockly.utils.xml.textToDom(workspace.cached_xml.main), workspace);
             window.Blockly.derivWorkspace.strategy_to_load = workspace.cached_xml.main;
         }
+    };
+
+    loadPremiumBotStrategy = async (xml: string, file_name: string) => {
+        const workspace = window.Blockly?.derivWorkspace;
+        if (!workspace) {
+            throw new Error(localize('Bot Builder is still loading. Please try again.'));
+        }
+        await load({
+            block_string: xml,
+            file_name,
+            strategy_id: null,
+            workspace,
+            from: save_types.UNSAVED,
+            drop_event: {},
+            showIncompatibleStrategyDialog: false,
+            show_snackbar: true,
+        });
+        workspace.strategy_to_load = xml;
     };
 
     loadStrategyToBuilder = async (strategy: TStrategy, is_show_notification: boolean = true) => {
