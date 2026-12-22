@@ -192,6 +192,24 @@ export default class RunPanelStore {
          */
         if (is_ios || isSafari()) this.preloadAudio();
 
+        // Ask for a realised session-profit target before starting this run.
+        const savedTarget = window.localStorage.getItem('tradepilot.sessionProfitTarget') || '';
+        const targetInput = window.prompt(
+            'Session profit target (account currency). Leave blank to run without a target:',
+            savedTarget
+        );
+        if (targetInput === null) return;
+        const target = targetInput.trim() === '' ? 0 : Number(targetInput);
+        if (!Number.isFinite(target) || target < 0) {
+            botNotification(localize('Please enter a valid positive profit target.'));
+            return;
+        }
+        if (target > 0) {
+            window.localStorage.setItem('tradepilot.sessionProfitTarget', String(target));
+        } else {
+            window.localStorage.removeItem('tradepilot.sessionProfitTarget');
+        }
+
         this.registerBotListeners();
 
         if (!this.dbot.shouldRunBot()) {
@@ -454,6 +472,7 @@ export default class RunPanelStore {
         observer.register('bot.stop_button_click', this.onStopBotClick);
         observer.register('Error', this.onError);
         observer.register('bot.setPurchaseInProgress', this.SetpurchaseInProgress);
+        observer.register('bot.profit_target_reached', this.onProfitTargetReached);
     };
 
     SetpurchaseInProgress = () => {
@@ -519,6 +538,16 @@ export default class RunPanelStore {
         // prevent new version update
         const ignore_new_version = new Event('IgnorePWAUpdate');
         document.dispatchEvent(ignore_new_version);
+    };
+
+    onProfitTargetReached = ({ profit, target, currency, contract }: any) => {
+        // Stop the strategy from placing any further contracts once realised profit reaches target.
+        this.stopBot();
+        const market = contract?.underlying || contract?.symbol || 'Deriv market';
+        const contractType = contract?.contract_type || 'Contract';
+        botNotification(
+            `Congratulations 🎊 Session profit target reached! Profit: ${Number(profit).toFixed(2)} ${currency}. Target: ${Number(target).toFixed(2)} ${currency}. Market: ${market}. Type: ${contractType}.`
+        );
     };
 
     onBotSellEvent = () => {
@@ -749,6 +778,7 @@ export default class RunPanelStore {
         observer.unregisterAll('bot.contract');
         observer.unregisterAll('Error');
         observer.unregisterAll('bot.setPurchaseInProgress');
+        observer.unregisterAll('bot.profit_target_reached');
     };
 
     setContractStage = (contract_stage: TContractStage) => {

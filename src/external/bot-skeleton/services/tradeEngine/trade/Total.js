@@ -67,6 +67,25 @@ export default Engine =>
             });
 
             log(win ? LogTypes.PROFIT : LogTypes.LOST, { currency, profit });
+
+            // Stop this bot after its realised session profit reaches the user's target.
+            // The target is configured by the Run panel and is never inferred from open P/L.
+            const target = Number(window.localStorage?.getItem('tradepilot.sessionProfitTarget'));
+            if (
+                Number.isFinite(target) &&
+                target > 0 &&
+                this.sessionProfit >= target &&
+                !this.profitTargetReached
+            ) {
+                this.profitTargetReached = true;
+                globalObserver.emit('bot.profit_target_reached', {
+                    profit: this.sessionProfit,
+                    target,
+                    currency,
+                    contract,
+                    totalRuns: accountStat.totalRuns,
+                });
+            }
         }
 
         updateAndReturnTotalRuns() {
