@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tradepilot-studio",
+  "account_id": "14ca3e7b2af32373c6548b774a682a9f",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
