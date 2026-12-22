@@ -4,6 +4,7 @@ const digitTemplate = (contract: 'DIGITOVER' | 'DIGITUNDER', prediction: number)
     <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
     <field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">overunder</field><field name="TYPE_LIST">${contract}</field>
     <field name="CANDLEINTERVAL_LIST">60</field>
+    <statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Premium Digit strategy initialized</field></shadow></value></block></statement>
     <statement name="SUBMARKET"><block type="tradeOptions" id="premium-digit-options">
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
       <value name="DURATION"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
@@ -17,7 +18,7 @@ const digitTemplate = (contract: 'DIGITOVER' | 'DIGITUNDER', prediction: number)
 </xml>`;
 
 const parityXml = `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-parity-root" x="0" y="0"><statement name="SUBMARKET">
+  <block type="trade" id="premium-parity-root" x="0" y="0"><statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Parity strategy initialized</field></shadow></value></block></statement><statement name="SUBMARKET">
     <block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Even</field></block></value>
     <next><block type="market"><field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field><field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">evenodd</field><field name="TYPE_LIST">both</field><field name="CANDLEINTERVAL_LIST">60</field><field name="DURATIONTYPE_LIST">t</field><field name="PAYOUTTYPE_LIST">stake</field><field name="CURRENCY_LIST">USD</field><field name="RESTARTONERROR">FALSE</field>
       <value name="DURATION"><block type="math_number"><field name="NUM">1</field></block></value><value name="AMOUNT"><block type="math_number"><field name="NUM">1</field></block></value>
@@ -36,7 +37,7 @@ const parityXml = `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
 </xml>`;
 
 const callPutXml = (duration: number) => `<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-rise-root" x="0" y="0"><statement name="SUBMARKET">
+  <block type="trade" id="premium-rise-root" x="0" y="0"><statement name="INITIALIZATION"><block type="notify"><field name="NOTIFICATION_TYPE">info</field><value name="MESSAGE"><shadow type="text"><field name="TEXT">Rise Fall strategy initialized</field></shadow></value></block></statement><statement name="SUBMARKET">
     <block type="variables_set"><field name="VAR">Contract Type</field><value name="VALUE"><block type="text"><field name="TEXT">Call</field></block></value>
     <next><block type="market"><field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field><field name="TRADETYPECAT_LIST">callput</field><field name="TRADETYPE_LIST">risefall</field><field name="TYPE_LIST">both</field><field name="CANDLEINTERVAL_LIST">60</field><field name="DURATIONTYPE_LIST">t</field><field name="PAYOUTTYPE_LIST">stake</field><field name="CURRENCY_LIST">USD</field><field name="RESTARTONERROR">FALSE</field>
       <value name="DURATION"><block type="math_number"><field name="NUM">${duration}</field></block></value><value name="AMOUNT"><block type="math_number"><field name="NUM">1</field></block></value>
