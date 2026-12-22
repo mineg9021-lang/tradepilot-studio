@@ -62,7 +62,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 const digitOver = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1,
   '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 2);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
-  `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`);
+  `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
 const parity = botXml("premium-parity", "digits", "evenodd", "both", 1,
   choose("Contract Direction", "Even", "Odd", "DIGITEVEN", "DIGITODD"), "Even");
 const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
