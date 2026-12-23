@@ -51,21 +51,31 @@ const BotBuilder = observer(() => {
             lastUnderSevenJournalUpdate = now;
             journal.upsertTradePilotAnalysisMessage(message);
         };
-        const activePremiumBot = (() => {
+        const getActivePremiumBot = () => {
             try { return JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null'); }
             catch { return null; }
-        })();
-        if (activePremiumBot?.id === 'loss-under-seven') {
+        };
+        const startUnderSevenWaitingTimer = () => {
+            if (getActivePremiumBot()?.id !== 'loss-under-seven') return;
+            if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
+            lastUnderSevenJournalUpdate = 0;
+            updateUnderSevenStatus('Under 7: connecting to the live R_100 feed. Waiting for a fresh tick before evaluating the last-digit-9 purchase condition.');
             underSevenWaitingTimer = window.setTimeout(() => {
-                if (!disposed) updateUnderSevenStatus('Under 7: waiting for the live R_100 tick feed. Check that Deriv is connected; the bot will not submit a trade until its last-digit-9 condition is met.');
+                if (!disposed) {
+                    lastUnderSevenJournalUpdate = 0;
+                    updateUnderSevenStatus('Under 7: no live R_100 tick has arrived yet. Check the Deriv connection; no trade will be submitted without a fresh qualifying digit.');
+                }
             }, 12000);
-        }
+        };
+        const handlePremiumBotSelected = () => startUnderSevenWaitingTimer();
+        window.addEventListener('tradepilot:premium-bot-selected', handlePremiumBotSelected);
+        startUnderSevenWaitingTimer();
         const subscription = connectionStatus$.subscribe(status => {
             if (status === CONNECTION_STATUS.OPENED && !startInFlight) {
                 startInFlight = true;
                 void sniperDigitFetchingEngine
                     .start('R_100', signal => {
-                        if (disposed || activePremiumBot?.id !== 'loss-under-seven') return;
+                        if (disposed || getActivePremiumBot()?.id !== 'loss-under-seven') return;
                         if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
                         const lastDigit = signal.lastDigits[signal.lastDigits.length - 1];
                         const message = lastDigit === 9
@@ -86,6 +96,7 @@ const BotBuilder = observer(() => {
         return () => {
             disposed = true;
             if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
+            window.removeEventListener('tradepilot:premium-bot-selected', handlePremiumBotSelected);
             subscription.unsubscribe();
             void sniperDigitFetchingEngine.stop();
         };
