@@ -35,10 +35,14 @@ window.Blockly.Blocks.trade_again = {
 };
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = () => {
-    const code = `
-        Bot.isTradeAgain(true);\n
-        return true;\n
+    // Stop at the XML restart boundary if the session profit target has been reached.
+    // Returning false exits BinaryBotPrivateAfterPurchase before another purchase cycle.
+    return `
+        if (Bot.isTradePilotStopRequested && Bot.isTradePilotStopRequested()) {
+            Bot.isTradeAgain(false);
+            return false;
+        }
+        Bot.isTradeAgain(true);
+        return true;
     `;
-
-    return code;
 };
