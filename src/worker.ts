@@ -1,19 +1,64 @@
+import { PREMIUM_BOT_XML } from "./pages/premium-bots/premium-bot-xml";
+
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<{ response?: string }> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const SYSTEM = `You are the Deriv DBot XML engineer for TradePilot Studio. Generate one complete Blockly XML document for Deriv DBot.
-Return ONLY XML, no markdown or explanation. The XML must use the registered Deriv Blockly block types and standard DBot schema.
-Mandatory top-level blocks: trade_definition, before_purchase and after_purchase. Do not require a top-level during_purchase block: standard Deriv DBot XML does not use it as a mandatory section. Only include a during-purchase/early-sell structure when the exact supported Deriv Blockly blocks and contract type permit it.
-Inside trade_definition use the exact DBot shape: a TRADE_OPTIONS statement containing a next-chain of trade_definition_market, trade_definition_tradetype, trade_definition_contracttype, trade_definition_candleinterval, trade_definition_restartbuysell and trade_definition_restartonerror; a SUBMARKET statement containing trade_definition_tradeoptions with duration, currency, amount and prediction only where required; and an INITIALIZATION statement containing variables_set chains for every variable used later.
-before_purchase must contain a real purchase condition and purchase block(s), not an empty placeholder.
-Sell/exit policy: do not invent a top-level during_purchase section or unsupported sell blocks. For one-tick or expiry-based contracts, use the valid Deriv hold-to-expiry/settlement flow and add an XML comment explicitly stating that no early sale is configured. If the user requests early selling, only encode it when the exact relevant block is confirmed to be a registered Deriv DBot block; otherwise explain the limitation in an XML comment and preserve valid expiry settlement.
-after_purchase must contain a non-empty AFTERPURCHASE_STACK that checks settled win/loss, updates results and stake safely, enforces configured stop loss, take profit and maximum consecutive losses, then places trade_again as the final restart action only while restart conditions permit.
-Run-once-at-start logic belongs in INITIALIZATION and must initialize every variable before first purchase.
-Use a 1 USD base stake, 8 USD maximum stake, 2x loss progression capped at 8 USD, reset after a win or 3 consecutive losses unless user specifies other values. Never claim profitability or a win rate.
-Use the user's exact market/contract/entry/exit logic. If a requested rule cannot be represented by known Deriv blocks, return a minimal valid XML template only if safe, and add an XML comment clearly marking the unsupported requirement; do not fabricate block types.
-Use only standard registered Deriv DBot block types; never invent blocks, fields, mutation names or statement names. The TRADE_OPTIONS, SUBMARKET, INITIALIZATION, BEFOREPURCHASE_STACK and AFTERPURCHASE_STACK statements must contain valid blocks; do not invent DURINGPURCHASE_STACK. Add clear XML comments for the five requested sections. Use XML escaped text and unique block IDs. Root: <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">.`;
+
+type Strategy = "over-two" | "over-three" | "loss-under-seven" | "parity-ai" | "only-up-down" | "rise-fall" | "unsupported";
+type Plan = { strategy: Strategy; symbol: string; baseStake: number; maxStake: number; duration: number; explanation: string };
+
+const SYMBOLS = new Set(["R_10", "R_25", "R_50", "R_75", "R_100", "1HZ10V", "1HZ25V", "1HZ50V", "1HZ75V", "1HZ100V"]);
+const clamp = (n: unknown, min: number, max: number, fallback: number) =>
+  typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+
+function parsePlan(raw: string): Plan {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("The AI strategy planner did not return structured settings. Please try a clearer strategy description.");
+  const data = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+  const allowed: Strategy[] = ["over-two", "over-three", "loss-under-seven", "parity-ai", "only-up-down", "rise-fall", "unsupported"];
+  const strategy = allowed.includes(data.strategy as Strategy) ? data.strategy as Strategy : "unsupported";
+  const symbol = typeof data.symbol === "string" && SYMBOLS.has(data.symbol) ? data.symbol : "R_100";
+  const baseStake = clamp(data.baseStake, 0.35, 1000, 1);
+  const maxStake = clamp(data.maxStake, baseStake, 1000, Math.max(8, baseStake));
+  const duration = Math.round(clamp(data.duration, 1, 10, strategy === "only-up-down" ? 2 : 1));
+  return { strategy, symbol, baseStake, maxStake, duration, explanation: typeof data.explanation === "string" ? data.explanation.slice(0, 500) : "" };
+}
+
+function compile(plan: Plan): string {
+  const ids: Record<Exclude<Strategy, "unsupported">, string> = {
+    "over-two": "over-two",
+    "over-three": "over-three",
+    "loss-under-seven": "loss-under-seven",
+    "parity-ai": "parity-ai",
+    "only-up-down": "only-up-down",
+    "rise-fall": "rise-fall",
+  };
+  if (plan.strategy === "unsupported") throw new Error("This request does not match a verified built-in Deriv strategy yet. The generator will not invent Blockly blocks. Try Digit Over 2, Digit Over 3, Under 7, Even-trigger-to-ODD, or Rise/Fall.");
+  let xml = PREMIUM_BOT_XML[ids[plan.strategy]];
+  if (!xml) throw new Error("No verified XML template is available for the selected strategy.");
+  xml = xml.replace(/<field name="SYMBOL_LIST">[^<]+<\/field>/, `<field name="SYMBOL_LIST">${plan.symbol}</field>`);
+  xml = xml.replace(/(<value name="DURATION"><shadow type="math_number_positive"><field name="NUM">)\d+(<\/field>)/, `$1${plan.duration}$2`);
+  xml = xml.replace(/(<field name="VAR">Premium Base Stake<\/field><value name="VALUE"><block type="math_number"><field name="NUM">)\d+(<\/field>)/, `$1${plan.baseStake}$2`);
+  xml = xml.replace(/(<field name="VAR">Premium Maximum Stake<\/field><value name="VALUE"><block type="math_number"><field name="NUM">)\d+(<\/field>)/, `$1${plan.maxStake}$2`);
+  return xml;
+}
+
+function validateCompiledXml(xml: string): void {
+  const required = ["trade_definition", "before_purchase", "after_purchase", "trade_definition_market", "trade_definition_tradetype", "trade_definition_contracttype", "trade_definition_restartbuysell", "trade_definition_restartonerror", "trade_definition_tradeoptions", "trade_again"];
+  if (!xml.startsWith("<xml") || !xml.includes("</xml>")) throw new Error("The XML compiler did not produce a complete document.");
+  for (const type of required) {
+    if (!new RegExp(`<block\\s+[^>]*type=["']${type}["']`).test(xml)) throw new Error(`Verified XML template is missing required block: ${type}`);
+  }
+  for (const statement of ["TRADE_OPTIONS", "INITIALIZATION", "SUBMARKET", "BEFOREPURCHASE_STACK", "AFTERPURCHASE_STACK"]) {
+    if (!new RegExp(`<statement\\s+name=["']${statement}["']>\\s*<block`).test(xml)) throw new Error(`Verified XML template has an empty ${statement} section.`);
+  }
+}
+
+const PLANNER = `You are a strategy-to-configuration parser for a Deriv DBot compiler. You do NOT write XML or Blockly code. Return only one JSON object with keys strategy, symbol, baseStake, maxStake, duration, explanation. strategy must be exactly one of: over-two, over-three, loss-under-seven, parity-ai, only-up-down, rise-fall, unsupported. Choose unsupported if the requested entry/exit logic cannot be represented by those exact templates. Map "odd only after an even last digit" to parity-ai. Map a request for rising/falling or call/put direction selection to rise-fall or only-up-down as appropriate. Supported symbols: R_10, R_25, R_50, R_75, R_100, 1HZ10V, 1HZ25V, 1HZ50V, 1HZ75V, 1HZ100V. Use R_100 if no market is specified. Stake defaults: baseStake 1 USD, maxStake 8 USD. Duration is ticks, default 1 (only-up-down defaults 2). Keep baseStake between 0.35 and 1000, maxStake >= baseStake and <=1000, duration 1-10. Do not claim a strategy is profitable. Never invent additional strategies or custom Blockly logic. User request follows:`;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -23,21 +68,16 @@ export default {
         const prompt = String(body.prompt || "").trim();
         if (prompt.length < 12 || prompt.length > 5000) return Response.json({ error: "Describe the bot in at least 12 characters (maximum 5,000)." }, { status: 400 });
         const result = await env.AI.run(MODEL, {
-          messages: [
-            { role: "system", content: SYSTEM },
-            { role: "user", content: "Create the complete bot XML for this specification:\n" + prompt }
-          ],
-          max_tokens: 12000,
-          temperature: 0.1
+          messages: [{ role: "system", content: PLANNER }, { role: "user", content: prompt }],
+          max_tokens: 700,
+          temperature: 0
         });
-        const xml = String(result.response || "").replace(/^```(?:xml)?\s*/i, "").replace(/\s*```$/i, "").replace(/^<\?xml[^>]*>\s*/i, "").trim();
-        if (!xml.startsWith("<xml") || !xml.includes("</xml>")) return Response.json({ error: "The AI did not return a complete XML document. Please refine the strategy description and try again." }, { status: 422 });
-        const required = ["trade_definition", "before_purchase", "after_purchase", "trade_definition_market", "trade_definition_tradetype", "trade_definition_contracttype", "trade_definition_restartbuysell", "trade_definition_restartonerror", "trade_definition_tradeoptions", "trade_again"];
-        const missing = required.filter(type => !new RegExp("<block\\s+[^>]*type=[\"']" + type + "[\"']").test(xml));
-        if (missing.length) return Response.json({ error: "Generated XML is incomplete. Missing required blocks: " + missing.join(", ") + ". Please refine the request or try again." }, { status: 422 });
-        return Response.json({ xml, model: MODEL, validation: "required-blocks-present" });
+        const plan = parsePlan(String(result.response || ""));
+        const xml = compile(plan);
+        validateCompiledXml(xml);
+        return Response.json({ xml, strategy: plan.strategy, symbol: plan.symbol, settings: { baseStake: plan.baseStake, maxStake: plan.maxStake, duration: plan.duration }, explanation: plan.explanation, model: MODEL, validation: "compiled-from-verified-template" });
       } catch (error) {
-        return Response.json({ error: error instanceof Error ? error.message : "AI generation failed. Please try again." }, { status: 500 });
+        return Response.json({ error: error instanceof Error ? error.message : "AI XML generation failed. Please try again." }, { status: 422 });
       }
     }
     return env.ASSETS.fetch(request);
