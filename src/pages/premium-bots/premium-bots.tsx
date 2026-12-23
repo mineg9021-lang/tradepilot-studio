@@ -22,11 +22,11 @@ type BotProfile = {
 const BOTS: BotProfile[] = [
     {
         id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over 2 · standard one-tick Deriv purchase with prediction 2.'
-        purchase: 'The XML contains Deriv’s standard mandatory Purchase block for DIGITOVER with prediction 2. No 80% filter or parity/digit switching is applied.'
+        entry: 'Digit Over 2 · standard one-tick Deriv purchase with prediction 2.',
+        purchase: 'The XML contains Deriv’s standard mandatory Purchase block for DIGITOVER with prediction 2. No 80% filter or parity/digit switching is applied.',
         sell: 'Hold the one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
         restart: 'After Deriv settles the one-tick contract, update the result and apply the configured capped stake controls before checking the next eligible signal.',
-        detail: 'Digit Over 2 wins when the expiry digit is 3–9. The standard Deriv purchase block is retained; a one-tick contract settles at expiry.'
+        detail: 'Digit Over 2 wins when the expiry digit is 3–9. The standard Deriv purchase block is retained; a one-tick contract settles at expiry.',
     },
     {
         id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
@@ -38,11 +38,11 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
-        entry: 'Digit Under 7 · waits for the live last digit to equal 9 before submitting its one-tick contract.'
-        purchase: 'The XML checks the live last digit. If it is 9, the standard Purchase block submits Digit Under 7; otherwise it waits without placing a trade.'
+        entry: 'Digit Under 7 · waits for the live last digit to equal 9 before submitting its one-tick contract.',
+        purchase: 'The XML checks the live last digit. If it is 9, the standard Purchase block submits Digit Under 7; otherwise it waits without placing a trade.',
         sell: 'Hold the one-tick contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
         restart: 'After settlement, update the loss counter and capped stake progression. The next Under 7 entry still needs a verified previous-loss flag before it can match the requested rule.',
-        detail: 'The bot waits for a last digit of 9 instead of continuously analyzing without a visible trigger. The previous-loss-only switch is not yet implemented in this template.'
+        detail: 'The bot waits for a last digit of 9 instead of continuously analyzing without a visible trigger. The previous-loss-only switch is not yet implemented in this template.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
