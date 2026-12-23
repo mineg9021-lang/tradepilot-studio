@@ -111,6 +111,8 @@ export default class RunPanelStore {
     show_bot_stop_message = false;
     is_contract_buying_in_progress = false;
     is_profit_target_reached = false;
+    sessionRealizedProfit = 0;
+    profitTargetContractIds = new Set<string>();
 
     run_id = '';
     onOkButtonClick: (() => void) | null = null;
@@ -213,6 +215,8 @@ export default class RunPanelStore {
         }
 
         this.is_profit_target_reached = false;
+        this.sessionRealizedProfit = 0;
+        this.profitTargetContractIds.clear();
         if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
         this.registerBotListeners();
 
@@ -733,10 +737,33 @@ export default class RunPanelStore {
         observer.emit('statistics.clear');
     };
 
-    onBotContractEvent = (data: { is_sold?: boolean }) => {
+    onBotContractEvent = (data: any) => {
         if (data?.is_sold) {
             this.is_sell_requested = false;
             this.setContractStage(contract_stages.CONTRACT_CLOSED);
+
+            // Count each settled contract once. The broadcast is emitted by the
+            // Deriv open-contract stream, so this covers XML and ordinary Blockly bots.
+            const contractKey = String(
+                data.contract_id ?? data.transaction_ids?.sell ?? data.transaction_ids?.buy ?? ''
+            );
+            if (contractKey && !this.profitTargetContractIds.has(contractKey)) {
+                this.profitTargetContractIds.add(contractKey);
+                this.sessionRealizedProfit += Number(data.profit) || 0;
+                const target = Number(window.localStorage.getItem('tradepilot.sessionProfitTarget') || 0);
+                if (
+                    target > 0 &&
+                    this.sessionRealizedProfit >= target &&
+                    !this.is_profit_target_reached
+                ) {
+                    observer.emit('bot.profit_target_reached', {
+                        profit: this.sessionRealizedProfit,
+                        target,
+                        currency: data.currency || this.core.client.currency || '',
+                        contract: data,
+                    });
+                }
+            }
         }
     };
 
