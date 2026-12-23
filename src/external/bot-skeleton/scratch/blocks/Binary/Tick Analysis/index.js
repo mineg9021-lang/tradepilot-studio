@@ -12,3 +12,4 @@ import './stat';
 import './stat_list';
 
 import './digit_range_percentage';
+import './digit_parity_percentage';

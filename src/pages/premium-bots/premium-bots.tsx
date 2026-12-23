@@ -29,12 +29,12 @@ const BOTS: BotProfile[] = [
         detail: 'The 75% value is a historical frequency filter over the last 1,000 ticks, not a prediction or guarantee of the next tick. Both contracts have a theoretical 70% win probability on a fair market.',
     },
     {
-        id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
-        entry: 'Analyze the latest tick digit. An EVEN digit (0, 2, 4, 6 or 8) is the entry trigger; an ODD digit means wait.',
-        purchase: 'ODD ONLY: when the latest observed digit is EVEN, submit a DIGITODD one-tick contract. Never submit DIGITEVEN. If the latest digit is ODD, do not purchase; continue waiting for an EVEN entry signal.',
-        sell: 'Hold each one-tick DIGITODD contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
-        restart: 'After settlement, update the capped stake and loss counter, then resume monitoring. Every new purchase still requires an EVEN entry digit and is always DIGITODD.',
-        detail: 'Even digits are entry signals only, not contracts to buy. The strategy trades ODD exclusively and does not guarantee the next tick result.',
+        id: 'parity-ai', name: 'Even / Odd · 47% Signal', symbol: 'R_100', category: 'Digits', contract: 'Digit Even / Digit Odd', duration: '1 tick',
+        entry: 'Analyze the latest 1,000 tick digits. Compare the historical EVEN and ODD percentages and select the side with the higher share, provided it is strictly above 47%.',
+        purchase: 'Use the rolling last-1,000-tick sample. If EVEN has the higher percentage and is above 47%, buy DIGITEVEN. If ODD has the higher percentage and is above 47%, buy DIGITODD. If the sample is incomplete or the percentages are tied, wait without purchasing.',
+        sell: 'Hold each one-tick Even/Odd contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
+        restart: 'After each settlement, update the capped stake and loss counter, then recalculate both percentages from the latest 1,000 ticks before the next purchase. Never submit both sides for one signal.',
+        detail: 'The 47% threshold is a historical frequency filter, not a prediction or guarantee. On a complete two-outcome sample, one side will normally exceed 50%; this does not establish an edge or profitability.',
     },
     {
         id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
