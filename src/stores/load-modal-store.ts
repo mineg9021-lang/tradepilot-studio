@@ -598,5 +598,6 @@ export default class LoadModalStore {
         this.imported_strategy_type = result?.strategy_type || 'new';
         /* [AI] - Analytics event tracking removed - see migrate-docs/MONITORING_PACKAGES.md for re-implementation guide */
         /* [/AI] */
+        return result;
     };
 }
