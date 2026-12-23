@@ -24,6 +24,25 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
 
     return (
         <React.Fragment>
+            <section className='tp-home-cover' aria-label='TradePilot Studio homepage'>
+                <div className='tp-home-cover__copy'>
+                    <span className='tp-home-cover__eyebrow'>TRADEPILOT STUDIO · TRADING WORKSPACE</span>
+                    <h1>Build smarter.<br /><span>Trade with clarity.</span></h1>
+                    <p>Connect your Deriv account, explore strategy templates, analyse live market data and run your bot from one organised workspace.</p>
+                    <div className='tp-home-cover__actions'>
+                        <button type='button' onClick={() => handleTabChange(2)}>Explore premium bots <b>↗</b></button>
+                        <button type='button' className='tp-home-cover__secondary' onClick={() => handleTabChange(1)}>Open Bot Builder</button>
+                    </div>
+                    <div className='tp-home-cover__footnote'><i /> Real Deriv API workflow · No simulated order confirmations</div>
+                </div>
+                <div className='tp-home-cover__emblem' aria-hidden='true'>
+                    <span className='tp-home-cover__ring tp-home-cover__ring--outer' />
+                    <span className='tp-home-cover__ring tp-home-cover__ring--inner' />
+                    <span className='tp-home-cover__core'>TP<small>STUDIO</small></span>
+                    <i className='tp-home-cover__spark tp-home-cover__spark--a' />
+                    <i className='tp-home-cover__spark tp-home-cover__spark--b' />
+                </div>
+            </section>
             <div
                 className={classNames('tab__dashboard', {
                     'tab__dashboard--tour-active': active_tour,

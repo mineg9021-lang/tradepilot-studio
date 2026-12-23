@@ -119,3 +119,89 @@ strong {
         transform: translateY(-2px);
     }
 }
+
+
+/* Unified full-platform TradePilot colour system (dashboard, tabs, panels and workspace chrome). */
+html, body, #root { min-height:100%; background:#100d2b; }
+.bot-dashboard {
+    background:
+      radial-gradient(ellipse at 8% 4%,rgba(87,72,190,.22),transparent 34%),
+      radial-gradient(ellipse at 96% 92%,rgba(149,66,178,.16),transparent 32%),
+      linear-gradient(145deg,#100d2b,#11102e 55%,#171037) !important;
+    color:#f4f0ff;
+}
+.bot-dashboard .main,
+.bot-dashboard .main__container,
+.bot-dashboard .tab__dashboard,
+.bot-dashboard .tab__dashboard__content,
+.bot-dashboard .dbot-workspace,
+.bot-dashboard .bot-builder,
+.bot-dashboard .bot-builder__workspace {
+    background-color:transparent !important;
+}
+.bot-dashboard .main { background:linear-gradient(120deg,rgba(34,26,82,.22),rgba(32,20,66,.12)) !important; }
+.bot-dashboard .main__container .dc-tabs__list {
+    background:linear-gradient(90deg,#1a1644,#24194f 65%,#2c1c58) !important;
+    border-bottom:1px solid rgba(188,165,255,.22) !important;
+    box-shadow:0 .8rem 2.4rem rgba(4,2,22,.2);
+}
+.bot-dashboard .main__container .dc-tabs__item {
+    background:transparent !important;
+    color:#c9c0e8 !important;
+    border-radius:1.1rem 1.1rem 0 0 !important;
+    transition:background .2s ease,color .2s ease;
+}
+.bot-dashboard .main__container .dc-tabs__item:hover { background:rgba(156,125,255,.13) !important;color:#fff !important; }
+.bot-dashboard .main__container .dc-tabs__active {
+    background:linear-gradient(145deg,#49358d,#302468) !important;
+    color:#fff !important;
+    box-shadow:inset 0 -3px 0 #b79aff;
+}
+.bot-dashboard .quick-panel,
+.bot-dashboard .preview-panel,
+.bot-dashboard .tab__dashboard__info-panel,
+.bot-dashboard .db-sidebar,
+.bot-dashboard .run-panel__content,
+.bot-dashboard .dc-drawer,
+.bot-dashboard .dc-drawer__content {
+    background:linear-gradient(145deg,rgba(35,27,81,.96),rgba(20,18,54,.98)) !important;
+    border-color:rgba(176,151,255,.22) !important;
+    color:#f4f0ff;
+}
+.bot-dashboard .tab__dashboard__content { background:transparent !important; }
+.bot-dashboard .tab__dashboard__header .title,
+.bot-dashboard .tab__dashboard__header .subtitle,
+.bot-dashboard .dc-text { color:inherit; }
+.bot-dashboard .tab__dashboard__table__images,
+.bot-dashboard .tab__dashboard__preview__retrigger button,
+.bot-dashboard .tab__dashboard__home__retrigger button {
+    background:linear-gradient(145deg,#30266d,#211b51) !important;
+    border:1px solid rgba(180,157,255,.28) !important;
+    color:#f7f2ff !important;
+    box-shadow:0 .8rem 2.2rem rgba(5,3,26,.24);
+}
+.bot-dashboard .dc-btn--primary,
+.bot-dashboard .toolbar__section .dc-btn--primary {
+    background:linear-gradient(105deg,#6659e8,#9855d8) !important;
+    border-color:transparent !important;
+    color:#fff !important;
+    box-shadow:0 .6rem 1.8rem rgba(103,78,220,.3);
+}
+.bot-dashboard .dc-btn--primary:hover { background:linear-gradient(105deg,#796cf4,#ad68e7) !important; }
+.bot-dashboard .dc-input,
+.bot-dashboard input,
+.bot-dashboard select,
+.bot-dashboard textarea {
+    border-color:rgba(180,157,255,.28);
+}
+.bot-dashboard .run-panel__tile { border-color:rgba(180,157,255,.2) !important; }
+.bot-dashboard .dc-modal__container,
+.bot-dashboard .dc-dialog__dialog {
+    border:1px solid rgba(180,157,255,.26);
+    box-shadow:0 2rem 5rem rgba(0,0,0,.4);
+}
+@media(prefers-reduced-motion:no-preference) {
+    .bot-dashboard .dc-tabs__item,
+    .bot-dashboard .dc-btn--primary,
+    .bot-dashboard .tab__dashboard__table__images { transition:all .2s ease; }
+}

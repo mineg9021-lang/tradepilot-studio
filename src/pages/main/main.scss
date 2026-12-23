@@ -831,3 +831,12 @@
         margin-inline-end: 0.6rem;
     }
 }
+
+
+/* Platform navigation and dashboard canvas: coordinated violet glass finish. */
+.main,.main__container { background:linear-gradient(145deg,#100d2b,#17123c 58%,#1b1240) !important; }
+.main__container .dc-tabs__list { background:linear-gradient(90deg,#1b1648,#29205b 60%,#38215f) !important;border-bottom:1px solid rgba(192,169,255,.25) !important; }
+.main__container .dc-tabs__item { background:transparent !important;color:#c8bee9 !important;border-radius:1.2rem 1.2rem 0 0 !important; }
+.main__container .dc-tabs__item:hover { background:rgba(176,145,255,.13) !important;color:#fff !important; }
+.main__container .dc-tabs__active { background:linear-gradient(145deg,#4d3a91,#30246b) !important;color:#fff !important;box-shadow:inset 0 -3px 0 #c0a5ff; }
+.main__container .dc-tabs__active-line { background:#c0a5ff !important; }
