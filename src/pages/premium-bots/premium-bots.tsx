@@ -147,7 +147,7 @@ const PremiumBots = observer(() => {
                         aria-label={`Load ${item.name} into Deriv Bot Builder`}
                     >
                         <span className='premium-bots__card-top'><span className='premium-bots__card-number'>0{index + 1}</span><span className='premium-bots__card-market'>{item.symbol}</span></span>
-                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>🤖</span><b className='premium-bots__strategy-mark'>{['2','3','↓','◐','⇅','↗'][index]}</b><i /></span>
+                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>{['🤖','🦾','🦿','👾','🧑‍🚀','⚙️'][index]}</span><b className='premium-bots__strategy-mark'>{['2','3','↓','◐','⇅','↗'][index]}</b><i /></span>
                         <span className='premium-bots__card-title'>{item.name}</span>
                         <span className='premium-bots__card-meta'>{item.category} <i /> {item.duration}</span>
                         <span className='premium-bots__card-description'>{item.entry}</span>
