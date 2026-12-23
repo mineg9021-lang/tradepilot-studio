@@ -30,9 +30,15 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
   const cappedDouble = `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("LT", get("Premium Current Stake"), get("Premium Maximum Stake"))}</value>
     <statement name="DO0">${set("Premium Current Stake", `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${get("Premium Current Stake")}</value><value name="B">${number(2)}</value></block>`)}</statement>
     <statement name="ELSE">${set("Premium Current Stake", get("Premium Maximum Stake"))}</statement></block>`;
+  const directionSwitch = _alternate
+    ? `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("EQ", get("Contract Direction"), `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</value>
+        <statement name="DO0">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Odd" : "Put"}</field></block>`)}</statement>
+        <statement name="ELSE">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</statement></block>`
+    : "";
   const lossUpdate = `<block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA">${number(1)}</value>
     <next><block type="controls_if"><mutation else="1"/><value name="IF0">${compare("GTE", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value>
       <statement name="DO0">${reset}</statement><statement name="ELSE">${cappedDouble}</statement>
+      ${directionSwitch ? `<next>${directionSwitch}</next>` : ""}
     </block></next></block>`;
   return `<block type="controls_if" id="${name}-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
     <statement name="DO0">${lossUpdate}</statement>
