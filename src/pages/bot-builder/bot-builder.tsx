@@ -5,6 +5,8 @@ import { observer } from 'mobx-react-lite';
 import { botNotification } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { useStore } from '@/hooks/useStore';
+import { CONNECTION_STATUS, connectionStatus$ } from '@/external/bot-skeleton/services/api/observables/connection-status-stream';
+import { sniperDigitFetchingEngine } from '@/services/sniper-digit-fetching-engine';
 import { localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import { TBlocklyEvents } from 'Types';
@@ -35,6 +37,33 @@ const BotBuilder = observer(() => {
         onMount();
         return () => onUnmount();
     }, [onMount, onUnmount]);
+
+    // Keep the real R_100 tick feed alive while Bot Builder is mounted.
+    // Digit Over 2's Blockly purchase gate reads this live signal at runtime.
+    React.useEffect(() => {
+        let disposed = false;
+        let startInFlight = false;
+        const subscription = connectionStatus$.subscribe(status => {
+            if (status === CONNECTION_STATUS.OPENED && !startInFlight) {
+                startInFlight = true;
+                void sniperDigitFetchingEngine
+                    .start('R_100', () => undefined)
+                    .catch(error => {
+                        if (!disposed) console.warn('[TradePilot] Live digit signal feed unavailable:', error);
+                    })
+                    .finally(() => {
+                        startInFlight = false;
+                    });
+            } else if (status === CONNECTION_STATUS.CLOSED) {
+                void sniperDigitFetchingEngine.stop();
+            }
+        });
+        return () => {
+            disposed = true;
+            subscription.unsubscribe();
+            void sniperDigitFetchingEngine.stop();
+        };
+    }, []);
 
     React.useEffect(() => {
         const workspace = window.Blockly?.derivWorkspace;
