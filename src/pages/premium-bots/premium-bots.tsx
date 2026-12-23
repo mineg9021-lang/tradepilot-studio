@@ -38,10 +38,10 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'parity-ai', name: 'Parity AI Switcher', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
-        entry: 'The current template alternates Even and Odd after settlement.',
-        purchase: 'Select the current Even/Odd direction and submit the matching digit contract. The requested statistical comparison of Even and Odd signal percentages is not yet connected to live tick analysis.',
+        entry: 'Use the rolling 1,000-tick analysis to compare even-digit occurrences (0,2,4,6,8) with odd-digit occurrences (1,3,5,7,9).',
+        purchase: 'Intended rule: choose Even only when the even group leads the latest 1,000 ticks; choose Odd only when the odd group leads. If tied, sample incomplete, or sniper filters reject timing, WAIT. The current XML still needs a registered runtime condition block to enforce this live gate.',
         sell: 'Monitor the one-tick parity contract with the Deriv check-sell availability condition and use the returned contract settlement as the source of truth.',
-        restart: 'Read the win/loss result, update the capped stake and loss counter, then switch the parity direction according to the existing deterministic rule.',
+        restart: 'Read the win/loss result, update the capped stake and loss counter, then re-evaluate the rolling 1,000-tick even/odd counts before the next entry.',
         detail: 'This is a deterministic parity switcher, not a trained AI model and not a verified 75% win-rate system.',
     },
     {
@@ -64,7 +64,7 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState(BOTS[0].id);
+    const [selected, setSelected] = useState('over-three');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
@@ -142,7 +142,7 @@ const PremiumBots = observer(() => {
             <aside className='premium-bots__analysis'>
                 <div className='premium-bots__analysis-title'><span className='premium-bots__pulse' /> Analysis & execution status</div>
                 <p>When the bot is running, its activity is written to the Deriv Journal as “Analyzing market”. Purchase and settlement events are logged from the bot runtime.</p>
-                <p>Live strongest-market ranking, a validated 75% confidence model, and concurrent dual-contract execution are not active yet. The journal status reports runtime activity; it is not a claim that those unfinished analytics are running.</p>
+                <p>Live tick subscription, Blockly decision hooks and trade gating are still required before these analysis rules can control actual orders. The journal status reports runtime activity; it is not a claim that those unfinished analytics are running.</p>
             </aside>
             <p className='premium-bots__disclaimer'>
                 Do not run these templates on a real-money account until their XML blocks and trade behavior have been validated on Deriv demo. Automated trading can lose the full stake.
