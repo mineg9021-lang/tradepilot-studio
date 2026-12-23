@@ -90,6 +90,30 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     return code;
 };
 
+window.Blockly.Blocks.premium_recovery_parity_purchase = {
+    init() {
+        this.jsonInit({
+            message0: localize('Recover with Even or Odd from latest digit'),
+            previousStatement: null,
+            colour: window.Blockly.Colours.Special1.colour,
+            colourSecondary: window.Blockly.Colours.Special1.colourSecondary,
+            colourTertiary: window.Blockly.Colours.Special1.colourTertiary,
+            tooltip: localize('Uses the latest observed R_100 digit: even selects Even, odd selects Odd. This is a one-trade recovery selector, not a prediction guarantee.'),
+            category: window.Blockly.Categories.Before_Purchase,
+        });
+    },
+    meta() {
+        return {
+            display_name: localize('Even / Odd Recovery'),
+            description: localize('Submits one Even or Odd contract based on the latest observed tick digit.'),
+        };
+    },
+    restricted_parents: ['before_purchase'],
+};
+
+window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
+    `const recoveryDigit = Bot.getLastDigit();\\nif (Number.isInteger(recoveryDigit)) Bot.purchase(recoveryDigit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\\n`;
+
 window.Blockly.Blocks.premium_over_two_guard_purchase = {
     init() {
         this.jsonInit({
