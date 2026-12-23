@@ -22,6 +22,7 @@ export default Engine =>
             super();
             this.sessionRuns = 0;
             this.sessionProfit = 0;
+            this.profitTargetReached = false;
 
             globalObserver.register('statistics.clear', this.clearStatistics.bind(this));
         }
@@ -29,6 +30,8 @@ export default Engine =>
         clearStatistics() {
             this.sessionRuns = 0;
             this.sessionProfit = 0;
+            this.profitTargetReached = false;
+            if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
             if (!this.accountInfo) return;
             const { loginid: accountID } = this.accountInfo;
             globalStat[accountID] = { ...skeleton };
@@ -78,6 +81,8 @@ export default Engine =>
                 !this.profitTargetReached
             ) {
                 this.profitTargetReached = true;
+                // Synchronous hard gate: subsequent Bot.purchase calls are rejected before an API request.
+                if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = true;
                 globalObserver.emit('bot.profit_target_reached', {
                     profit: this.sessionProfit,
                     target,
