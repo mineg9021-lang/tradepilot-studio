@@ -56,6 +56,7 @@ export default class RunPanelStore {
             setIsRunning: action,
             onRunButtonClick: action,
             is_contract_buying_in_progress: observable,
+            is_profit_target_reached: observable,
             SetpurchaseInProgress: action,
             onStopButtonClick: action,
             onClearStatClick: action,
@@ -109,6 +110,7 @@ export default class RunPanelStore {
     is_sell_requested = false;
     show_bot_stop_message = false;
     is_contract_buying_in_progress = false;
+    is_profit_target_reached = false;
 
     run_id = '';
     onOkButtonClick: (() => void) | null = null;
@@ -210,6 +212,8 @@ export default class RunPanelStore {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
 
+        this.is_profit_target_reached = false;
+        if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
         this.registerBotListeners();
 
         if (!this.dbot.shouldRunBot()) {
@@ -558,7 +562,10 @@ export default class RunPanelStore {
     };
 
     onProfitTargetReached = ({ profit, target, currency, contract }: any) => {
-        // Stop the strategy from placing any further contracts once realised profit reaches target.
+        // Latch the stop before stopping the engine. The XML after-purchase stack can
+        // otherwise emit trade_again after this callback and restart the purchase loop.
+        this.is_profit_target_reached = true;
+        if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = true;
         this.stopBot();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
@@ -628,6 +635,11 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
+        if (this.is_profit_target_reached || (typeof window !== 'undefined' && window.TradePilotProfitTargetReached)) {
+            // Never allow a post-settlement XML restart once the session target is hit.
+            this.stopBot();
+            return;
+        }
         if (!is_trade_again) {
             this.stopBot();
         }
@@ -684,6 +696,9 @@ export default class RunPanelStore {
                     const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
                     if (premiumBot?.name) {
                         const contract = contract_status.contract;
+                        // Ensure XML-bot settlements are written to Trade History even if
+                        // a workspace does not emit the usual incremental bot.contract event.
+                        if (contract) this.root_store.transactions.pushTransaction(contract);
                         const market = contract?.underlying || contract?.symbol || 'selected market';
                         const profit = Number(contract?.profit ?? 0);
                         this.root_store.journal.pushMessage(
