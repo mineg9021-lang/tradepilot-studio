@@ -109,7 +109,11 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         this.options = options;
         this.startPromise = this.loginAndGetBalance(token);
 
-        if (!this.checkTicksPromiseExists()) this.watchTicks(symbol);
+        // Always attach this bot's tick listener. ticks_history_promise only says that
+        // history was requested; it does not mean this TradeEngine has a live monitor.
+        // Skipping monitor when another component already requested history leaves every
+        // before-purchase watcher without NEW_TICK events, so bots remain stuck waiting.
+        this.watchTicks(symbol);
     }
 
     start(tradeOptions) {
