@@ -21,3 +21,9 @@
 .premium-bots__pulse{width:.85rem;height:.85rem;border-radius:50%;background:#43c7a4;box-shadow:0 0 0 .35rem rgba(67,199,164,.14);animation:premium-bots-pulse 1.8s ease-in-out infinite}
 @keyframes premium-bots-pulse{0%,100%{opacity:1;box-shadow:0 0 0 .25rem rgba(67,199,164,.12)}50%{opacity:.55;box-shadow:0 0 0 .6rem rgba(67,199,164,.02)}}
 @media(prefers-reduced-motion:reduce){.premium-bots__pulse{animation:none}}
+
+.premium-bots__frequency{display:grid;gap:.65rem;margin:1.2rem 0}
+.premium-bots__frequency-row{display:grid;grid-template-columns:2rem minmax(0,1fr) 3.5rem;align-items:center;gap:.8rem;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.premium-bots__frequency-track{height:.9rem;overflow:hidden;border-radius:999px;background:var(--general-main-1)}
+.premium-bots__frequency-bar{display:block;height:100%;min-width:0;border-radius:999px;background:#dc5555;transition:width .2s ease}
+.premium-bots__frequency-bar--top{background:#20a66a}
