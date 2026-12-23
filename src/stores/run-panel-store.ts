@@ -1,6 +1,6 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
 import { action, computed, makeObservable, observable, reaction, runInAction } from 'mobx';
-import { botNotification, profitTargetCelebration } from '@/components/bot-notification/bot-notification';
+import { botNotification, profitTargetCelebration, tradeWinCelebration } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { generateOAuthURL, isSafari, mobileOSDetect, standalone_routes } from '@/components/shared';
 import { contract_stages, TContractStage } from '@/constants/contract-stage';
@@ -692,6 +692,7 @@ export default class RunPanelStore {
                             'journal__item--content',
                             { profit }
                         );
+                        if (profit > 0) tradeWinCelebration({ name: premiumBot.name, profit, currency: this.core.client.currency || '', market, contractType: contract?.contract_type || 'Contract' });
                     }
                 } catch {
                     // Keep settlement processing independent of optional journal metadata.
