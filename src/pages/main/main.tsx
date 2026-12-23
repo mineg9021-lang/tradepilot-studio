@@ -48,7 +48,6 @@ import './main.scss';
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const Tutorial = lazy(() => import('../tutorials'));
 const PremiumBots = lazy(() => import('../premium-bots/premium-bots'));
-const AiXmlGenerator = lazy(() => import('../dashboard/ai-xml-generator'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -81,7 +80,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'chart', 'ai_xml_generator', 'premium_bots', 'tutorial'];
+    const hash = ['dashboard', 'bot_builder', 'chart', 'premium_bots', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -450,19 +449,6 @@ const AppWrapper = observer(() => {
                                     fallback={<ChunkLoader message={localize('Please wait, loading chart...')} />}
                                 >
                                     <ChartWrapper show_digits_stats={false} />
-                                </Suspense>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon height='24px' width='24px' fill='#42d879' />
-                                        <Localize i18n_default_text='AI XML Generator' />
-                                    </>
-                                }
-                                id='id-ai-xml-generator'
-                            >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading AI XML Generator...')} />}>
-                                    <AiXmlGenerator handleTabChange={handleTabChange} />
                                 </Suspense>
                             </div>
                             <div
