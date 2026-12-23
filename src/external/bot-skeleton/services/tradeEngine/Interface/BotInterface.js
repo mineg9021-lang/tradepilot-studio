@@ -1,6 +1,9 @@
 import { observer as globalObserver } from '../../../utils/observer';
 import { createDetails } from '../utils/helpers';
 
+const isTradePilotStopRequested = () =>
+    typeof window !== 'undefined' && window.TradePilotProfitTargetReached === true;
+
 const isTradePilotOver2Eligible = () => {
     // This function runs in the page's native JavaScript context, outside DBot's
     // isolated JS interpreter, so it can safely read the live browser signal.
@@ -30,7 +33,11 @@ const getBotInterface = tradeEngine => {
         sellAtMarket: () => tradeEngine.sellAtMarket(),
         getSellPrice: () => getSellPrice(tradeEngine),
         isResult: result => getDetail(10) === result,
-        isTradeAgain: result => globalObserver.emit('bot.trade_again', result),
+        isTradeAgain: result => {
+            if (result && isTradePilotStopRequested()) return false;
+            return globalObserver.emit('bot.trade_again', result);
+        },
+        isTradePilotStopRequested,
         readDetails: i => getDetail(i - 1),
         getTradePilotOver2Eligibility: isTradePilotOver2Eligible,
     };
