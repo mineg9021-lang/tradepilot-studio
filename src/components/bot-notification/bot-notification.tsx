@@ -1,6 +1,8 @@
 import React from 'react';
 import { toast } from 'react-toastify';
 import { getNotificationStyle, TAction, TNotificationContent, TNotificationStyle } from './bot-notification-utils';
+import { playTradePilotWinSound, prepareTradePilotWinSound } from './tradepilot-win-sound';
+export { playTradePilotWinSound, prepareTradePilotWinSound } from './tradepilot-win-sound';
 
 export const NotificationContent: React.FC<TNotificationContent> = ({ message, primary_action, closeToast }) => {
     React.useEffect(() => {
@@ -97,11 +99,7 @@ export const profitTargetCelebration = ({ profit, target, currency, market, cont
 
 type TradeWinDetails = { name: string; profit: number; currency: string; market: string; contractType: string };
 export const tradeWinCelebration = ({ name, profit, currency, market, contractType }: TradeWinDetails) => {
-    if (typeof Audio !== 'undefined') {
-        const sound = new Audio('/assets/media/coins.mp3');
-        sound.volume = 0.58;
-        void sound.play().catch(() => undefined);
-    }
+    playTradePilotWinSound();
     return toast(({ closeToast }) => (
         <section className='trade-win-celebration' role='status' aria-live='polite'>
             <div className='trade-win-celebration__sparkles' aria-hidden='true'>✦　✧　✦</div>
