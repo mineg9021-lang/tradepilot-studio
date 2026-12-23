@@ -90,26 +90,44 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     return code;
 };
 
-window.Blockly.Blocks.premium_recovery_parity_purchase = {
+
+window.Blockly.Blocks.premium_over_two_signal_gate = {
     init() {
         this.jsonInit({
-            message0: localize('Purchase Even/Odd using latest digit parity'),
+            message0: localize('Purchase Digit Over 2 only at 80%+ historical confirmation'),
             previousStatement: null,
             colour: window.Blockly.Colours.Special1.colour,
             colourSecondary: window.Blockly.Colours.Special1.colourSecondary,
             colourTertiary: window.Blockly.Colours.Special1.colourTertiary,
-            tooltip: localize('Selects Even when the latest tick digit is even, otherwise Odd. This is a one-shot recovery selector, not a prediction guarantee.'),
+            tooltip: localize('Checks the current bot market history. It buys Over 2 only when at least 800 of the latest 1,000 digits were above 2 and at least 16 of the latest 20 digits were above 2. This is historical frequency, not a prediction or an 80% win guarantee.'),
             category: window.Blockly.Categories.Before_Purchase,
         });
     },
     meta() {
         return {
-            display_name: localize('Latest Digit Parity Recovery'),
-            description: localize('Purchases Even or Odd based on the parity of the latest tick digit.'),
+            display_name: localize('Over 2 · 80% Historical Gate'),
+            description: localize('Waits unless the latest 1,000 market digits contain at least 80% digits above 2 and the latest 20 contain at least 16 digits above 2.'),
         };
     },
     restricted_parents: ['before_purchase'],
 };
 
-window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
-    "Bot.purchase(Bot.getLastDigit() % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\n";
+window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_signal_gate = () => `
+function tradePilotCheckOverTwoSignal() {
+    Bot.getLastDigitList(function(digits) {
+        var sample = Array.isArray(digits) ? digits.slice(-1000) : [];
+        var recent = sample.slice(-20);
+        var aboveTwo = sample.filter(function(digit) { return Number(digit) > 2; }).length;
+        var recentAboveTwo = recent.filter(function(digit) { return Number(digit) > 2; }).length;
+        var signalReady = sample.length === 1000 && aboveTwo >= 800 && recent.length === 20 && recentAboveTwo >= 16;
+        if (signalReady) {
+            Bot.purchase('DIGITOVER');
+        } else {
+            Bot.getDelayTickValue(1, function() {
+                tradePilotCheckOverTwoSignal();
+            });
+        }
+    });
+}
+tradePilotCheckOverTwoSignal();
+`;
