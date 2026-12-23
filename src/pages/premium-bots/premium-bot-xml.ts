@@ -77,11 +77,11 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
+  <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
-  <block type="during_purchase" id="${id}-during" x="0" y="500">
-    <statement name="DURING_PURCHASE_STACK"><block type="controls_if"><value name="IF0"><block type="check_sell"/></value></block></statement>
-  </block>
-  <block type="after_purchase" id="${id}-after" x="0" y="650">
+  <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
+  <!-- Sell/close policy: one-tick expiry only. This stack processes the settled win/loss and restart rules. -->
+  <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
   </block>
 </xml>`;
