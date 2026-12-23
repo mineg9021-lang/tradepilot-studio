@@ -49,7 +49,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
   </block>`;
 };
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
-<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
+<xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">\n  <variables></variables>
   <block type="trade_definition" id="${id}-root" x="0" y="0">
     <statement name="TRADE_OPTIONS">
       <block type="trade_definition_market" id="${id}-market">
@@ -70,10 +70,10 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
       </block>
     </statement>
     ${sharedInit(id, direction)}
-    <statement name="SUBMARKET"><block type="tradeOptions" id="${id}-trade-options">
+    <statement name="SUBMARKET"><block type="trade_definition_tradeoptions" id="${id}-trade-options">\n      <mutation has_first_barrier="false" has_second_barrier="false" has_prediction="${prediction !== undefined}"></mutation>
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
-      <value name="DURATION"><shadow type="math_number"><field name="NUM">${duration}</field></shadow></value>
-      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number"><field name="NUM">${prediction}</field></shadow></value>`}
+      <value name="DURATION"><shadow type="math_number_positive"><field name="NUM">${duration}</field></shadow></value>
+      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`}
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
