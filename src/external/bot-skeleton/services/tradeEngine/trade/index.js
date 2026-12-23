@@ -39,25 +39,49 @@ const watchDuring = store =>
 let prevTick;
 const watchScope = ({ store, stopScope, passScope, passFlag }) => {
     // in case watch is called after stop is fired
-    if (store.getState().scope === stopScope) {
+    const initialState = store.getState();
+    if (initialState.scope === stopScope) {
         return Promise.resolve(false);
     }
+
+    // Tick history can seed newTick before the bot starts watching. Consume the
+    // available tick immediately when the requested scope is ready; otherwise
+    // the first purchase can wait indefinitely for another tick event.
+    if (
+        initialState.scope === passScope &&
+        initialState[passFlag] &&
+        initialState.newTick !== undefined &&
+        initialState.newTick !== prevTick
+    ) {
+        prevTick = initialState.newTick;
+        return Promise.resolve(true);
+    }
+
     return new Promise(resolve => {
         const unsubscribe = store.subscribe(() => {
             const newState = store.getState();
 
-            if (newState.newTick === prevTick) return;
-            prevTick = newState.newTick;
-
-            if (newState.scope === passScope && newState[passFlag]) {
-                unsubscribe();
-                resolve(true);
-            }
-
             if (newState.scope === stopScope) {
                 unsubscribe();
                 resolve(false);
+                return;
             }
+
+            // Check readiness before comparing tick IDs. PROPOSALS_READY can be
+            // dispatched after the latest tick has already arrived; returning
+            // early for an unchanged tick would otherwise strand the watcher.
+            if (
+                newState.scope === passScope &&
+                newState[passFlag] &&
+                newState.newTick !== undefined &&
+                newState.newTick !== prevTick
+            ) {
+                prevTick = newState.newTick;
+                unsubscribe();
+                resolve(true);
+                return;
+            }
+
         });
     });
 };
@@ -101,6 +125,9 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         const validated_trade_options = this.validateTradeOptions(tradeOptions);
 
         this.tradeOptions = { ...validated_trade_options, symbol: this.options.symbol };
+        // A fresh run may consume the latest tick already seeded by watchTicks().
+        // Reset the previous-run cursor so first entry does not require a second tick.
+        prevTick = undefined;
         this.store.dispatch(start());
         this.checkLimits(validated_trade_options);
 
