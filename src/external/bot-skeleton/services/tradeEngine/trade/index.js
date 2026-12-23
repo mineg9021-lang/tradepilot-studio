@@ -61,17 +61,29 @@ const watchScope = ({ store, stopScope, passScope, passFlag }) => {
         const unsubscribe = store.subscribe(() => {
             const newState = store.getState();
 
-            if (newState.newTick === prevTick) return;
-            prevTick = newState.newTick;
-
-            if (newState.scope === passScope && newState[passFlag]) {
-                unsubscribe();
-                resolve(true);
-            }
-
             if (newState.scope === stopScope) {
                 unsubscribe();
                 resolve(false);
+                return;
+            }
+
+            // Check readiness before comparing tick IDs. PROPOSALS_READY can be
+            // dispatched after the latest tick has already arrived; returning
+            // early for an unchanged tick would otherwise strand the watcher.
+            if (
+                newState.scope === passScope &&
+                newState[passFlag] &&
+                newState.newTick !== undefined &&
+                newState.newTick !== prevTick
+            ) {
+                prevTick = newState.newTick;
+                unsubscribe();
+                resolve(true);
+                return;
+            }
+
+            if (newState.newTick !== prevTick) {
+                prevTick = newState.newTick;
             }
         });
     });
