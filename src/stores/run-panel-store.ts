@@ -571,6 +571,12 @@ export default class RunPanelStore {
         this.is_profit_target_reached = true;
         if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = true;
         this.stopBot();
+        // The target is reached only from a settled-contract event; reflect a fully
+        // stopped session immediately even if the engine's stop callback is delayed.
+        this.setIsRunning(false);
+        this.setHasOpenContract(false);
+        this.setContractStage(contract_stages.NOT_RUNNING);
+        this.unregisterBotListeners();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
         profitTargetCelebration({
@@ -741,6 +747,10 @@ export default class RunPanelStore {
         if (data?.is_sold) {
             this.is_sell_requested = false;
             this.setContractStage(contract_stages.CONTRACT_CLOSED);
+            // Persist the final settled snapshot directly. The regular bot.contract
+            // listener may be removed by a target-stop callback during this broadcast;
+            // TransactionsStore de-duplicates the later standard update by buy ID.
+            this.root_store.transactions.pushTransaction(data);
 
             // Count each settled contract once. The broadcast is emitted by the
             // Deriv open-contract stream, so this covers XML and ordinary Blockly bots.
