@@ -46,11 +46,11 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
-        entry: 'Compare even and odd occurrence counts across the latest 1,000 ticks, with latest-20 confirmation before a signal is considered ready.',
-        purchase: 'XML purchase stack selects DIGITEVEN or DIGITODD using the configured Contract Direction. The live 1,000-tick monitor is informational only and does not gate this XML purchase.',
+        entry: 'Wait for an EVEN last digit as the entry trigger, then place a DIGIT ODD contract only.',
+        purchase: 'The XML checks the latest digit. If it is EVEN (0, 2, 4, 6 or 8), it submits DIGITODD. It never submits DIGITEVEN; if the latest digit is odd, it waits without purchasing.',
         sell: 'Hold the one-tick parity contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
-        restart: 'Read the win/loss result, update the capped stake and loss counter, then switch the parity direction according to the existing deterministic rule.',
-        detail: 'The live frequency engine reports historical parity imbalance; it does not predict or guarantee the next tick.',
+        restart: 'After the Odd contract settles, update the capped stake and loss counter. Keep the same rule on every cycle: an even last digit triggers an Odd-only purchase.',
+        detail: 'Even is only the entry signal; the purchased contract is always Digit Odd. The trigger does not predict or guarantee the next tick.',
     },
     {
         id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
