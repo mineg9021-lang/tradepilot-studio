@@ -147,17 +147,33 @@ const overTwoRecovery = `
   <block type="before_purchase" id="premium-over-two-recovery-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${overTwoRecoveryPurchase}</statement></block>
   <block type="after_purchase" id="premium-over-two-recovery-after" x="0" y="520"><statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement></block>
 </xml>`;
-// Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
-// The bot submits ODD contracts exclusively; odd trigger digits are ignored.
+// Even/Odd percentage strategy: compare both outcomes over the last 1,000 ticks.
+// Only the higher-percentage side is purchased, and only when its share is >47%.
 const parityPurchase = `<block type="controls_if">
-  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-    <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
-      <value name="A"><block type="last_digit"/></value>
-      <value name="B"><block type="math_number"><field name="NUM">2</field></block>
-    </block></value>
-    <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+  <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
+    <value name="A"><block type="digit_parity_percentage"><field name="PARITY">EVEN</field></block></value>
+    <value name="B"><block type="digit_parity_percentage"><field name="PARITY">ODD</field></block></value>
   </block></value>
-  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
+  <statement name="DO0"><block type="controls_if">
+    <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
+      <value name="A"><block type="digit_parity_percentage"><field name="PARITY">EVEN</field></block></value>
+      <value name="B"><block type="math_number"><field name="NUM">47</field></block></value>
+    </block></value>
+    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
+  </block></statement>
+  <next><block type="controls_if">
+    <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
+      <value name="A"><block type="digit_parity_percentage"><field name="PARITY">ODD</field></block></value>
+      <value name="B"><block type="digit_parity_percentage"><field name="PARITY">EVEN</field></block></value>
+    </block></value>
+    <statement name="DO0"><block type="controls_if">
+      <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
+        <value name="A"><block type="digit_parity_percentage"><field name="PARITY">ODD</field></block></value>
+        <value name="B"><block type="math_number"><field name="NUM">47</field></block></value>
+      </block></value>
+      <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
+    </block></statement>
+  </block></next>
 </block>`;
 const parity = botXml("premium-parity", "digits", "evenodd", "both", 1, parityPurchase, "");
 const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
