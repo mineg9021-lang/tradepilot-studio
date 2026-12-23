@@ -9,7 +9,6 @@ import OnboardTourHandler from '../tutorials/dbot-tours/onboarding-tour';
 import Announcements from './announcements';
 import Cards from './cards';
 import InfoPanel from './info-panel';
-import AiXmlGenerator from './ai-xml-generator';
 
 type TMobileIconGuide = {
     handleTabChange: (active_number: number) => void;
@@ -88,7 +87,6 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                             </Text>
                         </div>
                         <Cards has_dashboard_strategies={has_dashboard_strategies} is_mobile={!isDesktop} />
-                        <AiXmlGenerator handleTabChange={handleTabChange} />
                     </div>
                 </div>
             </div>
