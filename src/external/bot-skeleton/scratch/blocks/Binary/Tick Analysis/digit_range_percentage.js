@@ -4,7 +4,7 @@ import { modifyContextMenu } from '../../../utils';
 Blockly.Blocks.digit_range_percentage = {
     init() {
         this.jsonInit({
-            message0: localize('Last 1,000 ticks: %1 winning digits %'),
+            message0: localize('Last 1,000 ticks: %1 winning digits (percent)'),
             args0: [{ type: 'field_dropdown', name: 'RANGE', options: [
                 [localize('Over 2 (3–9)'), 'OVER2'],
                 [localize('Under 7 (0–6)'), 'UNDER7'],
