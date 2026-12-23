@@ -39,9 +39,24 @@ const watchDuring = store =>
 let prevTick;
 const watchScope = ({ store, stopScope, passScope, passFlag }) => {
     // in case watch is called after stop is fired
-    if (store.getState().scope === stopScope) {
+    const initialState = store.getState();
+    if (initialState.scope === stopScope) {
         return Promise.resolve(false);
     }
+
+    // Tick history can seed newTick before the bot starts watching. Consume the
+    // available tick immediately when the requested scope is ready; otherwise
+    // the first purchase can wait indefinitely for another tick event.
+    if (
+        initialState.scope === passScope &&
+        initialState[passFlag] &&
+        initialState.newTick !== undefined &&
+        initialState.newTick !== prevTick
+    ) {
+        prevTick = initialState.newTick;
+        return Promise.resolve(true);
+    }
+
     return new Promise(resolve => {
         const unsubscribe = store.subscribe(() => {
             const newState = store.getState();
@@ -101,6 +116,9 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         const validated_trade_options = this.validateTradeOptions(tradeOptions);
 
         this.tradeOptions = { ...validated_trade_options, symbol: this.options.symbol };
+        // A fresh run may consume the latest tick already seeded by watchTicks().
+        // Reset the previous-run cursor so first entry does not require a second tick.
+        prevTick = undefined;
         this.store.dispatch(start());
         this.checkLimits(validated_trade_options);
 
