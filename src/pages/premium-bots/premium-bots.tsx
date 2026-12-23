@@ -22,6 +22,14 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
+        id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
+        entry: 'Digit Over with prediction 2; this bot is separate from Digit Over 3.',
+        purchase: 'Submit Digit Over 2 with prediction 2. The live 1,000-tick monitor remains informational until a verified Blockly purchase gate is connected.',
+        sell: 'Keep the one-tick contract open until expiry unless Deriv confirms early sale is available; use the official settlement result.',
+        restart: 'After settlement, record the win/loss, reset stake after a win, and apply the existing capped progression after a loss.',
+        detail: 'Digit Over 2 wins when the expiry digit is 3–9. Historical frequencies do not guarantee the next digit.',
+    },
+    {
         id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
         entry: 'Digit Over with prediction 3; sniper analysis waits for 1,000 ticks and latest-20 confirmation.',
         purchase: 'Target: compare digits 4–9 with digits 0–3 across the latest 1,000 ticks and require latest-20 confirmation. Live analysis is displayed below; the XML purchase gate still needs Blockly runtime integration.',
