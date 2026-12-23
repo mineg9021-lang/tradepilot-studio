@@ -491,3 +491,19 @@
 .tp-home-cover__chart span{flex:1;min-height:20%;border-radius:.5rem .5rem .15rem .15rem;background:linear-gradient(180deg,#8ee8d1,#9b81ff);box-shadow:0 0 1.2rem rgba(145,118,255,.3)}
 .tp-home-cover__chart span:nth-child(1){height:35%}.tp-home-cover__chart span:nth-child(2){height:52%}.tp-home-cover__chart span:nth-child(3){height:42%}.tp-home-cover__chart span:nth-child(4){height:68%}.tp-home-cover__chart span:nth-child(5){height:60%}.tp-home-cover__chart span:nth-child(6){height:82%}.tp-home-cover__chart span:nth-child(7){height:100%}
 @media(max-width:650px){.tp-home-cover__chart{right:1rem;bottom:.8rem;opacity:.35}}
+
+
+.tp-system-tools{margin:0 2rem 2.4rem;padding:2rem;border:1px solid rgba(63,214,130,.2);border-radius:1.6rem;background:linear-gradient(135deg,#0c1720,#101d28 58%,#0b2119)}
+.tp-system-tools__heading>span{font-size:.95rem;letter-spacing:.18em;font-weight:850;color:#43dc83}
+.tp-system-tools__heading h2{margin:.5rem 0;font-size:2rem;color:#f2f7fb}
+.tp-system-tools__heading p{margin:0 0 1.4rem;color:#a7b7c6;font-size:1.1rem}
+.tp-system-tools__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.tp-system-tools__card{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;min-height:12rem;padding:1.3rem;border:1px solid #2a3d4d;border-radius:1.1rem;background:#101e2a;color:#f3f7fb;text-align:left;cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+.tp-system-tools__card:hover{transform:translateY(-3px);border-color:#45d984;background:#132a25}
+.tp-system-tools__card--speed{border-color:#39c978;background:linear-gradient(145deg,#123d2a,#10221e)}
+.tp-system-tools__icon{font-size:2rem;color:#4de18c}
+.tp-system-tools__card strong{font-size:1.3rem}
+.tp-system-tools__card small{color:#a7b7c6;font-size:1rem}
+.tp-system-tools__card>b{margin-top:auto;color:#55df8e;font-size:.85rem;letter-spacing:.08em}
+@media(max-width:900px){.tp-system-tools__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-system-tools{margin:0 1rem 1.5rem}}
+@media(max-width:520px){.tp-system-tools{padding:1.2rem}.tp-system-tools__grid{grid-template-columns:1fr 1fr}.tp-system-tools__card{min-height:10rem;padding:1rem}.tp-system-tools__card strong{font-size:1.1rem}.tp-system-tools__card small{font-size:.9rem}}
