@@ -13,15 +13,53 @@ type BotProfile = {
     contract: string;
     duration: string;
     entry: string;
+    purchase: string;
+    sell: string;
+    restart: string;
     detail: string;
 };
 
 const BOTS: BotProfile[] = [
-    { id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick', entry: 'Digit Over with prediction 2.', detail: 'Loads a Digit Over 2 XML template. The existing Deriv trade engine handles purchase, contract settlement and restart.' },
-    { id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick', entry: 'Digit Under with prediction 7.', detail: 'Loads an Under 7 template. The additional rule “after a loss, wait for last digit 9” is not yet encoded or validated.' },
-    { id: 'parity-ai', name: 'Parity AI Switcher', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick', entry: 'Alternates Even and Odd contracts after settlement.', detail: 'Loads the existing Blockly parity strategy. The requested 75% signal scoring and higher-percentage selection are not yet implemented.' },
-    { id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks', entry: 'Alternates Rise/Fall direction after a loss.', detail: 'Loads a two-tick Rise/Fall template. It does not place both contracts simultaneously; that requires separate concurrent-contract tracking in the engine.' },
-    { id: 'rise-fall', name: 'Rise / Fall Auto', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '1 tick', entry: 'Alternates Rise/Fall direction after a loss.', detail: 'Loads a one-tick Rise/Fall template. Strongest-market scanning and the 75% confidence filter still need implementation.' },
+    {
+        id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
+        entry: 'Digit Over with prediction 2.',
+        purchase: 'On each eligible tick, submit Digit Over when the selected market is R_100 and the contract prediction is 2. The Deriv purchase block validates the contract type before sending the order.',
+        sell: 'Keep the contract open until its one-tick expiry. The check-sell condition checks whether early sale is available; it does not force a sale or guarantee a profit.',
+        restart: 'Wait for the contract result. Record win/loss, reset stake after a win, and apply the configured capped progression after a loss before the next eligible entry.',
+        detail: 'Digit Over 2 is a directional digit threshold contract. It can lose the full stake when the last digit is 0, 1 or 2.',
+    },
+    {
+        id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
+        entry: 'Digit Under with prediction 7; entry is currently gated by last digit 9.',
+        purchase: 'The current XML checks whether the latest digit is 9 and then submits Digit Under 7. Important: the additional “only after the previous contract lost” memory gate is not yet implemented, so this is not yet the exact requested loss-triggered sequence.',
+        sell: 'Monitor the one-tick contract through Deriv check-sell and wait for the official settlement result. Do not assume an early sale is available.',
+        restart: 'After settlement, update the loss counter and capped stake progression. The next Under 7 entry still needs a verified previous-loss flag before it can match the requested rule.',
+        detail: 'The last-digit-9 filter is present, but this profile must not be treated as a fully validated loss-only switch until the previous-result gate is added and tested.',
+    },
+    {
+        id: 'parity-ai', name: 'Parity AI Switcher', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
+        entry: 'The current template alternates Even and Odd after settlement.',
+        purchase: 'Select the current Even/Odd direction and submit the matching digit contract. The requested statistical comparison of Even and Odd signal percentages is not yet connected to live tick analysis.',
+        sell: 'Monitor the one-tick parity contract with the Deriv check-sell availability condition and use the returned contract settlement as the source of truth.',
+        restart: 'Read the win/loss result, update the capped stake and loss counter, then switch the parity direction according to the existing deterministic rule.',
+        detail: 'This is a deterministic parity switcher, not a trained AI model and not a verified 75% win-rate system.',
+    },
+    {
+        id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
+        entry: 'The current template alternates Call and Put direction for a two-tick contract.',
+        purchase: 'Choose the configured Call or Put direction and submit one two-tick contract. Simultaneous Call + Put execution is not supported by the current single-active-contract engine.',
+        sell: 'Track the open two-tick contract and ask Deriv whether early sale is available. Otherwise wait for expiry and settlement.',
+        restart: 'After the contract closes, update the result and stake state, then prepare the next direction. A second concurrent contract must not be submitted.',
+        detail: 'The current version is a single-contract direction switcher. It does not place both sides simultaneously.',
+    },
+    {
+        id: 'rise-fall', name: 'Rise / Fall Auto', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '1 tick',
+        entry: 'The current template alternates Call and Put direction after settlement.',
+        purchase: 'Evaluate the selected direction and submit a one-tick Rise/Fall contract. A strongest-market scanner and measured 75% confidence filter are not yet implemented.',
+        sell: 'Use Deriv check-sell availability while the contract is open; otherwise let the one-tick contract expire and use the official settlement.',
+        restart: 'Record settlement, reset stake after a win, apply capped loss progression after a loss, and continue only while the bot remains running and risk limits permit.',
+        detail: 'Market ranking and statistical signal confidence remain future engine work; the current template does not claim predictive accuracy.',
+    },
 ];
 
 const PremiumBots = observer(() => {
@@ -38,8 +76,6 @@ const PremiumBots = observer(() => {
         dashboard.setActiveTab(1);
 
         try {
-            // The Bot Builder workspace is mounted by the main app. Wait briefly
-            // for Blockly to be ready before using the same loader as saved strategies.
             await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
             let attempts = 0;
             while (!window.Blockly?.derivWorkspace && attempts < 50) {
@@ -50,8 +86,10 @@ const PremiumBots = observer(() => {
                 throw new Error('Bot Builder did not finish loading. Please click the bot again.');
             }
             await load_modal.loadPremiumBotStrategy(PREMIUM_BOT_XML[item.id], item.name);
-            setMessage(`${item.name} XML loaded into Bot Builder. Review the blocks and set your stake before running.`);
+            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: item.id, name: item.name }));
+            setMessage(`${item.name} XML loaded into Bot Builder. Set your stake, review the conditions, connect a demo account and click Run.`);
         } catch (error) {
+            window.localStorage.removeItem('tradepilot.activePremiumBot');
             setMessage(error instanceof Error ? error.message : 'Could not load this bot XML.');
         } finally {
             setLoadingId('');
@@ -92,19 +130,22 @@ const PremiumBots = observer(() => {
                     <span className='premium-bots__pending'>Template · demo validation needed</span>
                 </div>
                 <dl>
-                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · 1-tick stake; base stake 1 USD; martingale ceiling 8 USD; max 3 consecutive losses</dd></div>
-                    <div><dt>2. Purchase conditions</dt><dd>{bot.entry}</dd></div>
-                    <div><dt>3. Sell conditions</dt><dd>Deriv check-sell block monitors the open contract and uses the platform's contract settlement.</dd></div>
-                    <div><dt>4. Restart trading conditions</dt><dd>After settlement, restart automatically; martingale doubles after a loss, resets after a win, and resets after 3 consecutive losses.</dd></div>
-                    <div><dt>Run once at start</dt><dd>Initializes base stake, current stake, loss counter and starting direction before trading.</dd></div>
+                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The existing template initializes a 1 USD base stake, caps progression at 8 USD and resets after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
+                    <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
+                    <div><dt>3. Sell conditions</dt><dd>{bot.sell}</dd></div>
+                    <div><dt>4. Restart trading conditions</dt><dd>{bot.restart}</dd></div>
+                    <div><dt>5. Run once at start</dt><dd>Initialize base stake, current stake, consecutive-loss counter and starting contract direction before the first purchase. No order should be sent by initialization itself.</dd></div>
                 </dl>
                 <p className='premium-bots__note'>{bot.detail}</p>
                 {message && <p className='premium-bots__note' role='status'>{message}</p>}
             </article>
+            <aside className='premium-bots__analysis'>
+                <div className='premium-bots__analysis-title'><span className='premium-bots__pulse' /> Analysis & execution status</div>
+                <p>When the bot is running, its activity is written to the Deriv Journal as “Analyzing market”. Purchase and settlement events are logged from the bot runtime.</p>
+                <p>Live strongest-market ranking, a validated 75% confidence model, and concurrent dual-contract execution are not active yet. The journal status reports runtime activity; it is not a claim that those unfinished analytics are running.</p>
+            </aside>
             <p className='premium-bots__disclaimer'>
-                Loading XML is not proof that a strategy is fully validated. The 75% signal-confidence filter, strongest-market scanner,
-                loss-triggered last-digit-9 rule, and simultaneous dual-contract execution are not yet implemented in these templates.
-                Do not run them on a real-money account until each strategy is tested on Deriv demo.
+                Do not run these templates on a real-money account until their XML blocks and trade behavior have been validated on Deriv demo. Automated trading can lose the full stake.
             </p>
         </section>
     );
