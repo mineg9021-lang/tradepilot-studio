@@ -21,12 +21,12 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'over-two-recovery', name: 'Over 2 · 75% Recovery', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 / Under 7', duration: '1 tick',
+        id: 'over-two-recovery', name: 'Over 2 · Immediate Recovery', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 / Under 7', duration: '1 tick',
         entry: 'Submit Over 2 immediately when the bot starts. After an Over 2 loss, switch to Under 7 for recovery; after a win, return to Over 2.',
         purchase: 'Do not wait for a 1,000-tick sample or a percentage threshold. Submit Digit Over 2 on the first purchase cycle. After a loss, submit Digit Under 7 on the next purchase cycle; after a win, reset and return to Digit Over 2. Each purchase is a real Deriv contract, not a simulation.',
         sell: 'Hold each one-tick digit contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
         restart: 'After any loss, remain in Under 7 recovery mode and apply capped stake progression. After a recovery win, reset stake and return to Over 2 mode. A win in normal mode also resets the stake. Progression is capped at the configured loss limit.',
-        detail: 'The strategy uses immediate Over 2 entry and Under 7 recovery after a loss. It does not wait for historical digit analysis. Immediate execution does not imply a profitable outcome; test on demo first.',
+        detail: 'The strategy submits Digit Over 2 on its first purchase cycle and switches to Digit Under 7 after a loss. It uses no percentage threshold or historical tick sample. Immediate entry does not imply a profitable outcome; test on demo first.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd · 47% Signal', symbol: 'R_100', category: 'Digits', contract: 'Digit Even / Digit Odd', duration: '1 tick',
