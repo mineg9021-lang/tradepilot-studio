@@ -231,6 +231,23 @@ export default class RunPanelStore {
             summary_card.clear();
             this.setContractStage(contract_stages.STARTING);
             this.dbot.runBot();
+
+            // Make the real run visible in Journal immediately. The previous
+            // "bot.running" callback can be delayed until a contract is opened,
+            // which left users with an empty Journal while the strategy started.
+            try {
+                const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+                if (premiumBot?.name) {
+                    this.root_store.journal.pushMessage(
+                        `Analyzing market — ${premiumBot.name} is now running and checking its configured entry conditions on incoming market updates.`,
+                        MessageTypes.NOTIFY,
+                        'journal__item--content'
+                    );
+                    this.setActiveTabIndex(run_panel.JOURNAL);
+                }
+            } catch {
+                // Optional Premium Bot metadata must never interrupt normal bot execution.
+            }
         });
         this.setShowBotStopMessage(false);
     };
@@ -535,21 +552,6 @@ export default class RunPanelStore {
     onBotRunningEvent = () => {
         this.setHasOpenContract(true);
 
-        // Premium Bot journal status is emitted only after the Deriv bot runtime
-        // confirms it is running; it is not a simulated timer or placeholder feed.
-        try {
-            const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
-            if (premiumBot?.name) {
-                this.root_store.journal.pushMessage(
-                    `Analyzing market — ${premiumBot.name} is running and evaluating its configured purchase conditions against incoming market updates.`,
-                    MessageTypes.NOTIFY,
-                    'journal__item--content'
-                );
-            }
-        } catch {
-            // Ignore malformed optional Premium Bot metadata; normal bot execution continues.
-        }
-
         // prevent new version update
         const ignore_new_version = new Event('IgnorePWAUpdate');
         document.dispatchEvent(ignore_new_version);
@@ -651,6 +653,18 @@ export default class RunPanelStore {
                 this.setContractStage(contract_stages.PURCHASE_RECEIVED);
                 const { buy } = contract_status;
                 const { is_virtual } = this.core.client;
+                try {
+                    const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+                    if (premiumBot?.name && buy) {
+                        this.root_store.journal.pushMessage(
+                            `${premiumBot.name}: Deriv accepted the purchase. Contract ID: ${buy.contract_id || 'pending'}.`,
+                            MessageTypes.NOTIFY,
+                            'journal__item--content'
+                        );
+                    }
+                } catch {
+                    // Keep the trade lifecycle independent of optional journal metadata.
+                }
 
                 if (!is_virtual && buy) {
                     GTM?.pushDataLayer?.({ event: 'dbot_purchase', buy_price: buy.buy_price });
