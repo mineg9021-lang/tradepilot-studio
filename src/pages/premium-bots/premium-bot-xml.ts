@@ -22,7 +22,7 @@ const martingaleAfterPurchase = (name: string, alternate: boolean) =>
   '<block type="controls_if" id="' + name + '-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>' +
   '<statement name="DO0"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value><value name="B"><block type="math_number"><field name="NUM">3</field></block></value></block></value>' +
   '<statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">4</field></block></value></block></value>' +
-  '<statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">2</field></block></value></block></value></block></statement>' +
+  '<statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">3</field></block></value></block></value></block></statement>' +
   '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_number"><field name="NUM">8</field></block></value></block></statement>' +
   '<next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value></block></next></block></statement>' +
   '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value><next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next></block></statement></block></statement>' +
@@ -74,7 +74,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-const digitOver = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1,
+const digitOverThree = botXml("premium-over-three", "digits", "overunder", "DIGITOVER", 1,
   '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 2);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
@@ -86,7 +86,7 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-  "over-two": digitOver,
+  "over-three": digitOverThree,
   "loss-under-seven": lossUnderSeven,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
