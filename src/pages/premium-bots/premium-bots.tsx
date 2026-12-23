@@ -21,12 +21,12 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over with prediction 2.',
-        purchase: 'On each eligible tick, submit Digit Over when the selected market is R_100 and the contract prediction is 2. The Deriv purchase block validates the contract type before sending the order.',
-        sell: 'Keep the contract open until its one-tick expiry. The check-sell condition checks whether early sale is available; it does not force a sale or guarantee a profit.',
-        restart: 'Wait for the contract result. Record win/loss, reset stake after a win, and apply the configured capped progression after a loss before the next eligible entry.',
-        detail: 'Digit Over 2 is a directional digit threshold contract. It can lose the full stake when the last digit is 0, 1 or 2.',
+        id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
+        entry: 'Digit Over with prediction 3; entry requires a clear majority of digits 4–9 in the latest 1,000 valid ticks.',
+        purchase: 'Compare digits 4–9 against digits 0–3 over the latest 1,000 ticks. WAIT until all 1,000 ticks are collected and a clear majority is present; then purchase Digit Over 3.',
+        sell: 'Use Deriv check-sell while the one-tick contract is open. If Deriv does not offer an early sale, hold through expiry and use the official settlement result.',
+        restart: 'After settlement, update win/loss and capped stake state. Re-evaluate the rolling 1,000-tick signal before another purchase; do not reuse a stale entry signal.',
+        detail: 'Over 3 target: digits 4–9 versus 0–3. Historical frequency is not a next-tick prediction guarantee.',
     },
     {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
@@ -38,11 +38,11 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'parity-ai', name: 'Parity AI Switcher', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
-        entry: 'The current template alternates Even and Odd after settlement.',
-        purchase: 'Select the current Even/Odd direction and submit the matching digit contract. The requested statistical comparison of Even and Odd signal percentages is not yet connected to live tick analysis.',
+        entry: 'Select Even or Odd from observed even-versus-odd counts in the latest 1,000 ticks; ties or incomplete history must return WAIT.',
+        purchase: 'Compare even digits (0,2,4,6,8) against odd digits (1,3,5,7,9) over the latest 1,000 ticks. Submit the more frequent parity only when all 1,000 ticks are available and there is a clear lead; otherwise WAIT.',
         sell: 'Monitor the one-tick parity contract with the Deriv check-sell availability condition and use the returned contract settlement as the source of truth.',
-        restart: 'Read the win/loss result, update the capped stake and loss counter, then switch the parity direction according to the existing deterministic rule.',
-        detail: 'This is a deterministic parity switcher, not a trained AI model and not a verified 75% win-rate system.',
+        restart: 'Read the win/loss result, update the capped stake and loss counter, then recompute the rolling 1,000-tick parity counts before the next entry.',
+        detail: 'Parity selection is based on observed even/odd frequency in the latest 1,000 ticks; it is not a next-tick prediction or guaranteed win-rate model.',
     },
     {
         id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
@@ -64,7 +64,7 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState(BOTS[0].id);
+    const [selected, setSelected] = useState('over-three');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
