@@ -89,3 +89,27 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     const code = `Bot.purchase('${purchaseList}');\n`;
     return code;
 };
+
+window.Blockly.Blocks.premium_recovery_parity_purchase = {
+    init() {
+        this.jsonInit({
+            message0: localize('Purchase Even/Odd using latest digit parity'),
+            previousStatement: null,
+            colour: window.Blockly.Colours.Special1.colour,
+            colourSecondary: window.Blockly.Colours.Special1.colourSecondary,
+            colourTertiary: window.Blockly.Colours.Special1.colourTertiary,
+            tooltip: localize('Selects Even when the latest tick digit is even, otherwise Odd. This is a one-shot recovery selector, not a prediction guarantee.'),
+            category: window.Blockly.Categories.Before_Purchase,
+        });
+    },
+    meta() {
+        return {
+            display_name: localize('Latest Digit Parity Recovery'),
+            description: localize('Purchases Even or Odd based on the parity of the latest tick digit.'),
+        };
+    },
+    restricted_parents: ['before_purchase'],
+};
+
+window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
+    "Bot.purchase(Bot.getLastDigit() % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\\n";
