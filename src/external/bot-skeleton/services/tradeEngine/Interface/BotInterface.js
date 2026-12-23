@@ -11,7 +11,11 @@ const isTradePilotOver2Eligible = () => {
         signal?.symbol === 'R_100' &&
         signal?.over2?.eligible === true &&
         Number.isFinite(receivedAt) &&
-        Date.now() - receivedAt <= 5000
+        Date.now() - receivedAt >= 0 &&
+        Date.now() - receivedAt <= 5000 &&
+        signal?.analysis?.sampleSize === 1000 &&
+        Number(signal?.over2?.historicalShare) >= 80 &&
+        Number(signal?.over2?.recentAbove) >= 16
     );
 };
 
