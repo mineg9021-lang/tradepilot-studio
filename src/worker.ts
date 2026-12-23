@@ -33,7 +33,7 @@ export default {
         const xml = String(result.response || "").replace(/^```(?:xml)?\s*/i, "").replace(/\s*```$/i, "").trim();
         if (!xml.startsWith("<xml") || !xml.includes("</xml>")) return Response.json({ error: "The AI did not return a complete XML document. Please refine the strategy description and try again." }, { status: 422 });
         const required = ["trade_definition", "before_purchase", "during_purchase", "after_purchase", "trade_definition_market", "trade_definition_tradetype", "trade_definition_contracttype", "trade_definition_restartbuysell", "trade_definition_restartonerror", "trade_definition_tradeoptions", "trade_again"];
-        const missing = required.filter(type => !new RegExp('<block\\s+[^>]*type=["\\']' + type + '["\\']').test(xml));
+        const missing = required.filter(type => !new RegExp("<block\\\\s+[^>]*type=[\"']" + type + "[\"']").test(xml));
         if (missing.length) return Response.json({ error: "Generated XML is incomplete. Missing required blocks: " + missing.join(", ") + ". Please refine the request or try again." }, { status: 422 });
         return Response.json({ xml, model: MODEL, validation: "required-blocks-present" });
       } catch (error) {
