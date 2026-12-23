@@ -26,7 +26,7 @@ const LocalComponent = observer(() => {
     const { is_loading } = blockly_store;
 
     React.useEffect(() => {
-        if (loaded_local_file && is_file_supported && imported_strategy_type !== 'pending' && !is_loading) {
+        if (is_file_supported && imported_strategy_type !== 'pending' && !is_loading) {
             if (imported_strategy_type === 'old') {
                 botNotification(notification_message().strategy_conversion, undefined, {
                     closeButton: false,
