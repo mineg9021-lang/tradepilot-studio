@@ -11,7 +11,8 @@ const sharedInit = (name: string, direction: string) => {
     set("stake", "Premium Current Stake", get("Premium Base Stake")),
     set("max-stake", "Premium Maximum Stake", number(8)),
     set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
-    set("losses", "Premium Consecutive Losses", number(0)),\n    ...(name === "premium-over-two" ? [set("recovery-mode", "Premium Recovery Mode", number(0))] : []),
+    set("losses", "Premium Consecutive Losses", number(0)),
+    ...(name === "premium-over-two" ? [set("recovery-mode", "Premium Recovery Mode", number(0))] : []),
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
