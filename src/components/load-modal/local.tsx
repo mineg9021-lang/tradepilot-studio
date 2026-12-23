@@ -26,11 +26,17 @@ const LocalComponent = observer(() => {
     const { is_loading } = blockly_store;
 
     React.useEffect(() => {
-        if (loaded_local_file && is_file_supported && imported_strategy_type !== 'pending' && !is_loading) {
+        if (is_file_supported && imported_strategy_type !== 'pending' && !is_loading) {
             if (imported_strategy_type === 'old') {
                 botNotification(notification_message().strategy_conversion, undefined, {
                     closeButton: false,
                 });
+            } else if (imported_strategy_type === 'invalid') {
+                botNotification(
+                    'This XML is malformed or contains blocks that this Deriv Bot Builder version cannot load. Please use a complete Deriv-compatible Blockly XML file.',
+                    undefined,
+                    { className: 'error-toast' }
+                );
             }
         }
     }, [loaded_local_file, is_file_supported, imported_strategy_type, is_open_button_loading, is_loading]);

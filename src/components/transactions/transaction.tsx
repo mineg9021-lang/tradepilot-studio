@@ -190,7 +190,7 @@ const Transaction = ({ contract, active_transaction_id, onClickTransaction }: TT
                                 }
                             />
                         ) : (
-                            <TransactionIconLoader />
+                            <span className='transactions__result-label'>PURCHASING…</span>
                         )}
                     </div>
                     <div className='transactions__loader-container'>
@@ -200,7 +200,7 @@ const Transaction = ({ contract, active_transaction_id, onClickTransaction }: TT
                                 title={getContractTypeName(contract)}
                             />
                         ) : (
-                            <TransactionIconLoader />
+                            <span className='transactions__result-label'>PENDING</span>
                         )}
                     </div>
                 </div>
@@ -208,21 +208,21 @@ const Transaction = ({ contract, active_transaction_id, onClickTransaction }: TT
                     <TransactionIconWithText
                         icon={<LegacyRadioOnIcon height={10} width={10} />}
                         title={localize('Entry spot')}
-                        message={contract?.entry_spot ?? <TransactionFieldLoader />}
+                        message={contract?.entry_spot ?? 'Waiting for entry…'}
                     />
                 </div>
                 <div className='transactions__cell transactions__exit-spot'>
                     <TransactionIconWithText
                         icon={<LegacyRadioOffIcon height={10} width={10} />}
                         title={localize('Exit spot')}
-                        message={contract?.exit_spot ?? <TransactionFieldLoader />}
+                        message={contract?.exit_spot ?? 'Waiting for settlement…'}
                     />
                 </div>
                 <div className='transactions__cell transactions__stake'>
                     {contract ? (
                         <Money amount={contract.buy_price} currency={contract.currency} show_currency />
                     ) : (
-                        <TransactionFieldLoader />
+                        <span className='transactions__result-label'>PURCHASING…</span>
                     )}
                 </div>
                 <div className='transactions__cell transactions__profit'>
@@ -240,7 +240,7 @@ const Transaction = ({ contract, active_transaction_id, onClickTransaction }: TT
                             <Money amount={Math.abs(Number(contract.profit) || 0)} currency={contract.currency} show_currency />
                         </div>
                     ) : (
-                        <TransactionFieldLoader />
+                        <span className='transactions__result-label'>IN PROGRESS</span>
                     )}
                 </div>
             </div>

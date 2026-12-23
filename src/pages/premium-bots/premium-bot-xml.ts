@@ -12,7 +12,6 @@ const sharedInit = (name: string, direction: string) => {
     set("max-stake", "Premium Maximum Stake", number(8)),
     set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
     set("losses", "Premium Consecutive Losses", number(0)),
-    ...(name === "premium-over-two" ? [set("recovery", "Premium Recovery Mode", number(0))] : []),
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
@@ -192,7 +191,6 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-  "over-two": digitOver2,
   "loss-under-seven": lossUnderSeven,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
