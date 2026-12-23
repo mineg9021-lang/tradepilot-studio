@@ -153,8 +153,8 @@ const AppContent = observer(() => {
         if (!is_api_initialized) return;
 
         let cancelled = false;
-        let pollTimer: ReturnType<typeof setInterval> | undefined;
-        let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+        let pollTimer;
+        let deadlineTimer;
 
         const finishLoading = (warning = '') => {
             if (cancelled) return;
