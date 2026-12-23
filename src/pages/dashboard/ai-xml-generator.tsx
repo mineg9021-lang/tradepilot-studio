@@ -8,7 +8,7 @@ const REQUIRED_SECTIONS = [
     '1. Trade parameters',
     '2. Purchase conditions',
     '3. Sell conditions',
-    '4. Restart trading conditions',
+    '4. Settlement and restart conditions',
     '5. Run once at start',
 ];
 
@@ -75,7 +75,7 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
                 if (!tradeOptions?.querySelector(`block[type="${type}"]`)) throw new Error(`Trade parameters are missing ${type}.`);
             }
             setXml(data.xml);
-            setStatus('XML passed Deriv DBot structure and registered-block checks. Loading it into Bot Builder now; trading will not start automatically.');
+            setStatus(`Compiled from a verified Deriv template (${data.strategy || 'strategy'}). Stake: ${data.settings?.baseStake ?? 1}; maximum: ${data.settings?.maxStake ?? 8}; duration: ${data.settings?.duration ?? 1} tick(s). Loading into Bot Builder; trading will not start automatically.`);
             await loadXmlIntoBuilder(data.xml);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not generate the bot.');
@@ -114,7 +114,7 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
                 <div>
                     <span className='tp-ai-xml__eyebrow'>TRADEPILOT AI LAB · DERIV DBOT</span>
                     <h2 id='tp-ai-xml-title'>AI XML Bot Generator</h2>
-                    <p>Describe your trading idea. Generate a structured Deriv XML bot, inspect it, then load it into Bot Builder.</p>
+                    <p>Describe your trading idea. AI interprets your request; a deterministic compiler builds the XML from verified Deriv bot templates.</p>
                 </div>
                 <div className='tp-ai-xml__mark' aria-hidden='true'>✳</div>
             </div>
@@ -128,9 +128,9 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
                 </div>
                 <aside className='tp-ai-xml__sections'>
                     <h3>Required bot sections</h3>
-                    <p>Every generated bot is checked for these structural components:</p>
+                    <p>The AI selects a supported strategy. The compiler fills and checks every required DBot section:</p>
                     <ul>{REQUIRED_SECTIONS.map(section => <li key={section}><i>✓</i>{section}</li>)}</ul>
-                    <small>Generation is not proof of profitability. Unsupported or unrecognised Deriv blocks may still require correction in Blockly.</small>
+                    <small>Sell policy: supported one-tick templates hold to expiry and process settlement; no unsupported early-sell blocks are invented. Requests outside the verified templates are rejected rather than producing guessed XML. Test in Demo first; generation does not prove profitability.</small>
                 </aside>
             </div>
             {xml && (
