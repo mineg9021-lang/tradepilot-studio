@@ -42,8 +42,12 @@ class SniperDigitFetchingEngine {
         this.pipSize = Number((api_base.pip_sizes as Record<string, number>)?.[symbol] ?? 2);
 
         this.messageSubscription = api.onMessage().subscribe(message => {
-            const tick = message?.tick;
-            if (!tick || tick.symbol !== this.activeSymbol || typeof tick.quote !== 'number') return;
+            // Deriv's API observable emits { data: ... }; accept the wrapped
+            // transport shape and a direct payload for compatibility with mocks.
+            const payload = message?.data ?? message;
+            const tick = payload?.tick;
+            const numericQuote = Number(tick?.quote);
+            if (!tick || tick.symbol !== this.activeSymbol || !Number.isFinite(numericQuote)) return;
             const quote = String(tick.quote);
             const digit = extractLastDigit(quote, this.pipSize);
             if (digit === null) return;
@@ -53,7 +57,7 @@ class SniperDigitFetchingEngine {
         });
 
         const response = await api.send({ ticks: symbol, subscribe: 1 });
-        const subscriptionId = response?.subscription?.id ?? response?.id ?? null;
+        const subscriptionId = response?.subscription?.id ?? response?.data?.subscription?.id ?? response?.id ?? null;
         if (generation !== this.generation) {
             if (subscriptionId) {
                 try { await api.send({ forget: subscriptionId }); } catch { /* socket may be closed */ }
