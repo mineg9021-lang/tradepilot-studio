@@ -155,6 +155,7 @@ const AppContent = observer(() => {
         let cancelled = false;
         let pollTimer;
         let deadlineTimer;
+        let requestStarted = false;
 
         const finishLoading = (warning = '') => {
             if (cancelled) return;
@@ -169,7 +170,8 @@ const AppContent = observer(() => {
 
         const retrieveActiveSymbols = async () => {
             const activeSymbols = ApiHelpers?.instance?.active_symbols;
-            if (!activeSymbols) return;
+            if (!activeSymbols || requestStarted) return;
+            requestStarted = true;
 
             if (pollTimer) {
                 clearInterval(pollTimer);
