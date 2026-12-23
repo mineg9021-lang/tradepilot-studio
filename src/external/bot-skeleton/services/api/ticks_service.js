@@ -279,7 +279,17 @@ export default class TicksService {
                 reject(new Error('Deriv WebSocket is not connected; cannot subscribe to live ticks.'));
                 return;
             }
-            doUntilDone(() => api_base.api.send(request_object), ['AlreadySubscribed'], api_base)
+            doUntilDone(() => {
+                // APIBase may replace the WebSocket instance during reconnect. Reattach
+                // the message observer on every retry before requesting the stream.
+                this.observe();
+                if (!api_base.api) {
+                    const connectionError = new Error('Deriv WebSocket is not connected; waiting to subscribe to live ticks.');
+                    connectionError.name = 'DisconnectError';
+                    throw connectionError;
+                }
+                return api_base.api.send(request_object);
+            }, [], api_base)
                 .then(r => {
                     if (style === 'ticks') {
                         const ticks = historyToTicks(r.history);
