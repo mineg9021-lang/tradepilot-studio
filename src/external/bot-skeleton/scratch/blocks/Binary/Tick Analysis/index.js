@@ -10,3 +10,4 @@ import './last_digit';
 import './lastDigitList';
 import './stat';
 import './stat_list';
+\nimport './digit_range_percentage';\n
