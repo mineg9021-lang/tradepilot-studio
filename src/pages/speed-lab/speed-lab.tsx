@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { useApiBase } from '@/hooks/useApiBase';
 import { isDemoAccount } from '@/utils/account-helpers';
 import { extractLastDigit } from '@/services/digit-analysis-engines';
 import './speed-lab.scss';
@@ -46,13 +47,14 @@ const SpeedLab = () => {
     const tradesRef = useRef<TradeRow[]>([]);
     const ticksRef = useRef<TickRow[]>([]);
 
-    const account = api_base.account_info as { loginid?: string; balance?: number; currency?: string };
-    const isDemo = isDemoAccount(account?.loginid || '');
+    const { isAuthorized, authData, activeLoginid } = useApiBase();
+    const account = authData as { loginid?: string; balance?: number; currency?: string } | null;
+    const isDemo = isDemoAccount(activeLoginid || account?.loginid || '');
 
     const placeTrade = useCallback(async (entryDigit: number) => {
         const api = tickApiRef.current;
         if (!api || pendingRef.current || !runningRef.current) return;
-        if (!api_base.is_authorized || !isDemo) {
+        if (!isAuthorized || !isDemo) {
             setErrorMessage('Trading is available only after connecting a Deriv demo account.');
             setRunning(false);
             runningRef.current = false;
@@ -109,11 +111,11 @@ const SpeedLab = () => {
                 runningRef.current = false;
             }
         }
-    }, [account?.currency, contractType, duration, isDemo, market, maxStake, stake, tradeEveryTick]);
+    }, [account?.currency, contractType, duration, isAuthorized, isDemo, market, maxStake, stake, tradeEveryTick]);
 
     useEffect(() => {
         const api = api_base.api as unknown as TickApi | null;
-        if (!api || !api_base.is_authorized) {
+        if (!api || !isAuthorized) {
             setFeedStatus('Connect your Deriv account to start live analysis.');
             return;
         }
@@ -177,7 +179,7 @@ const SpeedLab = () => {
             ticksRef.current = [];
             setTicks([]);
         };
-    }, [market, tradeEveryTick, placeTrade, martingale, multiplier, maxStake, stake, account?.currency]);
+    }, [market, tradeEveryTick, placeTrade, martingale, multiplier, maxStake, stake, account?.currency, isAuthorized]);
 
     const stopTrading = () => {
         runningRef.current = false;
@@ -186,7 +188,7 @@ const SpeedLab = () => {
     };
 
     const startTrading = () => {
-        if (!api_base.is_authorized || !isDemo) {
+        if (!isAuthorized || !isDemo) {
             setErrorMessage('Please connect and select a Deriv demo account before starting.');
             return;
         }
