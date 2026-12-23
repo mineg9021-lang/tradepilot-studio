@@ -1,6 +1,6 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
 import { action, computed, makeObservable, observable, reaction, runInAction } from 'mobx';
-import { botNotification, profitTargetCelebration, tradeWinCelebration } from '@/components/bot-notification/bot-notification';
+import { botNotification, dismissProfitTargetCelebration, profitTargetCelebration, tradeWinCelebration } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { generateOAuthURL, isSafari, mobileOSDetect, standalone_routes } from '@/components/shared';
 import { contract_stages, TContractStage } from '@/constants/contract-stage';
@@ -111,6 +111,7 @@ export default class RunPanelStore {
     is_contract_buying_in_progress = false;
     // Guard the session-complete modal against duplicate observer events.
     profitTargetCelebrationShown = false;
+    celebratedXmlContractIds = new Set<string>();
 
     run_id = '';
     onOkButtonClick: (() => void) | null = null;
@@ -212,6 +213,9 @@ export default class RunPanelStore {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
 
+        // Remove a previous run's persistent success overlay. A new session must not
+        // inherit a stale Congratulations card before its own target is reached.
+        dismissProfitTargetCelebration();
         // A fresh manual run starts with clear session-level gates and one target celebration.
         this.profitTargetCelebrationShown = false;
         window.TradePilotProfitTargetReached = false;
@@ -576,7 +580,8 @@ export default class RunPanelStore {
             !Number.isFinite(realizedProfit) ||
             !Number.isFinite(profitTarget) ||
             profitTarget <= 0 ||
-            realizedProfit < profitTarget
+            realizedProfit < profitTarget ||
+            window.TradePilotProfitTargetReached !== true
         ) {
             return;
         }
@@ -731,7 +736,19 @@ export default class RunPanelStore {
                             'journal__item--content',
                             { profit }
                         );
-                        if (profit > 0) tradeWinCelebration({ name: premiumBot.name, profit, currency: contract?.currency || this.core.client.currency || '', market, contractType: contract?.contract_type || 'Contract' });
+                        if (profit > 0) {
+                            const contractId = String(contract?.contract_id || contract?.transaction_ids?.buy || '');
+                            if (contractId && !this.celebratedXmlContractIds.has(contractId)) {
+                                this.celebratedXmlContractIds.add(contractId);
+                                tradeWinCelebration({
+                                    name: premiumBot.name,
+                                    profit,
+                                    currency: contract?.currency || this.core.client.currency || '',
+                                    market,
+                                    contractType: contract?.contract_type || 'Contract',
+                                });
+                            }
+                        }
                     }
                 } catch {
                     // Keep settlement processing independent of optional journal metadata.
