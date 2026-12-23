@@ -26,7 +26,8 @@ class SniperDigitFetchingEngine {
     private messageSubscription: { unsubscribe: () => void } | null = null;
     private derivSubscriptionId: string | null = null;
     private activeSymbol = '';
-    private pipSize = 2;\n    private generation = 0;
+    private pipSize = 2;
+    private generation = 0;
 
     async start(symbol: string, listener: Listener) {
         const generation = ++this.generation;
