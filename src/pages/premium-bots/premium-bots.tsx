@@ -90,8 +90,6 @@ const PremiumBots = observer(() => {
         setSelected(item.id);
         setLoadingId(item.id);
         setMessage(`Preparing ${item.name} XML…`);
-        dashboard.setActiveTab(1);
-
         try {
             await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
             let attempts = 0;
@@ -104,6 +102,7 @@ const PremiumBots = observer(() => {
             }
             await load_modal.loadPremiumBotStrategy(PREMIUM_BOT_XML[item.id], item.name);
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: item.id, name: item.name }));
+            dashboard.setActiveTab(1);
             setMessage(`${item.name} XML loaded into Bot Builder. Set your stake, review the conditions, connect a demo account and click Run.`);
         } catch (error) {
             window.localStorage.removeItem('tradepilot.activePremiumBot');
