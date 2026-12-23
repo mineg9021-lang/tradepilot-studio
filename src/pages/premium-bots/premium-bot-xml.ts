@@ -31,10 +31,25 @@ const martingaleAfterPurchase = (name: string, alternate: boolean) =>
   (alternate ? '</block></next></block>' : '<next><block type="trade_again"/></next></block></next></block>');
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="${id}-root" x="0" y="0">
-    <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
-    <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field><field name="TYPE_LIST">${contract}</field>
-    <field name="CANDLEINTERVAL_LIST">60</field><field name="RESTARTONERROR">FALSE</field><field name="TIME_MACHINE_ENABLED">FALSE</field>
+  <block type="trade_definition" id="${id}-root" x="0" y="0">
+    <statement name="TRADE_OPTIONS">
+      <block type="trade_definition_market" id="${id}-market">
+        <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
+        <next><block type="trade_definition_tradetype" id="${id}-trade-type">
+          <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field>
+          <next><block type="trade_definition_contracttype" id="${id}-contract-type">
+            <field name="TYPE_LIST">${contract}</field>
+            <next><block type="trade_definition_candleinterval" id="${id}-candle">
+              <field name="CANDLEINTERVAL_LIST">60</field>
+              <next><block type="trade_definition_restartbuysell" id="${id}-restart-buy-sell">
+                <field name="TIME_MACHINE_ENABLED">FALSE</field>
+                <next><block type="trade_definition_restartonerror" id="${id}-restart-error"><field name="RESTARTONERROR">FALSE</field></block></next>
+              </block></next>
+            </block></next>
+          </block></next>
+        </block></next>
+      </block>
+    </statement>
     ${sharedInit(id, direction)}
     <statement name="SUBMARKET"><block type="tradeOptions" id="${id}-trade-options">
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
