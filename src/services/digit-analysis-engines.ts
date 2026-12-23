@@ -108,3 +108,52 @@ export const analyzeDigits = (observations: DigitObservation[], windowSize = 100
         explanation: !enoughData ? `Collecting observations: ${digits.length}/30 minimum ticks.` : selectedDigit === null ? 'No digit has a sufficiently clear heuristic ranking; continue observing.' : `Digit ${selectedDigit} ranks highest by historical frequency and recency. This is not a next-tick prediction.`,
     };
 };
+
+
+export type SniperTarget = 'over-3' | 'even' | 'odd' | 'wait';
+export type SniperTargetAnalysis = {
+    target: SniperTarget;
+    evenCount: number;
+    oddCount: number;
+    over3WinningDigitsCount: number;
+    underOrEqual3Count: number;
+    sampleSize: number;
+    margin: number;
+    reason: string;
+};
+
+/** Analyze observed groups in the latest 1,000 ticks; never infer next-tick certainty. */
+export const analyzeSniperTarget = (observations: DigitObservation[], minimumMargin = 20): SniperTargetAnalysis => {
+    const digits = observations.slice(-1000).map(item => item.digit).filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
+    const evenCount = digits.filter(digit => digit % 2 === 0).length;
+    const oddCount = digits.length - evenCount;
+    const over3WinningDigitsCount = digits.filter(digit => digit >= 4).length;
+    const underOrEqual3Count = digits.length - over3WinningDigitsCount;
+    if (digits.length !== 1000) {
+        return { target: 'wait', evenCount, oddCount, over3WinningDigitsCount, underOrEqual3Count, sampleSize: digits.length, margin: 0, reason: 'WAIT: collect a complete 1,000-tick window.' };
+    }
+    const parityMargin = Math.abs(evenCount - oddCount);
+    const overMargin = Math.abs(over3WinningDigitsCount - underOrEqual3Count);
+    if (over3WinningDigitsCount > underOrEqual3Count && overMargin >= minimumMargin) {
+        return { target: 'over-3', evenCount, oddCount, over3WinningDigitsCount, underOrEqual3Count, sampleSize: digits.length, margin: overMargin, reason: 'Digits 4–9 have a clear historical majority over digits 0–3.' };
+    }
+    if (parityMargin >= minimumMargin && evenCount !== oddCount) {
+        return { target: evenCount > oddCount ? 'even' : 'odd', evenCount, oddCount, over3WinningDigitsCount, underOrEqual3Count, sampleSize: digits.length, margin: parityMargin, reason: evenCount > oddCount ? 'Even digits have a clear historical majority.' : 'Odd digits have a clear historical majority.' };
+    }
+    return { target: 'wait', evenCount, oddCount, over3WinningDigitsCount, underOrEqual3Count, sampleSize: digits.length, margin: Math.max(parityMargin, overMargin), reason: 'WAIT: no target meets the configured minimum frequency margin.' };
+};
+
+export type SniperTimingResult = { ready: boolean; reason: string };
+
+/** Require the same non-WAIT target across three consecutive complete windows. */
+export const evaluateSniperTiming = (recentTargets: SniperTargetAnalysis[]): SniperTimingResult => {
+    const recent = recentTargets.slice(-3);
+    if (recent.length < 3 || recent.some(item => item.sampleSize !== 1000)) {
+        return { ready: false, reason: 'SNIPER WAIT: need three complete consecutive 1,000-tick evaluations.' };
+    }
+    const target = recent[0].target;
+    if (target === 'wait' || recent.some(item => item.target !== target)) {
+        return { ready: false, reason: 'SNIPER WAIT: target has not remained consistent across three evaluations.' };
+    }
+    return { ready: true, reason: `SNIPER READY: ${target} remained consistent across three evaluations.` };
+};
