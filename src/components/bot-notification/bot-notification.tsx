@@ -107,7 +107,7 @@ export const tradeWinCelebration = ({ name, profit, currency, market, contractTy
             <div className='trade-win-celebration__sparkles' aria-hidden='true'>✦　✧　✦</div>
             <div className='trade-win-celebration__trophy' aria-hidden='true'>🏆</div>
             <p className='trade-win-celebration__eyebrow'>TRADEPILOT STUDIO · TRADE SETTLED</p>
-            <h2>WIN CONFIRMED!</h2>
+            <h2>🏆 WIN PROFIT CONFIRMED!</h2>
             <strong className='trade-win-celebration__profit'>+{profit.toFixed(2)} {currency}</strong>
             <p className='trade-win-celebration__bot'>{name}</p>
             <div className='trade-win-celebration__meta'><span>{market}</span><span>{contractType}</span></div>
