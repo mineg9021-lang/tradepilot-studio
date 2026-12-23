@@ -112,7 +112,7 @@ window.Blockly.Blocks.premium_recovery_parity_purchase = {
 };
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
-    `const recoveryDigit = Bot.getLastDigit();\\nif (Number.isInteger(recoveryDigit)) Bot.purchase(recoveryDigit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\\n`;
+    `const recoveryDigit = Bot.getLastDigit();\nif (Number.isInteger(recoveryDigit)) Bot.purchase(recoveryDigit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\n`;
 
 window.Blockly.Blocks.premium_over_two_guard_purchase = {
     init() {
