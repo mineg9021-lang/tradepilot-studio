@@ -109,6 +109,8 @@ export default class RunPanelStore {
     is_sell_requested = false;
     show_bot_stop_message = false;
     is_contract_buying_in_progress = false;
+    // Guard the session-complete modal against duplicate observer events.
+    profitTargetCelebrationShown = false;
 
     run_id = '';
     onOkButtonClick: (() => void) | null = null;
@@ -210,7 +212,8 @@ export default class RunPanelStore {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
 
-        // A fresh manual run starts with a clear session-level purchase gate.
+        // A fresh manual run starts with clear session-level gates and one target celebration.
+        this.profitTargetCelebrationShown = false;
         window.TradePilotProfitTargetReached = false;
         this.registerBotListeners();
 
@@ -563,21 +566,37 @@ export default class RunPanelStore {
     };
 
     onProfitTargetReached = ({ profit, target, currency, contract }: any) => {
+        const realizedProfit = Number(profit);
+        const profitTarget = Number(target);
+
+        // Ignore malformed, unmet, or duplicate notifications. Ordinary trade wins
+        // must never show the session-complete Congratulations modal.
+        if (
+            this.profitTargetCelebrationShown ||
+            !Number.isFinite(realizedProfit) ||
+            !Number.isFinite(profitTarget) ||
+            profitTarget <= 0 ||
+            realizedProfit < profitTarget
+        ) {
+            return;
+        }
+
+        this.profitTargetCelebrationShown = true;
         // Close the purchase gate before asking DBot to stop, so no next XML purchase can slip through.
         window.TradePilotProfitTargetReached = true;
         this.is_contract_buying_in_progress = false;
         this.root_store.journal.pushMessage(
-            `SESSION STOPPED — realized profit target reached: ${Number(profit).toFixed(2)} / ${Number(target).toFixed(2)} ${currency || ''}. Further purchases are blocked.`,
+            `SESSION STOPPED — realized profit target reached: ${realizedProfit.toFixed(2)} / ${profitTarget.toFixed(2)} ${currency || ''}. Further purchases are blocked.`,
             MessageTypes.SUCCESS,
             'journal__item--content',
-            { profit }
+            { profit: realizedProfit }
         );
         this.stopBot();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
         profitTargetCelebration({
-            profit: Number(profit) || 0,
-            target: Number(target) || 0,
+            profit: realizedProfit,
+            target: profitTarget,
             currency: currency || '',
             market,
             contractType,
