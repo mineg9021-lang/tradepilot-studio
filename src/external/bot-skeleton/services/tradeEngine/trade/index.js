@@ -82,9 +82,6 @@ const watchScope = ({ store, stopScope, passScope, passFlag }) => {
                 return;
             }
 
-            if (newState.newTick !== prevTick) {
-                prevTick = newState.newTick;
-            }
         });
     });
 };
