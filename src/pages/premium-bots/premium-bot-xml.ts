@@ -15,7 +15,7 @@ const sharedInit = (name: string, direction: string) => {
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
-    current.replace(/<\\/block>$/, `${next ? `<next>${next}</next>` : ""}</block>`), "");
+    current.replace(/<\/block>$/, `${next ? `<next>${next}</next>` : ""}</block>`), "");
   return `<statement name="INITIALIZATION">${chain}</statement>`;
 };
 
@@ -26,7 +26,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
   const number = (n: number) => `<block type="math_number"><field name="NUM">${n}</field></block>`;
   const compare = (op: string, a: string, b: string) =>
     `<block type="logic_compare"><field name="OP">${op}</field><value name="A">${a}</value><value name="B">${b}</value></block>`;
-  const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
+  const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
   const cappedDouble = `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("LT", get("Premium Current Stake"), get("Premium Maximum Stake"))}</value>
     <statement name="DO0">${set("Premium Current Stake", `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${get("Premium Current Stake")}</value><value name="B">${number(2)}</value></block>`)}</statement>
     <statement name="ELSE">${set("Premium Current Stake", get("Premium Maximum Stake"))}</statement></block>`;
