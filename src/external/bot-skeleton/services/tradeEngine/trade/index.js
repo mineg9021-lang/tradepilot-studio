@@ -89,6 +89,9 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
     }
 
     start(tradeOptions) {
+        // Reset the session guard only when the user explicitly starts a new bot run.
+        this.profitTargetReached = false;
+        if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
         if (!this.options) {
             throw createError('NotInitialized', getLocalizedErrorMessage('NotInitialized'));
         }
