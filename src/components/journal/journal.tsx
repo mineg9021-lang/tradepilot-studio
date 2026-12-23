@@ -29,7 +29,7 @@ const Journal = observer(() => {
     const visible_messages = Array.isArray(filtered_messages)
         ? filtered_messages.filter(({ message }) =>
               typeof message !== 'string' ||
-              !message.includes('Over 2 · 75% Recovery started. Waiting for live Deriv conditions and the first purchase event. No trade is submitted until the XML purchase conditions match.')
+              !message.includes('Waiting for live Deriv conditions and the first purchase event. No trade is submitted until the XML purchase conditions match.')
           )
         : filtered_messages;
     const visible_messages_length = Array.isArray(visible_messages) && visible_messages.length;
