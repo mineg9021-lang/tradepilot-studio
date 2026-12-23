@@ -535,6 +535,21 @@ export default class RunPanelStore {
     onBotRunningEvent = () => {
         this.setHasOpenContract(true);
 
+        // Premium Bot journal status is emitted only after the Deriv bot runtime
+        // confirms it is running; it is not a simulated timer or placeholder feed.
+        try {
+            const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+            if (premiumBot?.name) {
+                this.root_store.journal.pushMessage(
+                    `Analyzing market — ${premiumBot.name} is running and evaluating its configured purchase conditions against incoming market updates.`,
+                    MessageTypes.NOTIFY,
+                    'journal__item--content'
+                );
+            }
+        } catch {
+            // Ignore malformed optional Premium Bot metadata; normal bot execution continues.
+        }
+
         // prevent new version update
         const ignore_new_version = new Event('IgnorePWAUpdate');
         document.dispatchEvent(ignore_new_version);
@@ -616,6 +631,19 @@ export default class RunPanelStore {
         switch (contract_status.id) {
             case 'contract.purchase_sent': {
                 this.setContractStage(contract_stages.PURCHASE_SENT);
+                try {
+                    const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+                    if (premiumBot?.name) {
+                        const market = contract_status.contract?.underlying || contract_status.contract?.symbol || 'selected market';
+                        this.root_store.journal.pushMessage(
+                            `${premiumBot.name}: purchase request sent for ${market}.`,
+                            MessageTypes.NOTIFY,
+                            'journal__item--content'
+                        );
+                    }
+                } catch {
+                    // Keep the core purchase flow independent of optional journal metadata.
+                }
                 break;
             }
             case 'contract.purchase_received': {
@@ -634,6 +662,22 @@ export default class RunPanelStore {
                 this.is_sell_requested = false;
                 this.setContractStage(contract_stages.CONTRACT_CLOSED);
                 if (contract_status.contract) GTM.onTransactionClosed(contract_status.contract);
+                try {
+                    const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+                    if (premiumBot?.name) {
+                        const contract = contract_status.contract;
+                        const market = contract?.underlying || contract?.symbol || 'selected market';
+                        const profit = Number(contract?.profit ?? 0);
+                        this.root_store.journal.pushMessage(
+                            `${premiumBot.name}: contract settled on ${market}. Realized result: ${profit.toFixed(2)}.`,
+                            MessageTypes.NOTIFY,
+                            'journal__item--content',
+                            { profit }
+                        );
+                    }
+                } catch {
+                    // Keep settlement processing independent of optional journal metadata.
+                }
                 break;
             }
             default:
