@@ -12,7 +12,6 @@ const sharedInit = (name: string, direction: string) => {
     set("max-stake", "Premium Maximum Stake", number(8)),
     set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
     set("losses", "Premium Consecutive Losses", number(0)),
-    ...(name === "premium-over-two" ? [set("recovery", "Premium Recovery Mode", number(0))] : []),
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
@@ -49,26 +48,6 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
     </block></next>
   </block>`;
 };
-const overTwoAfterPurchase = () => `
-  <block type="controls_if" id="premium-over-two-loss">
-    <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
-    <statement name="DO0">
-      <block type="controls_if"><mutation else="1"/>
-        <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-          <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
-          <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
-        </block></value>
-        <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value></block></statement>
-        <statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
-      </block>
-    </statement>
-    <next><block type="controls_if">
-      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
-      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
-      <next><block type="trade_again"/></next>
-    </block></next>
-  </block>`;
-
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
@@ -105,7 +84,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <!-- Sell/close policy: one-tick expiry only. This stack processes the settled win/loss and restart rules. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
-    <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
+    <statement name="AFTERPURCHASE_STACK">${martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
   </block>
 </xml>`;
 
@@ -116,61 +95,6 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Digit Over 2 makes its normal Over 2 entry. After a loss, one recovery trade
-// uses the latest tick's parity (Even or Odd), then the bot returns to Over 2.
-const overTwoPurchase = `
-<block type="controls_if"><mutation else="1"/>
-  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-    <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
-    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
-  </block></value>
-  <statement name="DO0"><block type="controls_if"><mutation else="1"/>
-    <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-      <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
-        <value name="A"><block type="last_digit"/></value>
-        <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
-      </block></value>
-      <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
-    </block></value>
-    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
-    <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
-  </block></statement>
-  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
-</block>`;
-// Keep Over 2 on DBot's established single-root trade block format. The newer
-// trade_definition_* chain was rendering empty Market/Trade Type/Contract Type
-// dropdowns in the user's live Blockly workspace. This legacy format is the
-// same structure used by the original Premium Digit template.
-const digitOver2 = `
-<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-over-two-root" x="0" y="0">
-    <field name="MARKET_LIST">volidx</field>
-    <field name="SUBMARKET_LIST">random_index</field>
-    <field name="SYMBOL_LIST">R_100</field>
-    <field name="TRADETYPECAT_LIST">digits</field>
-    <field name="TRADETYPE_LIST">overunder</field>
-    <field name="TYPE_LIST">DIGITOVER</field>
-    <field name="CANDLEINTERVAL_LIST">60</field>
-    <field name="RESTARTONERROR">FALSE</field>
-    <field name="TIME_MACHINE_ENABLED">FALSE</field>
-    ${sharedInit("premium-over-two", "")}
-    <statement name="SUBMARKET">
-      <block type="tradeOptions" id="premium-over-two-options">
-        <field name="DURATIONTYPE_LIST">t</field>
-        <field name="CURRENCY_LIST">USD</field>
-        <value name="DURATION"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-        <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
-        <value name="PREDICTION"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
-      </block>
-    </statement>
-  </block>
-  <block type="before_purchase" id="premium-over-two-before" x="0" y="330">
-    <statement name="BEFOREPURCHASE_STACK">${overTwoPurchase}</statement>
-  </block>
-  <block type="after_purchase" id="premium-over-two-after" x="0" y="500">
-    <statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement>
-  </block>
-</xml>`;
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
@@ -192,7 +116,6 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-  "over-two": digitOver2,
   "loss-under-seven": lossUnderSeven,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
