@@ -109,7 +109,8 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   </block>
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
-  <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
+  <block type="during_purchase" id="${id}-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
+  <!-- Sell conditions are explicitly present; the empty sell stack intentionally holds one-tick contracts to expiry. -->
   <!-- Sell/close policy: one-tick expiry only. This stack processes the settled win/loss and restart rules. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
@@ -145,6 +146,7 @@ const overTwoRecovery = `
     </block></statement>
   </block>
   <block type="before_purchase" id="premium-over-two-recovery-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${overTwoRecoveryPurchase}</statement></block>
+  <block type="during_purchase" id="premium-over-two-recovery-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
   <block type="after_purchase" id="premium-over-two-recovery-after" x="0" y="520"><statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement></block>
 </xml>`;
 // Even/Odd percentage strategy: compare both outcomes over the last 1,000 ticks.
