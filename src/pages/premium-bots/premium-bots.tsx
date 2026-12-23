@@ -22,11 +22,11 @@ type BotProfile = {
 const BOTS: BotProfile[] = [
     {
         id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over 2 · waits for a complete 1,000-tick R_100 analysis before considering an entry.',
-        purchase: 'The bot submits DIGITOVER with prediction 2 only when at least 80% of the 1,000 observed digits are 3–9 AND at least 16 of the latest 20 digits are 3–9. If either test fails, it waits for more live ticks. It never switches to Even, Odd or another contract.',
-        sell: 'Hold the one-tick Digit Over 2 contract to expiry. Deriv settles the result; no unsupported early-sell block is used.',
-        restart: 'After settlement, record the result, apply the existing capped stake rules, then return to live signal monitoring. A new purchase still requires both Over 2 filters to pass.',
-        detail: 'The 80% figure is a historical-frequency entry filter, not an 80% chance of winning or a profit guarantee.',
+        entry: 'Digit Over 2 · normal one-tick Over 2 entry.',
+        purchase: 'Normal entry is Digit Over 2. If that contract loses, the next single recovery entry selects DIGITEVEN when the latest digit is even or DIGITODD when it is odd. After the recovery settles, the bot returns to Digit Over 2.',
+        sell: 'Hold each one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
+        restart: 'A loss on the normal Over 2 entry arms one parity recovery. A win or a loss on that recovery clears recovery mode. The recovery selector does not increase the stake.',
+        detail: 'Parity recovery uses the latest observed digit only to choose Even or Odd; it does not predict or guarantee the next tick result.',
     },
     {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',

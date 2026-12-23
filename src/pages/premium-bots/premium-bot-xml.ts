@@ -12,6 +12,7 @@ const sharedInit = (name: string, direction: string) => {
     set("max-stake", "Premium Maximum Stake", number(8)),
     set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
     set("losses", "Premium Consecutive Losses", number(0)),
+    ...(name === "premium-over-two" ? [set("recovery", "Premium Recovery Mode", number(0))] : []),
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
@@ -48,6 +49,26 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
     </block></next>
   </block>`;
 };
+const overTwoAfterPurchase = () => `
+  <block type="controls_if" id="premium-over-two-loss">
+    <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
+    <statement name="DO0">
+      <block type="controls_if"><mutation else="1"/>
+        <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+          <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
+          <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+        </block></value>
+        <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value></block></statement>
+        <statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
+      </block>
+    </statement>
+    <next><block type="controls_if">
+      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
+      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
+      <next><block type="trade_again"/></next>
+    </block></next>
+  </block>`;
+
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
@@ -84,7 +105,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <!-- Sell/close policy: one-tick expiry only. This stack processes the settled win/loss and restart rules. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
-    <statement name="AFTERPURCHASE_STACK">${martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
+    <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
   </block>
 </xml>`;
 
@@ -98,9 +119,23 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 // Digit Over 2 makes its normal Over 2 entry. After a loss, one recovery trade
 // uses the latest tick's parity (Even or Odd), then the bot returns to Over 2.
 const overTwoPurchase = `
-<block type="controls_if" id="premium-over-two-signal-gate">
-  <value name="IF0"><block type="premium_over_two_guard_purchase"/></value>
-  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
+<block type="controls_if"><mutation else="1"/>
+  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+    <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
+    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+  </block></value>
+  <statement name="DO0"><block type="controls_if"><mutation else="1"/>
+    <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+      <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
+        <value name="A"><block type="last_digit"/></value>
+        <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
+      </block></value>
+      <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+    </block></value>
+    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
+    <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
+  </block></statement>
+  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
 </block>`;
 const digitOver2 = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1, overTwoPurchase, "", 2);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
