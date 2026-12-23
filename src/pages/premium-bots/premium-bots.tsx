@@ -31,7 +31,7 @@ const BOTS: BotProfile[] = [
     {
         id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
         entry: 'Digit Over with prediction 3; sniper analysis waits for 1,000 ticks and latest-20 confirmation.',
-        purchase: 'XML purchase stack submits Digit Over 3 with prediction 3. The live 1,000-tick monitor is informational only and does not gate this XML purchase. Digit Over 2 uses its separate one-shot latest-digit parity recovery rule.',
+        purchase: 'XML purchase stack submits Digit Over 3 with prediction 3. This strategy uses its own fixed Digit Over 3 purchase rule; Digit Over 2 has a separate 80% historical entry gate.',
         sell: 'Hold the one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
         restart: 'Wait for the contract result. Record win/loss, reset stake after a win, and apply the configured capped progression after a loss before the next eligible entry.',
         detail: 'Digit Over 3 wins only when the expiry digit is 4–9. Historical frequency is not a next-tick guarantee.',
