@@ -38,9 +38,9 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 <div className='tp-home-cover__emblem' aria-hidden='true'>
                     <span className='tp-home-cover__ring tp-home-cover__ring--outer' />
                     <span className='tp-home-cover__ring tp-home-cover__ring--inner' />
-                    <span className='tp-home-cover__core'>TP<small>STUDIO</small></span>
+                    <span className='tp-home-cover__core'><b>🛖</b><small>TRADEPILOT</small></span>
                     <i className='tp-home-cover__spark tp-home-cover__spark--a' />
-                    <i className='tp-home-cover__spark tp-home-cover__spark--b' />
+                    <i className='tp-home-cover__spark tp-home-cover__spark--b' /><div className='tp-home-cover__chart' aria-hidden='true'><span/><span/><span/><span/><span/><span/><span/></div>
                 </div>
             </section>
             <div
