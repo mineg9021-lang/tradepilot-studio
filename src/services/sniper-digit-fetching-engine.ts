@@ -40,10 +40,22 @@ class SniperDigitFetchingEngine {
         this.observations = [];
         this.pipSize = Number((api_base.pip_sizes as Record<string, number>)?.[symbol] ?? 2);
 
+        // Deriv's onMessage() emits a MessageEvent-like wrapper: the API payload
+        // is in message.data, not at the top level. Accept both forms for SDK compatibility.
         this.messageSubscription = api.onMessage().subscribe(message => {
-            const tick = message?.tick;
-            if (!tick || tick.symbol !== this.activeSymbol || typeof tick.quote !== 'number') return;
+            let payload = message?.data ?? message;
+            if (typeof payload === 'string') {
+                try {
+                    payload = JSON.parse(payload);
+                } catch {
+                    return;
+                }
+            }
+            if (payload?.msg_type !== 'tick' && !payload?.tick) return;
+            const tick = payload?.tick;
+            if (!tick || tick.symbol !== this.activeSymbol || tick.quote === undefined || tick.quote === null) return;
             const quote = String(tick.quote);
+            if (!Number.isFinite(Number(quote))) return;
             const digit = extractLastDigit(quote, this.pipSize);
             if (digit === null) return;
             this.observations.push({ digit, quote, epoch: Number(tick.epoch) || Math.floor(Date.now() / 1000) });
@@ -52,7 +64,10 @@ class SniperDigitFetchingEngine {
         });
 
         const response = await api.send({ ticks: symbol, subscribe: 1 });
-        const subscriptionId = response?.subscription?.id ?? response?.id ?? null;
+        if (response?.error) {
+            throw new Error(response.error.message || 'Deriv rejected the R_100 tick subscription.');
+        }
+        const subscriptionId = response?.subscription?.id ?? response?.tick?.id ?? response?.id ?? null;
         if (generation !== this.generation) {
             if (subscriptionId) {
                 try { await api.send({ forget: subscriptionId }); } catch { /* socket may be closed */ }
