@@ -842,3 +842,10 @@
 .main__container .dc-tabs__active-line { background:#c0a5ff !important; }
 
 .tp-home-tab-logo{display:inline-flex;align-items:center;justify-content:center;margin-inline-end:.45rem;font-size:1.7rem;line-height:1;filter:drop-shadow(0 0 .45rem rgba(170,137,255,.65))}
+
+/* Keep secondary tools reachable from Home while simplifying the top navigation. */
+.main__container .dc-tabs__list > .dc-tabs__item:nth-child(2),
+.main__container .dc-tabs__list > .dc-tabs__item:nth-child(3),
+.main__container .dc-tabs__list > .dc-tabs__item:nth-child(5) {
+    display: none !important;
+}
