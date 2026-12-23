@@ -108,3 +108,54 @@ export const analyzeDigits = (observations: DigitObservation[], windowSize = 100
         explanation: !enoughData ? `Collecting observations: ${digits.length}/30 minimum ticks.` : selectedDigit === null ? 'No digit has a sufficiently clear heuristic ranking; continue observing.' : `Digit ${selectedDigit} ranks highest by historical frequency and recency. This is not a next-tick prediction.`,
     };
 };
+
+
+export type SniperTiming = {
+    ready: boolean;
+    score: number;
+    reason: string;
+    averageIntervalMs: number | null;
+};
+
+export type SniperTargetAnalysis = {
+    over3: { overDigits: number; nonOverDigits: number; eligible: boolean };
+    parity: { even: number; odd: number; direction: 'DIGITEVEN' | 'DIGITODD' | null };
+    strongestDigit: number | null;
+    reason: string;
+};
+
+/** Timing filter over the observed tick cadence. This is a market-activity filter, not a price forecast. */
+export const analyzeSniperTiming = (observations: DigitObservation[], minimumTicks = 1000): SniperTiming => {
+    const sample = observations.slice(-Math.min(1000, Math.max(30, minimumTicks)));
+    if (sample.length < minimumTicks) {
+        return { ready: false, score: 0, reason: `Collecting ticks: ${sample.length}/${minimumTicks}.`, averageIntervalMs: null };
+    }
+    const intervals = sample.slice(1).map((tick, index) => Math.max(0, (tick.epoch - sample[index].epoch) * 1000));
+    const positive = intervals.filter(value => value > 0);
+    if (positive.length < Math.max(10, intervals.length * 0.8)) {
+        return { ready: false, score: 0, reason: 'Tick timestamps are incomplete or irregular; waiting for a clean sample.', averageIntervalMs: null };
+    }
+    const averageIntervalMs = positive.reduce((sum, value) => sum + value, 0) / positive.length;
+    const meanDeviation = positive.reduce((sum, value) => sum + Math.abs(value - averageIntervalMs), 0) / positive.length;
+    const coefficient = averageIntervalMs > 0 ? meanDeviation / averageIntervalMs : 1;
+    const score = Number(Math.max(0, Math.min(100, 100 - coefficient * 100)).toFixed(1));
+    const ready = score >= 20;
+    return { ready, score, reason: ready ? 'Tick cadence is sufficiently consistent for analysis.' : 'Tick cadence is unstable; sniper timing says WAIT.', averageIntervalMs };
+};
+
+/** Target selection from observed counts only; it does not estimate next-tick probability. */
+export const analyzeSniperTargets = (observations: DigitObservation[]): SniperTargetAnalysis => {
+    const sample = observations.slice(-1000).filter(item => Number.isInteger(item.digit) && item.digit >= 0 && item.digit <= 9);
+    const counts = Array.from({ length: 10 }, (_, digit) => sample.filter(item => item.digit === digit).length);
+    const overDigits = counts.slice(4).reduce((sum, value) => sum + value, 0);
+    const nonOverDigits = counts.slice(0, 4).reduce((sum, value) => sum + value, 0);
+    const even = counts.filter((_, digit) => digit % 2 === 0).reduce((sum, value) => sum + value, 0);
+    const odd = counts.filter((_, digit) => digit % 2 === 1).reduce((sum, value) => sum + value, 0);
+    const strongestDigit = sample.length ? counts.indexOf(Math.max(...counts)) : null;
+    return {
+        over3: { overDigits, nonOverDigits, eligible: sample.length === 1000 && overDigits > nonOverDigits },
+        parity: { even, odd, direction: sample.length === 1000 && even !== odd ? (even > odd ? 'DIGITEVEN' : 'DIGITODD') : null },
+        strongestDigit,
+        reason: sample.length < 1000 ? `Insufficient sample: ${sample.length}/1000 ticks.` : 'Targets are ranked by observed 1,000-tick counts only.',
+    };
+};
