@@ -47,15 +47,43 @@ const BotBuilder = observer(() => {
             if (status === CONNECTION_STATUS.OPENED && !startInFlight) {
                 startInFlight = true;
                 void sniperDigitFetchingEngine
-                    .start('R_100', () => undefined)
+                    .start('R_100', signal => {
+                        let activeBot: any = null;
+                        try {
+                            activeBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+                        } catch {
+                            activeBot = null;
+                        }
+                        if (activeBot?.id !== 'loss-under-seven') return;
+                        const latestDigit = signal.lastDigits[signal.lastDigits.length - 1];
+                        const count = signal.analysis.total;
+                        const status = latestDigit === undefined
+                            ? `Under 7 live feed connected; collecting tick digits (${count}/1,000).`
+                            : `Under 7 live analysis active — latest digit ${latestDigit}; ${latestDigit === 9 ? 'digit-9 entry condition is met; checking the XML purchase step.' : 'waiting for digit 9 before submitting Under 7.'} Tick window: ${count}/1,000.`;
+                        run_panel.root_store.journal.updateTradePilotAnalysis(status);
+                    })
                     .catch(error => {
                         if (!disposed) console.warn('[TradePilot] Live digit signal feed unavailable:', error);
+                    })
+                    .then(() => {
+                        if (!disposed) {
+                            let activeBot: any = null;
+                            try { activeBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null'); } catch { activeBot = null; }
+                            if (activeBot?.id === 'loss-under-seven') {
+                                run_panel.root_store.journal.updateTradePilotAnalysis('Under 7 feed subscribed; waiting for the first live R_100 tick. If no tick arrives, check the Deriv connection.');
+                            }
+                        }
                     })
                     .finally(() => {
                         startInFlight = false;
                     });
             } else if (status === CONNECTION_STATUS.CLOSED) {
                 void sniperDigitFetchingEngine.stop();
+                let activeBot: any = null;
+                try { activeBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null'); } catch { activeBot = null; }
+                if (activeBot?.id === 'loss-under-seven') {
+                    run_panel.root_store.journal.updateTradePilotAnalysis('Under 7 paused — Deriv connection closed. Reconnect to resume live tick analysis.');
+                }
             }
         });
         return () => {
