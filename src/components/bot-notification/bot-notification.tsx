@@ -106,22 +106,12 @@ export const profitTargetCelebration = ({ profit, target, currency, market, cont
 };
 
 type TradeWinDetails = { name: string; profit: number; currency: string; market: string; contractType: string };
-export const tradeWinCelebration = ({ name, profit, currency, market, contractType }: TradeWinDetails) => {
+// Ordinary winning contracts are recorded in the Journal/history without a popup.
+// Keep the win sound; the only success overlay is profitTargetCelebration.
+export const tradeWinCelebration = (_details: TradeWinDetails) => {
     if (typeof Audio !== 'undefined') {
         const sound = new Audio('/assets/media/coins.mp3');
         sound.volume = 0.58;
         void sound.play().catch(() => undefined);
     }
-    return toast(({ closeToast }) => (
-        <section className='trade-win-celebration' role='status' aria-live='polite'>
-            <div className='trade-win-celebration__sparkles' aria-hidden='true'>✦　✧　✦</div>
-            <div className='trade-win-celebration__trophy' aria-hidden='true'>🏆</div>
-            <p className='trade-win-celebration__eyebrow'>TRADEPILOT STUDIO · TRADE SETTLED</p>
-            <h2>🏆 WIN PROFIT CONFIRMED!</h2>
-            <strong className='trade-win-celebration__profit'>+{profit.toFixed(2)} {currency}</strong>
-            <p className='trade-win-celebration__bot'>{name}</p>
-            <div className='trade-win-celebration__meta'><span>{market}</span><span>{contractType}</span></div>
-            <button type='button' onClick={closeToast}>CONTINUE</button>
-        </section>
-    ), { position: 'top-center', autoClose: 6500, closeOnClick: false, pauseOnHover: true, closeButton: false, className: 'trade-win-toast' });
 };

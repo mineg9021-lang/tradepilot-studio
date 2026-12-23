@@ -28,6 +28,10 @@ export default Engine =>
                     }
                     const lastTick = ticks.slice(-1)[0];
                     const { epoch } = lastTick;
+                    // Keep a synchronous, precision-correct digit for Blockly recovery rules.
+                    if (lastTick && Number.isFinite(Number(lastTick.quote))) {
+                        this.latestTickDigit = getLastDigit(Number(lastTick.quote).toFixed(this.getPipSize()));
+                    }
                     this.store.dispatch({ type: constants.NEW_TICK, payload: epoch });
                 };
 
