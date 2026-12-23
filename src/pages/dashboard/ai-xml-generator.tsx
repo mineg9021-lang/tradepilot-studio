@@ -60,7 +60,8 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
             }).map(([name]) => name);
             if (empty.length) throw new Error('These required sections are empty: ' + empty.join(', '));
             setXml(data.xml);
-            setStatus('XML parsed and required structure checks passed. Review the strategy and test on a Deriv demo account.');
+            setStatus('XML passed structural checks. Loading it into Bot Builder now; trading will not start automatically.');
+            await loadXmlIntoBuilder(data.xml);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not generate the bot.');
         } finally {
@@ -68,19 +69,23 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
         }
     };
 
+    const loadXmlIntoBuilder = async (xmlToLoad: string) => {
+        handleTabChange(1);
+        const deadline = Date.now() + 15000;
+        while (!window.Blockly?.derivWorkspace && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        if (!window.Blockly?.derivWorkspace) throw new Error('Bot Builder did not finish loading. Your XML is ready; use Load into Bot Builder to retry.');
+        await load_modal.loadPremiumBotStrategy(xmlToLoad, 'AI Generated Deriv Bot');
+        setStatus('Generated XML automatically loaded into Bot Builder. Review every block and choose demo or real account before running.');
+    };
+
     const loadIntoBuilder = async () => {
         if (!xml) return;
         setBusy(true);
         setError('');
         try {
-            handleTabChange(1);
-            const deadline = Date.now() + 15000;
-            while (!window.Blockly?.derivWorkspace && Date.now() < deadline) {
-                await new Promise(resolve => setTimeout(resolve, 250));
-            }
-            if (!window.Blockly?.derivWorkspace) throw new Error('Bot Builder did not finish loading. Open Bot Builder and try loading again.');
-            await load_modal.loadPremiumBotStrategy(xml, 'AI Generated Deriv Bot');
-            setStatus('Generated XML loaded into Bot Builder. Review every block before running.');
+            await loadXmlIntoBuilder(xml);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not load XML into Bot Builder.');
         } finally {
