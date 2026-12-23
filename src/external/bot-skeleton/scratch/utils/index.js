@@ -151,22 +151,23 @@ export const load = async ({
     showIncompatibleStrategyDialog,
     show_snackbar = true,
 }) => {
-    if (!DBotStore?.instance || !workspace) return;
+    if (!DBotStore?.instance || !workspace) {
+        return { success: false, error: localize('Bot Builder is not ready to load this XML file.') };
+    }
     const { setLoading, load_modal } = DBotStore.instance;
     const { setOpenButtonDisabled, setLoadedLocalFile } = load_modal;
 
     setLoading(true);
     // Delay execution to allow fully previewing previous strategy if users quickly switch between strategies.
     await delayExecution(100);
-    const showInvalidStrategyError = () => {
+    const showInvalidStrategyError = (details = '') => {
         setLoadedLocalFile(null);
         botNotification(notification_message().invalid_xml);
         setLoading(false);
-        const error_message = localize('XML file contains unsupported elements. Please check or modify file.');
+        const base_message = localize('XML file contains unsupported elements. Please check or modify file.');
+        const error_message = details ? `${base_message} ${details}` : base_message;
         globalObserver.emit('ui.log.error', error_message);
-        return {
-            error: error_message,
-        };
+        return { success: false, error: error_message };
     };
 
     // Check if XML can be parsed correctly.
@@ -190,6 +191,10 @@ export const load = async ({
     }
     const blockConversion = new BlockConversion();
     xml = blockConversion.convertStrategy(xml, showIncompatibleStrategyDialog);
+    if (blockConversion.unrecognised_blocks.length) {
+        const unsupported = blockConversion.unrecognised_blocks.join(', ');
+        return showInvalidStrategyError(localize(`Unsupported Blockly block types: ${unsupported}.`));
+    }
     const blockly_xml = xml.querySelectorAll('block');
 
     // Check if there are any blocks in this strategy.
@@ -241,6 +246,7 @@ export const load = async ({
         if (workspace === window.Blockly.derivWorkspace) {
             globalObserver.emit('ui.log.success', { log_type: LogTypes.LOAD_BLOCK });
         }
+        return { success: true, strategy_type: is_collection ? 'collection' : 'new', convertedDom: xml };
     } catch (e) {
         console.error(e); // eslint-disable-line
         return showInvalidStrategyError();
