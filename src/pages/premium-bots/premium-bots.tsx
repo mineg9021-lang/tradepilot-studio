@@ -21,12 +21,12 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
-        entry: 'Digit Under 7 · waits for the live last digit to equal 9 before submitting its one-tick contract.',
-        purchase: 'The XML checks the live last digit. If it is 9, the standard Purchase block submits Digit Under 7; otherwise it waits without placing a trade.',
-        sell: 'Hold the one-tick contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
-        restart: 'After settlement, update the loss counter and capped stake progression. The next Under 7 entry still needs a verified previous-loss flag before it can match the requested rule.',
-        detail: 'The bot waits for a last digit of 9 instead of continuously analyzing without a visible trigger. The previous-loss-only switch is not yet implemented in this template.',
+        id: 'over-two-recovery', name: 'Over 2 · 75% Recovery', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 / Under 7', duration: '1 tick',
+        entry: 'Analyze the latest 1,000 tick digits. Enter Over 2 only when digits 3–9 make up at least 75% of the sample; after an Over 2 loss, switch to Under 7 until a recovery win.',
+        purchase: 'Wait until a full 1,000-tick sample is available. In normal mode, buy Digit Over 2 only when the observed share of digits 3–9 is at least 75%. After a loss, buy Digit Under 7 only when digits 0–6 are at least 75%. Otherwise keep analyzing and do not purchase.',
+        sell: 'Hold each one-tick digit contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
+        restart: 'After any loss, remain in Under 7 recovery mode and apply capped stake progression. After a recovery win, reset stake and return to Over 2 mode. A win in normal mode also resets the stake. Progression is capped at the configured loss limit.',
+        detail: 'The 75% value is a historical frequency filter over the last 1,000 ticks, not a prediction or guarantee of the next tick. Both contracts have a theoretical 70% win probability on a fair market.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
@@ -56,7 +56,7 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState('loss-under-seven');
+    const [selected, setSelected] = useState('over-two-recovery');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
@@ -157,7 +157,7 @@ const PremiumBots = observer(() => {
                     <span className='premium-bots__pending'>Template · demo validation needed</span>
                 </div>
                 <dl>
-                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The existing template initializes a 1 USD base stake, caps progression at 8 USD and resets after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
+                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
                     <div><dt>3. Sell conditions</dt><dd>{bot.sell} The current one-tick Digit contracts settle automatically at expiry; the template does not issue an early-sell request.</dd></div>
                     <div><dt>4. Restart trading conditions</dt><dd>{bot.restart} The XML uses Deriv's settlement result and only reaches the next trade through its configured trade-again block.</dd></div>
