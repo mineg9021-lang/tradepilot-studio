@@ -112,8 +112,14 @@ window.Blockly.Blocks.premium_over_two_guard_purchase = {
 };
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () => {
-    const tradePilotSignal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
-    const isFresh = Number.isFinite(tradePilotSignal?.receivedAt) && Date.now() - tradePilotSignal.receivedAt <= 5000;
-    const eligible = tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true && isFresh;
-    return [eligible ? 'true' : 'false', window.Blockly.JavaScript.ORDER_ATOMIC];
+    // Return a runtime expression. Blockly generates this code once when Run is clicked;
+    // evaluating the signal here would freeze the initial true/false value forever.
+    const expression = `(function () {
+        const signal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
+        return signal?.symbol === 'R_100' &&
+            signal?.over2?.eligible === true &&
+            Number.isFinite(signal?.receivedAt) &&
+            Date.now() - signal.receivedAt <= 5000;
+    })()`;
+    return [expression, window.Blockly.JavaScript.ORDER_ATOMIC];
 };
