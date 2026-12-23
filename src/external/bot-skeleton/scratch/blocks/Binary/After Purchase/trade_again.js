@@ -39,7 +39,6 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = () => {
     // Returning false exits BinaryBotPrivateAfterPurchase before another purchase cycle.
     return `
         if (Bot.isTradePilotStopRequested && Bot.isTradePilotStopRequested()) {
-            Bot.isTradeAgain(false);
             return false;
         }
         Bot.isTradeAgain(true);
