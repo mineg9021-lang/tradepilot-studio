@@ -1,0 +1,114 @@
+import React, { useState } from 'react';
+import { useStore } from '@/hooks/useStore';
+import './ai-xml-generator.scss';
+
+type TProps = { handleTabChange: (tab: number) => void };
+
+const REQUIRED_SECTIONS = [
+    '1. Trade parameters',
+    '2. Purchase conditions',
+    '3. Sell conditions',
+    '4. Restart trading conditions',
+    '5. Run once at start',
+];
+
+const AiXmlGenerator = ({ handleTabChange }: TProps) => {
+    const { load_modal } = useStore();
+    const [prompt, setPrompt] = useState('');
+    const [xml, setXml] = useState('');
+    const [status, setStatus] = useState('');
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const generate = async () => {
+        setError('');
+        setStatus('');
+        setXml('');
+        if (prompt.trim().length < 12) {
+            setError('Describe your strategy in more detail before generating.');
+            return;
+        }
+        setBusy(true);
+        try {
+            const response = await fetch('/api/generate-bot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt: prompt.trim() }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'XML generation failed.');
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(data.xml, 'application/xml');
+            if (doc.querySelector('parsererror') || doc.documentElement.tagName !== 'xml') {
+                throw new Error('The generated XML did not pass the XML parser check. Please refine your request.');
+            }
+            const types = Array.from(doc.querySelectorAll('block')).map(block => block.getAttribute('type'));
+            const required = ['trade_definition', 'before_purchase', 'during_purchase', 'after_purchase', 'trade_definition_market', 'trade_definition_tradetype', 'trade_definition_contracttype', 'trade_definition_restartbuysell', 'trade_definition_restartonerror', 'trade_definition_tradeoptions', 'trade_again'];
+            const missing = required.filter(type => !types.includes(type));
+            if (missing.length) throw new Error('The XML is missing required functional blocks: ' + missing.join(', '));
+            setXml(data.xml);
+            setStatus('XML parsed and required structure checks passed. Review the strategy and test on a Deriv demo account.');
+        } catch (e) {
+            setError(e instanceof Error ? e.message : 'Could not generate the bot.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const loadIntoBuilder = async () => {
+        if (!xml) return;
+        setBusy(true);
+        setError('');
+        try {
+            handleTabChange(1);
+            const deadline = Date.now() + 15000;
+            while (!window.Blockly?.derivWorkspace && Date.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve, 250));
+            }
+            if (!window.Blockly?.derivWorkspace) throw new Error('Bot Builder did not finish loading. Open Bot Builder and try loading again.');
+            await load_modal.loadPremiumBotStrategy(xml, 'AI Generated Deriv Bot');
+            setStatus('Generated XML loaded into Bot Builder. Review every block before running.');
+        } catch (e) {
+            setError(e instanceof Error ? e.message : 'Could not load XML into Bot Builder.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <section className='tp-ai-xml' aria-labelledby='tp-ai-xml-title'>
+            <div className='tp-ai-xml__top'>
+                <div>
+                    <span className='tp-ai-xml__eyebrow'>TRADEPILOT AI LAB · DERIV DBOT</span>
+                    <h2 id='tp-ai-xml-title'>AI XML Bot Generator</h2>
+                    <p>Describe your trading idea. Generate a structured Deriv XML bot, inspect it, then load it into Bot Builder.</p>
+                </div>
+                <div className='tp-ai-xml__mark' aria-hidden='true'>✳</div>
+            </div>
+            <div className='tp-ai-xml__grid'>
+                <div className='tp-ai-xml__composer'>
+                    <label htmlFor='tp-ai-xml-prompt'>What should your bot do?</label>
+                    <textarea id='tp-ai-xml-prompt' value={prompt} onChange={event => setPrompt(event.target.value)} placeholder='Example: Build a Digit Over 3 bot on Volatility 100. Trade for 1 tick with a $1 stake. Buy only when the last digit is 4, 5, 6, 7, 8 or 9. Hold to expiry, stop after $10 loss or $20 profit, and restart only while the limits allow.' maxLength={5000} />
+                    <div className='tp-ai-xml__composer-foot'><span>{prompt.length}/5000 characters</span><button type='button' onClick={generate} disabled={busy || prompt.trim().length < 12}>{busy ? 'Generating…' : '✳ Generate XML bot'}</button></div>
+                    {error && <p className='tp-ai-xml__error' role='alert'>{error}</p>}
+                    {status && <p className='tp-ai-xml__status' role='status'>{status}</p>}
+                </div>
+                <aside className='tp-ai-xml__sections'>
+                    <h3>Required bot sections</h3>
+                    <p>Every generated bot is checked for these structural components:</p>
+                    <ul>{REQUIRED_SECTIONS.map(section => <li key={section}><i>✓</i>{section}</li>)}</ul>
+                    <small>Generation is not proof of profitability. Unsupported or unrecognised Deriv blocks may still require correction in Blockly.</small>
+                </aside>
+            </div>
+            {xml && (
+                <div className='tp-ai-xml__result'>
+                    <div className='tp-ai-xml__result-head'><div><b>Generated XML</b><span>Structure checks passed · Not yet executed</span></div><button type='button' onClick={() => { void navigator.clipboard?.writeText(xml); setStatus('XML copied to clipboard.'); }}>Copy XML</button></div>
+                    <textarea aria-label='Generated XML' readOnly value={xml} />
+                    <div className='tp-ai-xml__result-actions'><button type='button' onClick={loadIntoBuilder} disabled={busy}>{busy ? 'Loading…' : 'Load into Bot Builder →'}</button><span>Loading does not start the bot. Check settings and choose demo or real account yourself.</span></div>
+                </div>
+            )}
+        </section>
+    );
+};
+
+export default AiXmlGenerator;
