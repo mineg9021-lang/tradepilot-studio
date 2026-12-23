@@ -28,8 +28,15 @@ const getBotInterface = tradeEngine => {
                 globalObserver.emit('bot.trade_again', false);
                 return Promise.resolve();
             }
+            if (contract_type === 'DIGITEVEN' || contract_type === 'DIGITODD') {
+                // Do not carry the parent Over 2 prediction (2) into a parity contract.
+                const parityOptions = { ...tradeEngine.tradeOptions };
+                delete parityOptions.prediction;
+                return tradeEngine.purchase(contract_type, parityOptions);
+            }
             return tradeEngine.purchase(contract_type);
         },
+        getLastDigit: () => Number.isInteger(tradeEngine.latestTickDigit) ? tradeEngine.latestTickDigit : null,
         getAskPrice: contract_type => Number(getProposal(contract_type, tradeEngine).ask_price),
         getPayout: contract_type => Number(getProposal(contract_type, tradeEngine).payout),
         getPurchaseReference: () => tradeEngine.getPurchaseReference(),
