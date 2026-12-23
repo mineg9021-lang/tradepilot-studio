@@ -98,7 +98,7 @@ export const profitTargetCelebration = ({ profit, target, currency, market, cont
 type TradeWinDetails = { name: string; profit: number; currency: string; market: string; contractType: string };
 export const tradeWinCelebration = ({ name, profit, currency, market, contractType }: TradeWinDetails) => {
     if (typeof Audio !== 'undefined') {
-        const sound = new Audio('/assets/media/coins.mp3');
+        const sound = new Audio('/assets/media/job-done.mp3');
         sound.volume = 0.58;
         void sound.play().catch(() => undefined);
     }
