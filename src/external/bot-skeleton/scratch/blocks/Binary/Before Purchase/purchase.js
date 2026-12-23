@@ -113,7 +113,7 @@ window.Blockly.Blocks.premium_over_two_guard_purchase = {
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () =>
     `const tradePilotSignal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
-if (tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true) {
+if (tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true && Date.now() - tradePilotSignal.receivedAt <= 5000) {
     Bot.purchase('DIGITOVER');
 } else {
     console.info('[TradePilot] WAIT — Digit Over 2 historical 80% filter not met.');
