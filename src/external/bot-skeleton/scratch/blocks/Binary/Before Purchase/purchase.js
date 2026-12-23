@@ -93,8 +93,8 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
 window.Blockly.Blocks.premium_over_two_guard_purchase = {
     init() {
         this.jsonInit({
-            message0: localize('Purchase Digit Over 2 only when historical filter is at least 80%'),
-            previousStatement: null,
+            message0: localize('Historical 80% eligibility filter for Digit Over 2'),
+            output: 'Boolean',
             colour: window.Blockly.Colours.Special1.colour,
             colourSecondary: window.Blockly.Colours.Special1.colourSecondary,
             colourTertiary: window.Blockly.Colours.Special1.colourTertiary,
@@ -111,11 +111,9 @@ window.Blockly.Blocks.premium_over_two_guard_purchase = {
     restricted_parents: ['before_purchase'],
 };
 
-window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () =>
-    `const tradePilotSignal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
-if (tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true && Date.now() - tradePilotSignal.receivedAt <= 5000) {
-    Bot.purchase('DIGITOVER');
-} else {
-    console.info('[TradePilot] WAIT — Digit Over 2 historical 80% filter not met.');
-}
-`;
+window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () => {
+    const tradePilotSignal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
+    const isFresh = Number.isFinite(tradePilotSignal?.receivedAt) && Date.now() - tradePilotSignal.receivedAt <= 5000;
+    const eligible = tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true && isFresh;
+    return [eligible ? 'true' : 'false', window.Blockly.JavaScript.ORDER_ATOMIC];
+};
