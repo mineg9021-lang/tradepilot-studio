@@ -386,7 +386,7 @@ const AppWrapper = observer(() => {
                                             width='24px'
                                             fill='var(--text-general)'
                                         />
-                                        <Localize i18n_default_text='Dashboard' />
+                                        <span className='tp-home-tab-logo' aria-hidden='true'>🛖</span><Localize i18n_default_text='Home' />
                                     </>
                                 }
                                 id='id-dbot-dashboard'
