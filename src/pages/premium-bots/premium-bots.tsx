@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { sniperDigitFetchingEngine, type SniperBotSignal } from '@/services/sniper-digit-fetching-engine';
+import React, { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import Text from '@/components/shared_ui/text';
 import { useStore } from '@/hooks/useStore';
@@ -23,11 +22,11 @@ type BotProfile = {
 const BOTS: BotProfile[] = [
     {
         id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over with prediction 2; this bot is separate from Digit Over 3.',
-        purchase: 'Normal entry: Digit Over 2. After a loss, the next single recovery entry switches to Even when the latest digit is even, or Odd when it is odd. This selector reads the latest digit parity; it is not a 1,000-tick predictive signal.',
+        entry: 'Digit Over 2 · one-tick entry only after the live 1,000-tick filter reaches the 80% historical threshold.',
+        purchase: 'Submit Digit Over 2 only when a full 1,000-tick R_100 window shows at least 80% of observed digits above 2 and at least 16 of the latest 20 digits are above 2. Otherwise WAIT. It never switches to Even, Odd or another digit contract.',
         sell: 'Hold the one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
-        restart: 'A loss arms exactly one parity recovery entry. A win or a failed recovery clears recovery mode and returns to Digit Over 2. Stake stays at the configured base amount for this recovery switch; it does not chase losses.',
-        detail: 'Digit Over 2 wins when the expiry digit is 3–9. The one-shot parity switch uses the latest observed digit to choose Even/Odd, but previous digits do not determine the next result and recovery is not guaranteed.',
+        restart: 'After Deriv settles the one-tick contract, update the result and apply the configured capped stake controls before checking the next eligible signal.',
+        detail: 'Digit Over 2 wins when the expiry digit is 3–9. The 80% rule is a historical-frequency eligibility filter, not an 80% probability or a promise of profit.',
     },
     {
         id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
@@ -76,14 +75,6 @@ const PremiumBots = observer(() => {
     const [selected, setSelected] = useState('over-three');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
-    const [sniperSignal, setSniperSignal] = useState<SniperBotSignal | null>(null);
-    const [sniperStatus, setSniperStatus] = useState('Connecting to live market feed…');
-    useEffect(() => {
-        let mounted = true;
-        void sniperDigitFetchingEngine.start('R_100', signal => { if (mounted) { setSniperSignal(signal); setSniperStatus('Receiving live Deriv ticks'); } })
-            .catch(error => { if (mounted) setSniperStatus(error instanceof Error ? error.message : 'Live tick feed unavailable'); });
-        return () => { mounted = false; void sniperDigitFetchingEngine.stop(); };
-    }, []);
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
 
     const handleSelect = async (item: BotProfile) => {
@@ -128,7 +119,7 @@ const PremiumBots = observer(() => {
                 <div className='premium-bots__brand-orbit' aria-hidden='true'>
                     <span className='premium-bots__orbit premium-bots__orbit--outer' />
                     <span className='premium-bots__orbit premium-bots__orbit--inner' />
-                    <span className='premium-bots__brand-core'><b>TP</b><small>STUDIO</small></span>
+                    <span className='premium-bots__brand-core'><b>🛖</b><small>TRADEPILOT</small></span>
                     <span className='premium-bots__orbit-dot premium-bots__orbit-dot--one' />
                     <span className='premium-bots__orbit-dot premium-bots__orbit-dot--two' />
                 </div>
@@ -156,7 +147,7 @@ const PremiumBots = observer(() => {
                         aria-label={`Load ${item.name} into Deriv Bot Builder`}
                     >
                         <span className='premium-bots__card-top'><span className='premium-bots__card-number'>0{index + 1}</span><span className='premium-bots__card-market'>{item.symbol}</span></span>
-                        <span className='premium-bots__art' aria-hidden='true'><span>{['2','3','↓','◐','⇅','↗'][index]}</span><i /><b /></span>
+                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>🤖</span><b className='premium-bots__strategy-mark'>{['2','3','↓','◐','⇅','↗'][index]}</b><i /></span>
                         <span className='premium-bots__card-title'>{item.name}</span>
                         <span className='premium-bots__card-meta'>{item.category} <i /> {item.duration}</span>
                         <span className='premium-bots__card-description'>{item.entry}</span>
@@ -174,26 +165,6 @@ const PremiumBots = observer(() => {
                 </div>
             </div>}
             <article className='premium-bots__config'>
-                <div className='premium-bots__config-heading'><div>
-                    <Text as='h3' color='prominent' weight='bold' size='lg'>Sniper 1,000-Tick Digit Monitor</Text>
-                    <Text color='less-prominent' size='xs'>R_100 · digits 0–9 · rolling live window</Text>
-                </div><span className='premium-bots__pending'>{sniperStatus}</span></div>
-                <p>Ticks collected: {sniperSignal?.analysis.sampleSize ?? 0}/1,000 · Latest 20: {sniperSignal?.lastDigits.join(' ') || 'Waiting for ticks'}</p>
-                <div className='premium-bots__frequency' role='list' aria-label='Last digit frequency counts'>
-                    {(sniperSignal?.analysis.frequencies ?? Array.from({ length: 10 }, (_, digit) => ({ digit, count: 0, percentage: 0, lastSeenTicksAgo: null }))).map(item => {
-                        const maxCount = Math.max(0, ...(sniperSignal?.analysis.frequencies.map(value => value.count) ?? [0]));
-                        return <div className='premium-bots__frequency-row' key={item.digit} role='listitem'><strong>{item.digit}</strong>
-                            <div className='premium-bots__frequency-track'><span className={item.count > 0 && item.count === maxCount ? 'premium-bots__frequency-bar premium-bots__frequency-bar--top' : 'premium-bots__frequency-bar'} style={{ width: item.percentage + '%' }} /></div>
-                            <span>{item.count}</span></div>;
-                    })}
-                </div>
-                <p><strong>Most appeared digit:</strong> {sniperSignal?.analysis.frequencies.length ? [...sniperSignal.analysis.frequencies].sort((a, b) => b.count - a.count || a.digit - b.digit)[0].digit : 'Waiting for data'}</p>
-                <p><strong>Over 3:</strong> {sniperSignal ? '4–9: ' + sniperSignal.over3.over + ' · 0–3: ' + sniperSignal.over3.underOrEqual + ' · ' + sniperSignal.over3.selected : 'Waiting for data'}</p>
-                <p><strong>Even/Odd:</strong> {sniperSignal ? 'Even: ' + sniperSignal.parity.even + ' · Odd: ' + sniperSignal.parity.odd + ' · ' + sniperSignal.parity.selected : 'Waiting for data'}</p>
-                <p><strong>Sniper timing:</strong> {sniperSignal?.timing.reason ?? 'Waiting for Deriv connection.'}</p>
-                <p className='premium-bots__note'>Green highlights the most frequent digit; red bars show the other frequencies. Counts are historical observations, not predictions. Blockly purchase gating is not yet connected.</p>
-            </article>
-            <article className='premium-bots__config'>
                 <div className='premium-bots__config-heading'>
                     <div>
                         <Text as='h3' color='prominent' weight='bold' size='lg'>{bot.name}</Text>
@@ -204,18 +175,10 @@ const PremiumBots = observer(() => {
                 <dl>
                     <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The existing template initializes a 1 USD base stake, caps progression at 8 USD and resets after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
-                    <div><dt>3. Sell conditions</dt><dd>{bot.sell}</dd></div>
-                    <div><dt>4. Restart trading conditions</dt><dd>{bot.restart}</dd></div>
-                    <div><dt>5. Run once at start</dt><dd>Initialize base stake, current stake, consecutive-loss counter and starting contract direction before the first purchase. No order should be sent by initialization itself.</dd></div>
                 </dl>
                 <p className='premium-bots__note'>{bot.detail}</p>
                 {message && <p className='premium-bots__note' role='status'>{message}</p>}
             </article>
-            <aside className='premium-bots__analysis'>
-                <div className='premium-bots__analysis-title'><span className='premium-bots__pulse' /> Analysis & execution status</div>
-                <p>When the bot is running, its activity is written to the Deriv Journal as “Analyzing market”. Purchase and settlement events are logged from the bot runtime.</p>
-                <p>Live strongest-market ranking, a validated 75% confidence model, and concurrent dual-contract execution are not active yet. The journal status reports runtime activity; it is not a claim that those unfinished analytics are running.</p>
-            </aside>
             <p className='premium-bots__disclaimer'>
                 Do not run these templates on a real-money account until their XML blocks and trade behavior have been validated on Deriv demo. Automated trading can lose the full stake.
             </p>
