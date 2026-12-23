@@ -8,7 +8,6 @@ import { DerivLightEmptyCardboardBoxIcon } from '@deriv/quill-icons/Illustration
 import { Localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import DataList from '../data-list';
-import LiveDigitMonitor from './live-digit-monitor';
 import { TCheckedFilters, TFilterMessageValues, TJournalDataListArgs } from './journal.types';
 import { JournalItem, JournalLoader, JournalTools } from './journal-components';
 
@@ -36,7 +35,6 @@ const Journal = observer(() => {
             })}
             data-testid='dt_mock_journal'
         >
-            <LiveDigitMonitor />
             <JournalTools
                 checked_filters={checked_filters}
                 filters={filters}
