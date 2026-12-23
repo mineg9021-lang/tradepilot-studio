@@ -112,4 +112,4 @@ window.Blockly.Blocks.premium_recovery_parity_purchase = {
 };
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
-    "Bot.purchase(Bot.getLastDigit() % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\\n";
+    "Bot.purchase(Bot.getLastDigit() % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\n";
