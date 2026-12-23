@@ -46,6 +46,19 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
             const required = ['trade_definition', 'before_purchase', 'during_purchase', 'after_purchase', 'trade_definition_market', 'trade_definition_tradetype', 'trade_definition_contracttype', 'trade_definition_restartbuysell', 'trade_definition_restartonerror', 'trade_definition_tradeoptions', 'trade_again'];
             const missing = required.filter(type => !types.includes(type));
             if (missing.length) throw new Error('The XML is missing required functional blocks: ' + missing.join(', '));
+            const populated = [
+                ['Trade parameters', 'block[type="trade_definition"] > statement[name="TRADE_OPTIONS"]'],
+                ['Run once at start / initialization', 'block[type="trade_definition"] > statement[name="INITIALIZATION"]'],
+                ['Trade amount and duration', 'block[type="trade_definition"] > statement[name="SUBMARKET"]'],
+                ['Purchase conditions', 'block[type="before_purchase"] > statement[name="BEFOREPURCHASE_STACK"]'],
+                ['Sell conditions', 'block[type="during_purchase"] > statement[name="DURINGPURCHASE_STACK"]'],
+                ['Restart and settlement conditions', 'block[type="after_purchase"] > statement[name="AFTERPURCHASE_STACK"]'],
+            ];
+            const empty = populated.filter(([, selector]) => {
+                const statement = doc.querySelector(selector);
+                return !statement || statement.children.length === 0;
+            }).map(([name]) => name);
+            if (empty.length) throw new Error('These required sections are empty: ' + empty.join(', '));
             setXml(data.xml);
             setStatus('XML parsed and required structure checks passed. Review the strategy and test on a Deriv demo account.');
         } catch (e) {
