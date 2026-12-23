@@ -228,12 +228,16 @@ const Transaction = ({ contract, active_transaction_id, onClickTransaction }: TT
                 <div className='transactions__cell transactions__profit'>
                     {contract?.is_completed ? (
                         <div
-                            className={classNames({
-                                'transactions__profit--win': contract?.profit && contract?.profit >= 0,
-                                'transactions__profit--loss': contract?.profit && contract?.profit < 0,
+                            className={classNames('transactions__profit-result', {
+                                'transactions__profit--win': Number(contract?.profit) > 0,
+                                'transactions__profit--loss': Number(contract?.profit) < 0,
+                                'transactions__profit--even': Number(contract?.profit) === 0,
                             })}
                         >
-                            <Money amount={Math.abs(contract.profit || 0)} currency={contract.currency} show_currency />
+                            <span className='transactions__result-label'>
+                                {Number(contract?.profit) > 0 ? '🏆 WIN' : Number(contract?.profit) < 0 ? 'LOSS' : 'BREAKEVEN'}
+                            </span>
+                            <Money amount={Math.abs(Number(contract.profit) || 0)} currency={contract.currency} show_currency />
                         </div>
                     ) : (
                         <TransactionFieldLoader />
