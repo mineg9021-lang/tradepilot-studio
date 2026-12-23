@@ -97,9 +97,18 @@ export const profitTargetCelebration = ({ profit, target, currency, market, cont
 
 type TradeWinDetails = { name: string; profit: number; currency: string; market: string; contractType: string };
 export const tradeWinCelebration = ({ name, profit, currency, market, contractType }: TradeWinDetails) => {
-    if (typeof Audio !== 'undefined') {
-        const sound = new Audio('/assets/media/coins.mp3');
-        sound.volume = 0.58;
+    // Use the app's preloaded Deriv win sound element so mobile browsers can reuse
+    // the audio resource primed by the user's Run gesture.
+    const audioElement = typeof document !== 'undefined'
+        ? (document.getElementById('earned-money') as HTMLAudioElement | null)
+        : null;
+    if (audioElement) {
+        audioElement.currentTime = 0;
+        audioElement.volume = 0.7;
+        void audioElement.play().catch(() => undefined);
+    } else if (typeof Audio !== 'undefined') {
+        const sound = new Audio(`${typeof window !== 'undefined' ? window.__webpack_public_path__ || '/' : '/'}assets/media/coins.mp3`);
+        sound.volume = 0.7;
         void sound.play().catch(() => undefined);
     }
     return toast(({ closeToast }) => (
@@ -107,7 +116,7 @@ export const tradeWinCelebration = ({ name, profit, currency, market, contractTy
             <div className='trade-win-celebration__sparkles' aria-hidden='true'>✦　✧　✦</div>
             <div className='trade-win-celebration__trophy' aria-hidden='true'>🏆</div>
             <p className='trade-win-celebration__eyebrow'>TRADEPILOT STUDIO · TRADE SETTLED</p>
-            <h2>WIN CONFIRMED!</h2>
+            <h2>🏆 WIN PROFIT</h2>
             <strong className='trade-win-celebration__profit'>+{profit.toFixed(2)} {currency}</strong>
             <p className='trade-win-celebration__bot'>{name}</p>
             <div className='trade-win-celebration__meta'><span>{market}</span><span>{contractType}</span></div>

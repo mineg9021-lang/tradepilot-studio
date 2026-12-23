@@ -56,6 +56,7 @@ export default class RunPanelStore {
             setIsRunning: action,
             onRunButtonClick: action,
             is_contract_buying_in_progress: observable,
+            is_profit_target_reached: observable,
             SetpurchaseInProgress: action,
             onStopButtonClick: action,
             onClearStatClick: action,
@@ -109,6 +110,9 @@ export default class RunPanelStore {
     is_sell_requested = false;
     show_bot_stop_message = false;
     is_contract_buying_in_progress = false;
+    is_profit_target_reached = false;
+    sessionRealizedProfit = 0;
+    profitTargetContractIds = new Set<string>();
 
     run_id = '';
     onOkButtonClick: (() => void) | null = null;
@@ -210,6 +214,10 @@ export default class RunPanelStore {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
 
+        this.is_profit_target_reached = false;
+        this.sessionRealizedProfit = 0;
+        this.profitTargetContractIds.clear();
+        if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
         this.registerBotListeners();
 
         if (!this.dbot.shouldRunBot()) {
@@ -558,8 +566,17 @@ export default class RunPanelStore {
     };
 
     onProfitTargetReached = ({ profit, target, currency, contract }: any) => {
-        // Stop the strategy from placing any further contracts once realised profit reaches target.
+        // Latch the stop before stopping the engine. The XML after-purchase stack can
+        // otherwise emit trade_again after this callback and restart the purchase loop.
+        this.is_profit_target_reached = true;
+        if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = true;
         this.stopBot();
+        // The target is reached only from a settled-contract event; reflect a fully
+        // stopped session immediately even if the engine's stop callback is delayed.
+        this.setIsRunning(false);
+        this.setHasOpenContract(false);
+        this.setContractStage(contract_stages.NOT_RUNNING);
+        this.unregisterBotListeners();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
         profitTargetCelebration({
@@ -628,6 +645,11 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
+        if (this.is_profit_target_reached || (typeof window !== 'undefined' && window.TradePilotProfitTargetReached)) {
+            // Never allow a post-settlement XML restart once the session target is hit.
+            this.stopBot();
+            return;
+        }
         if (!is_trade_again) {
             this.stopBot();
         }
@@ -684,6 +706,9 @@ export default class RunPanelStore {
                     const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
                     if (premiumBot?.name) {
                         const contract = contract_status.contract;
+                        // Ensure XML-bot settlements are written to Trade History even if
+                        // a workspace does not emit the usual incremental bot.contract event.
+                        if (contract) this.root_store.transactions.pushTransaction(contract);
                         const market = contract?.underlying || contract?.symbol || 'selected market';
                         const profit = Number(contract?.profit ?? 0);
                         this.root_store.journal.pushMessage(
@@ -718,10 +743,37 @@ export default class RunPanelStore {
         observer.emit('statistics.clear');
     };
 
-    onBotContractEvent = (data: { is_sold?: boolean }) => {
+    onBotContractEvent = (data: any) => {
         if (data?.is_sold) {
             this.is_sell_requested = false;
             this.setContractStage(contract_stages.CONTRACT_CLOSED);
+            // Persist the final settled snapshot directly. The regular bot.contract
+            // listener may be removed by a target-stop callback during this broadcast;
+            // TransactionsStore de-duplicates the later standard update by buy ID.
+            this.root_store.transactions.pushTransaction(data);
+
+            // Count each settled contract once. The broadcast is emitted by the
+            // Deriv open-contract stream, so this covers XML and ordinary Blockly bots.
+            const contractKey = String(
+                data.contract_id ?? data.transaction_ids?.sell ?? data.transaction_ids?.buy ?? ''
+            );
+            if (contractKey && !this.profitTargetContractIds.has(contractKey)) {
+                this.profitTargetContractIds.add(contractKey);
+                this.sessionRealizedProfit += Number(data.profit) || 0;
+                const target = Number(window.localStorage.getItem('tradepilot.sessionProfitTarget') || 0);
+                if (
+                    target > 0 &&
+                    this.sessionRealizedProfit >= target &&
+                    !this.is_profit_target_reached
+                ) {
+                    observer.emit('bot.profit_target_reached', {
+                        profit: this.sessionRealizedProfit,
+                        target,
+                        currency: data.currency || this.core.client.currency || '',
+                        contract: data,
+                    });
+                }
+            }
         }
     };
 

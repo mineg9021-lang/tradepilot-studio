@@ -86,6 +86,7 @@ export default class JournalStore {
             onError: action.bound,
             onNotify: action.bound,
             pushMessage: action.bound,
+            upsertTradePilotAnalysisMessage: action.bound,
             filtered_messages: computed,
             getServerTime: action.bound,
             playAudio: action.bound,
@@ -268,6 +269,17 @@ export default class JournalStore {
 
         this.unfiltered_messages.unshift({ date, time, message, message_type, className, unique_id, extra });
         this.unfiltered_messages = this.unfiltered_messages.slice(); // force array update
+    }
+
+    upsertTradePilotAnalysisMessage(message: string) {
+        const index = this.unfiltered_messages.findIndex(item => item.className === 'tradepilot-analysis');
+        const time = formatDate(this.getServerTime(), 'HH:mm:ss [GMT]');
+        if (index >= 0) {
+            this.unfiltered_messages[index] = { ...this.unfiltered_messages[index], message, time };
+            this.unfiltered_messages = this.unfiltered_messages.slice();
+        } else {
+            this.pushMessage(message, MessageTypes.NOTIFY, 'tradepilot-analysis');
+        }
     }
 
     // Method to update the existing stat message instead of creating a new one

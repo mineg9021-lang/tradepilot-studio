@@ -17,7 +17,7 @@ import QuickStrategy1 from './quick-strategy';
 import WorkspaceWrapper from './workspace-wrapper';
 
 const BotBuilder = observer(() => {
-    const { dashboard, app, run_panel, toolbar, quick_strategy, blockly_store } = useStore();
+    const { dashboard, app, run_panel, toolbar, quick_strategy, blockly_store, journal } = useStore();
     const { active_tab, active_tour, is_preview_on_popup } = dashboard;
     const { is_open } = quick_strategy;
     const { is_running } = run_panel;
@@ -43,11 +43,46 @@ const BotBuilder = observer(() => {
     React.useEffect(() => {
         let disposed = false;
         let startInFlight = false;
+        let lastUnderSevenJournalUpdate = 0;
+        let underSevenWaitingTimer: number | undefined;
+        const updateUnderSevenStatus = (message: string) => {
+            const now = Date.now();
+            if (now - lastUnderSevenJournalUpdate < 4000) return;
+            lastUnderSevenJournalUpdate = now;
+            journal.upsertTradePilotAnalysisMessage(message);
+        };
+        const getActivePremiumBot = () => {
+            try { return JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null'); }
+            catch { return null; }
+        };
+        const startUnderSevenWaitingTimer = () => {
+            if (getActivePremiumBot()?.id !== 'loss-under-seven') return;
+            if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
+            lastUnderSevenJournalUpdate = 0;
+            updateUnderSevenStatus('Under 7: connecting to the live R_100 feed. Waiting for a fresh tick before evaluating the last-digit-9 purchase condition.');
+            underSevenWaitingTimer = window.setTimeout(() => {
+                if (!disposed) {
+                    lastUnderSevenJournalUpdate = 0;
+                    updateUnderSevenStatus('Under 7: no live R_100 tick has arrived yet. Check the Deriv connection; no trade will be submitted without a fresh qualifying digit.');
+                }
+            }, 12000);
+        };
+        const handlePremiumBotSelected = () => startUnderSevenWaitingTimer();
+        window.addEventListener('tradepilot:premium-bot-selected', handlePremiumBotSelected);
+        startUnderSevenWaitingTimer();
         const subscription = connectionStatus$.subscribe(status => {
             if (status === CONNECTION_STATUS.OPENED && !startInFlight) {
                 startInFlight = true;
                 void sniperDigitFetchingEngine
-                    .start('R_100', () => undefined)
+                    .start('R_100', signal => {
+                        if (disposed || getActivePremiumBot()?.id !== 'loss-under-seven') return;
+                        if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
+                        const lastDigit = signal.lastDigits[signal.lastDigits.length - 1];
+                        const message = lastDigit === 9
+                            ? `Under 7: latest R_100 digit is 9. The XML purchase condition is satisfied; waiting for Deriv's purchase/settlement events.`
+                            : `Under 7: monitoring live R_100 ticks (${signal.tickCount} received). Latest digit: ${lastDigit ?? '—'}. Waiting for digit 9; no trade is submitted yet.`;
+                        updateUnderSevenStatus(message);
+                    })
                     .catch(error => {
                         if (!disposed) console.warn('[TradePilot] Live digit signal feed unavailable:', error);
                     })
@@ -60,6 +95,8 @@ const BotBuilder = observer(() => {
         });
         return () => {
             disposed = true;
+            if (underSevenWaitingTimer) window.clearTimeout(underSevenWaitingTimer);
+            window.removeEventListener('tradepilot:premium-bot-selected', handlePremiumBotSelected);
             subscription.unsubscribe();
             void sniperDigitFetchingEngine.stop();
         };
