@@ -86,6 +86,7 @@ export default class JournalStore {
             onError: action.bound,
             onNotify: action.bound,
             pushMessage: action.bound,
+            updateTradePilotAnalysis: action.bound,
             filtered_messages: computed,
             getServerTime: action.bound,
             playAudio: action.bound,
@@ -242,6 +243,25 @@ export default class JournalStore {
         }
         this.pushMessage(message, message_type || MessageTypes.NOTIFY, className);
         this.playAudio(sound);
+    }
+
+    updateTradePilotAnalysis(message: string) {
+        const prefix = 'TradePilot live status:';
+        const existingIndex = this.unfiltered_messages.findIndex(
+            item => typeof item.message === 'string' && item.message.startsWith(prefix)
+        );
+        const formatted = `${prefix} ${message}`;
+        if (existingIndex >= 0) {
+            const existing = this.unfiltered_messages[existingIndex];
+            this.unfiltered_messages[existingIndex] = {
+                ...existing,
+                message: formatted,
+                time: formatDate(this.getServerTime(), 'HH:mm:ss [GMT]'),
+            };
+            this.unfiltered_messages = this.unfiltered_messages.slice();
+        } else {
+            this.pushMessage(formatted, MessageTypes.NOTIFY, 'journal__item--content');
+        }
     }
 
     pushMessage(
