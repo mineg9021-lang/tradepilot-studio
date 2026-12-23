@@ -22,7 +22,14 @@ const getBotInterface = tradeEngine => {
         init: (...args) => tradeEngine.init(...args),
         start: (...args) => tradeEngine.start(...args),
         stop: (...args) => tradeEngine.stop(...args),
-        purchase: contract_type => tradeEngine.purchase(contract_type),
+        purchase: contract_type => {
+            if (typeof window !== 'undefined' && window.TradePilotProfitTargetReached === true) {
+                // Prevent the Blockly interpreter from sending another Deriv buy after the target.
+                globalObserver.emit('bot.trade_again', false);
+                return Promise.resolve();
+            }
+            return tradeEngine.purchase(contract_type);
+        },
         getAskPrice: contract_type => Number(getProposal(contract_type, tradeEngine).ask_price),
         getPayout: contract_type => Number(getProposal(contract_type, tradeEngine).payout),
         getPurchaseReference: () => tradeEngine.getPurchaseReference(),
