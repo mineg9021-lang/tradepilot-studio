@@ -46,10 +46,21 @@ const SpeedLab = () => {
     const activeContractsRef = useRef<Set<string>>(new Set());
     const tradesRef = useRef<TradeRow[]>([]);
     const ticksRef = useRef<TickRow[]>([]);
+    const placeTradeRef = useRef<(digit: number) => Promise<void>>(async () => undefined);
+    const tradeEveryTickRef = useRef(false);
+    const martingaleRef = useRef(false);
+    const multiplierRef = useRef('1.15');
+    const maxStakeRef = useRef('5');
+    const stakeRef = useRef('0.5');
 
     const { isAuthorized, authData, activeLoginid } = useApiBase();
     const account = authData as { loginid?: string; balance?: number; currency?: string } | null;
     const isDemo = isDemoAccount(activeLoginid || account?.loginid || '');
+    tradeEveryTickRef.current = tradeEveryTick;
+    martingaleRef.current = martingale;
+    multiplierRef.current = multiplier;
+    maxStakeRef.current = maxStake;
+    stakeRef.current = stake;
 
     const placeTrade = useCallback(async (entryDigit: number) => {
         const api = tickApiRef.current;
@@ -112,6 +123,7 @@ const SpeedLab = () => {
             }
         }
     }, [account?.currency, contractType, duration, isAuthorized, isDemo, market, maxStake, stake, tradeEveryTick]);
+    placeTradeRef.current = placeTrade;
 
     useEffect(() => {
         const api = api_base.api as unknown as TickApi | null;
@@ -135,9 +147,9 @@ const SpeedLab = () => {
                 ticksRef.current = next;
                 setTicks(next);
                 setFeedStatus(next.length === 1000 ? 'Live · 1,000 tick window ready' : `Collecting live ticks · ${next.length}/1,000`);
-                if (runningRef.current && !pendingRef.current && (tradeEveryTick || !tradedOnceRef.current)) {
+                if (runningRef.current && !pendingRef.current && (tradeEveryTickRef.current || !tradedOnceRef.current)) {
                     tradedOnceRef.current = true;
-                    void placeTrade(digit);
+                    void placeTradeRef.current(digit);
                 }
             }
             const contract = message?.proposal_open_contract;
@@ -152,15 +164,15 @@ const SpeedLab = () => {
                     : item);
                 tradesRef.current = updated;
                 setTrades(updated);
-                if (martingale && profit < 0) {
-                    const nextStake = Math.min(currentStakeRef.current * (Number(multiplier) || 1.15), Number(maxStake) || 5);
+                if (martingaleRef.current && profit < 0) {
+                    const nextStake = Math.min(currentStakeRef.current * (Number(multiplierRef.current) || 1.15), Number(maxStakeRef.current) || 5);
                     currentStakeRef.current = nextStake;
                 } else {
-                    currentStakeRef.current = Number(stake) || 0.5;
+                    currentStakeRef.current = Number(stakeRef.current) || 0.5;
                 }
                 setCurrentStake(currentStakeRef.current);
                 setTradeStatus(`Contract settled · ${profit >= 0 ? 'WIN' : 'LOSS'} · ${profit.toFixed(2)} ${account?.currency || 'USD'}`);
-                if (!tradeEveryTick) {
+                if (!tradeEveryTickRef.current) {
                     runningRef.current = false;
                     setRunning(false);
                 }
@@ -179,7 +191,7 @@ const SpeedLab = () => {
             ticksRef.current = [];
             setTicks([]);
         };
-    }, [market, tradeEveryTick, placeTrade, martingale, multiplier, maxStake, stake, account?.currency, isAuthorized]);
+    }, [market, isAuthorized]);
 
     const stopTrading = () => {
         runningRef.current = false;
