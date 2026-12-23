@@ -210,6 +210,8 @@ export default class RunPanelStore {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
 
+        // A fresh manual run starts with a clear session-level purchase gate.
+        window.TradePilotProfitTargetReached = false;
         this.registerBotListeners();
 
         if (!this.dbot.shouldRunBot()) {
@@ -238,8 +240,11 @@ export default class RunPanelStore {
             try {
                 const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
                 if (premiumBot?.name) {
+                    const startupMessage = premiumBot.id === 'loss-under-seven'
+                        ? `${premiumBot.name} started. WAITING FOR TRIGGER — checking the live last digit on R_100. The XML submits Digit Under 7 only when the latest digit is 9; otherwise no trade is sent.`
+                        : `${premiumBot.name} started. Waiting for live Deriv conditions and the first purchase event. No trade is submitted until the XML purchase conditions match.`;
                     this.root_store.journal.pushMessage(
-                        `Analyzing market — ${premiumBot.name} is now running and checking its configured entry conditions on incoming market updates.`,
+                        startupMessage,
                         MessageTypes.NOTIFY,
                         'journal__item--content'
                     );
@@ -558,7 +563,15 @@ export default class RunPanelStore {
     };
 
     onProfitTargetReached = ({ profit, target, currency, contract }: any) => {
-        // Stop the strategy from placing any further contracts once realised profit reaches target.
+        // Close the purchase gate before asking DBot to stop, so no next XML purchase can slip through.
+        window.TradePilotProfitTargetReached = true;
+        this.is_contract_buying_in_progress = false;
+        this.root_store.journal.pushMessage(
+            `SESSION STOPPED — realized profit target reached: ${Number(profit).toFixed(2)} / ${Number(target).toFixed(2)} ${currency || ''}. Further purchases are blocked.`,
+            MessageTypes.SUCCESS,
+            'journal__item--content',
+            { profit }
+        );
         this.stopBot();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
@@ -609,6 +622,7 @@ export default class RunPanelStore {
             this.error_type = undefined;
             this.is_sell_requested = false;
             this.setContractStage(contract_stages.CONTRACT_CLOSED);
+            this.setIsRunning(false);
             ui.setAccountSwitcherDisabledMessage();
             this.unregisterBotListeners();
         }
@@ -628,7 +642,7 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
-        if (!is_trade_again) {
+        if (!is_trade_again || window.TradePilotProfitTargetReached === true) {
             this.stopBot();
         }
     };
@@ -685,14 +699,19 @@ export default class RunPanelStore {
                     if (premiumBot?.name) {
                         const contract = contract_status.contract;
                         const market = contract?.underlying || contract?.symbol || 'selected market';
-                        const profit = Number(contract?.profit ?? 0);
+                        const buyPrice = Number(contract?.buy_price ?? 0);
+                        const sellPrice = Number(contract?.sell_price ?? contract?.payout ?? 0);
+                        const profit = Number(contract?.profit ?? (sellPrice - buyPrice));
+                        const result = profit > 0 ? 'WIN 🏆' : profit < 0 ? 'LOSS' : 'BREAKEVEN';
+                        // Persist the settled XML-bot contract in the regular transaction history.
+                        if (contract) this.root_store.transactions.pushTransaction(contract);
                         this.root_store.journal.pushMessage(
-                            `${premiumBot.name}: contract settled on ${market}. Realized result: ${profit.toFixed(2)}.`,
-                            MessageTypes.NOTIFY,
+                            `${premiumBot.name} · ${result} · ${market} · Contract #${contract?.contract_id || '—'} · Stake ${buyPrice.toFixed(2)} · Payout ${sellPrice.toFixed(2)} · Profit ${profit.toFixed(2)} ${contract?.currency || this.core.client.currency || ''}`,
+                            profit > 0 ? MessageTypes.SUCCESS : MessageTypes.NOTIFY,
                             'journal__item--content',
                             { profit }
                         );
-                        if (profit > 0) tradeWinCelebration({ name: premiumBot.name, profit, currency: this.core.client.currency || '', market, contractType: contract?.contract_type || 'Contract' });
+                        if (profit > 0) tradeWinCelebration({ name: premiumBot.name, profit, currency: contract?.currency || this.core.client.currency || '', market, contractType: contract?.contract_type || 'Contract' });
                     }
                 } catch {
                     // Keep settlement processing independent of optional journal metadata.
