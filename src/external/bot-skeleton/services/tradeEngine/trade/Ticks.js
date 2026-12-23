@@ -27,7 +27,10 @@ export default Engine =>
                         this.checkProposalReady();
                     }
                     const lastTick = ticks.slice(-1)[0];
+                    if (!lastTick) return;
                     const { epoch } = lastTick;
+                    // Keep a synchronous rolling digit sample for Blockly percentage blocks.
+                    this.latestTickDigits = this.getLastDigitsFromList(ticks.slice(-1000));
                     // Keep a synchronous, precision-correct digit for Blockly recovery rules.
                     if (lastTick && Number.isFinite(Number(lastTick.quote))) {
                         this.latestTickDigit = getLastDigit(Number(lastTick.quote).toFixed(this.getPipSize()));
@@ -92,7 +95,9 @@ export default Engine =>
         }
 
         getLastDigitList() {
-            return new Promise(resolve => this.getTicks().then(ticks => resolve(this.getLastDigitsFromList(ticks))));
+            // Generated Blockly conditions are synchronous. Returning a Promise here
+            // makes digits.length undefined and prevents percentage conditions from working.
+            return this.latestTickDigits ? this.latestTickDigits.slice(-1000) : [];
         }
         getLastDigitsFromList(ticks) {
             const digits = ticks.map(tick => {

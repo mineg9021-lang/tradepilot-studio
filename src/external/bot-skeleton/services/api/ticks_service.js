@@ -50,8 +50,11 @@ export default class TicksService {
         this.ticks_history_promise = null;
         this.active_symbols_promise = null;
         this.candles_promise = null;
+        this.messageSubscription = null;
+        this.observedApi = null;
 
-        this.observe();
+        // The API instance is created after this service is constructed. observe()
+        // is called again when the first tick request starts.
     }
 
     requestPipSizes() {
@@ -196,8 +199,14 @@ export default class TicksService {
     }
 
     observe() {
-        if (api_base.api) {
-            const subscription = api_base.api.onMessage().subscribe(({ data }) => {
+        const api = api_base.api;
+        if (!api) return;
+        if (this.observedApi === api && this.messageSubscription) return;
+
+        // Rebind when APIBase replaces the WebSocket API instance after reconnect.
+        this.messageSubscription?.unsubscribe?.();
+        this.observedApi = api;
+        this.messageSubscription = api.onMessage().subscribe(({ data }) => {
                 if (data.msg_type === 'tick') {
                     const { tick } = data;
                     const { symbol, id } = tick;
@@ -219,9 +228,8 @@ export default class TicksService {
                         );
                     }
                 }
-            });
-            api_base.pushSubscription(subscription);
-        }
+        });
+        api_base.pushSubscription(this.messageSubscription);
     }
 
     requestStream(options) {
@@ -257,6 +265,7 @@ export default class TicksService {
 
     requestTicks(options) {
         const { symbol, granularity, style } = options;
+        this.observe();
         const request_object = {
             ticks_history: symbol === 'na' ? 'R_100' : symbol,
             subscribe: 1,
@@ -266,7 +275,10 @@ export default class TicksService {
             style,
         };
         return new Promise((resolve, reject) => {
-            if (!api_base.api) resolve([]);
+            if (!api_base.api) {
+                reject(new Error('Deriv WebSocket is not connected; cannot subscribe to live ticks.'));
+                return;
+            }
             doUntilDone(() => api_base.api.send(request_object), ['AlreadySubscribed'], api_base)
                 .then(r => {
                     if (style === 'ticks') {
