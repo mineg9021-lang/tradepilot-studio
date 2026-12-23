@@ -24,10 +24,10 @@ Blockly.Blocks.digit_range_percentage = {
     customContextMenu(menu) { modifyContextMenu(menu); },
 };
 
-Blockly.JavaScript.javascriptGenerator.forBlock.digit_range_percentage = block => {
+window.Blockly.JavaScript.javascriptGenerator.forBlock.digit_range_percentage = block => {
     const predicate = block.getFieldValue('RANGE') === 'OVER2' ? 'digit >= 3 && digit <= 9' : 'digit >= 0 && digit <= 6';
     return [
-        `(() => { const digits = Bot.getLastDigitList() || []; return digits.length < 1000 ? -1 : (digits.filter(digit => ${predicate}).length / 1000) * 100; })()`,
-        Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC,
+        `(function () { var digits = Bot.getLastDigitList() || []; if (digits.length < 1000) return -1; digits = digits.slice(-1000).map(Number); return (digits.filter(function (digit) { return ${predicate}; }).length / 1000) * 100; })()`,
+        window.Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC,
     ];
 };
