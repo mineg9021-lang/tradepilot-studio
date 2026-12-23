@@ -90,26 +90,32 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     return code;
 };
 
-window.Blockly.Blocks.premium_recovery_parity_purchase = {
+window.Blockly.Blocks.premium_over_two_guard_purchase = {
     init() {
         this.jsonInit({
-            message0: localize('Purchase Even/Odd using latest digit parity'),
+            message0: localize('Purchase Digit Over 2 only when historical filter is at least 80%'),
             previousStatement: null,
             colour: window.Blockly.Colours.Special1.colour,
             colourSecondary: window.Blockly.Colours.Special1.colourSecondary,
             colourTertiary: window.Blockly.Colours.Special1.colourTertiary,
-            tooltip: localize('Selects Even when the latest tick digit is even, otherwise Odd. This is a one-shot recovery selector, not a prediction guarantee.'),
+            tooltip: localize('Requires 1,000 live R_100 ticks, at least 80% observed digits above 2, and at least 16 of the latest 20 above 2. Otherwise it waits. This is historical frequency, not an 80% win probability.'),
             category: window.Blockly.Categories.Before_Purchase,
         });
     },
     meta() {
         return {
-            display_name: localize('Latest Digit Parity Recovery'),
-            description: localize('Purchases Even or Odd based on the parity of the latest tick digit.'),
+            display_name: localize('Digit Over 2 — 80% Historical Gate'),
+            description: localize('Submits only Digit Over 2 when the live historical eligibility filter is met. It never switches to another digit contract.'),
         };
     },
     restricted_parents: ['before_purchase'],
 };
 
-window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_recovery_parity_purchase = () =>
-    "Bot.purchase(Bot.getLastDigit() % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');\n";
+window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () =>
+    `const tradePilotSignal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
+if (tradePilotSignal?.symbol === 'R_100' && tradePilotSignal?.over2?.eligible === true) {
+    Bot.purchase('DIGITOVER');
+} else {
+    console.info('[TradePilot] WAIT — Digit Over 2 historical 80% filter not met.');
+}
+`;
