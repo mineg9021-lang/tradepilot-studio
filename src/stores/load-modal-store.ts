@@ -510,7 +510,10 @@ export default class LoadModalStore {
     saveStrategyToLocalStorage = async () => {
         const { save_modal } = this.root_store;
         const { updateBotName } = save_modal;
-        const { convertedDom, from, file_name } = window.Blockly.xmlValues;
+        const { convertedDom, from, file_name } = window.Blockly.xmlValues || {};
+        if (!convertedDom) {
+            throw new Error(localize('The uploaded XML was not successfully converted. Please upload a supported Deriv Blockly XML file.'));
+        }
         updateBotName(file_name);
         await saveWorkspaceToRecent(convertedDom, from);
         const recent_files = await getSavedWorkspaces();
@@ -521,9 +524,11 @@ export default class LoadModalStore {
         const {
             strategy_id = window.Blockly.utils.idGenerator.genUid(),
             convertedDom,
-            block_string,
-        } = window.Blockly.xmlValues;
+        } = window.Blockly.xmlValues || {};
         const derivWorkspace = window.Blockly.derivWorkspace;
+        if (!convertedDom || !derivWorkspace) {
+            throw new Error(localize('The uploaded XML could not be loaded. Please check that it uses supported Deriv Blockly blocks.'));
+        }
 
         window.Blockly.Xml.clearWorkspaceAndLoadFromXml(convertedDom, derivWorkspace);
         derivWorkspace.cleanUp();
@@ -590,7 +595,11 @@ export default class LoadModalStore {
         /* [/AI] */
 
         const result = await load({ ...load_options, show_snackbar: false });
-        if (result === false || result?.success === false) {
+        if (!result || result === false || result?.success === false || result?.error) {
+            // Do not leave a previous successful upload available to the Open button.
+            if (window.Blockly?.xmlValues) {
+                window.Blockly.xmlValues = { ...window.Blockly.xmlValues, convertedDom: null };
+            }
             this.imported_strategy_type = 'invalid';
             this.setOpenButtonDisabled(false);
             return false;

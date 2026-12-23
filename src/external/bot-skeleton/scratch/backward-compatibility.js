@@ -11,6 +11,7 @@ export default class BlockConversion {
         this.workspace_variables = {};
         this.has_market_block = false;
         this.exception_blocks = ['r_100'];
+        this.unrecognised_blocks = [];
     }
 
     getConversions() {
@@ -602,6 +603,9 @@ export default class BlockConversion {
         }
 
         if (!block) {
+            if (block_type && !this.unrecognised_blocks.includes(block_type)) {
+                this.unrecognised_blocks.push(block_type);
+            }
             console.warn('Unrecognised block found.', block_type); // eslint-disable-line no-console
             return false;
         }
