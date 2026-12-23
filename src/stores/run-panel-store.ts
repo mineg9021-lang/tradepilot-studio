@@ -627,6 +627,7 @@ export default class RunPanelStore {
             this.unregisterBotListeners();
         }
 
+        if (window.TradePilotProfitTargetReached === true) this.setIsRunning(false);
         this.setHasOpenContract(false);
 
         summary_card.clearContractUpdateConfigValues();
