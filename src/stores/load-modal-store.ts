@@ -435,13 +435,12 @@ export default class LoadModalStore {
 
         const [file] = files;
 
+        if (!file || !/\.xml$/i.test(file.name) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+            return false;
+        }
         if (!is_body) {
-            if (file.name.includes('xml')) {
-                this.setLoadedLocalFile(file);
-                this.getDashboardStrategies();
-            } else {
-                return false;
-            }
+            this.setLoadedLocalFile(file);
+            this.getDashboardStrategies();
         }
         this.readFile(!is_body, event as DragEvent, file);
         (event.target as HTMLInputElement).value = '';
@@ -453,8 +452,27 @@ export default class LoadModalStore {
         const file_name = file?.name.replace(/\.[^/.]+$/, '') || '';
 
         reader.onload = action(async e => {
+            const xml_text = String(e?.target?.result ?? '').replace(/^\uFEFF/, '').trim();
+            let parsed_xml: Document;
+            try {
+                parsed_xml = new DOMParser().parseFromString(xml_text, 'application/xml');
+            } catch {
+                this.setLoadedLocalFile(null);
+                this.is_open_button_loading = false;
+                this.imported_strategy_type = 'invalid';
+                return;
+            }
+            const root_name = parsed_xml.documentElement?.localName?.toLowerCase();
+            const has_parser_error = !!parsed_xml.querySelector('parsererror');
+            const has_blocks = parsed_xml.getElementsByTagName('block').length > 0;
+            if (has_parser_error || !['xml', 'workspace'].includes(root_name) || !has_blocks) {
+                this.setLoadedLocalFile(null);
+                this.is_open_button_loading = false;
+                this.imported_strategy_type = 'invalid';
+                return;
+            }
             const load_options = {
-                block_string: e?.target?.result,
+                block_string: xml_text,
                 drop_event,
                 from: save_types.LOCAL,
                 workspace: null as window.Blockly.WorkspaceSvg | null,
@@ -466,9 +484,25 @@ export default class LoadModalStore {
                 this.local_workspace.dispose();
                 this.local_workspace = null;
             }
-            this.loadStrategyOnModalLocalPreview(load_options);
+            try {
+                const result = await this.loadStrategyOnModalLocalPreview(load_options);
+                if (result === false) {
+                    this.setLoadedLocalFile(null);
+                    this.imported_strategy_type = 'invalid';
+                }
+            } catch (error) {
+                this.setLoadedLocalFile(null);
+                this.imported_strategy_type = 'invalid';
+                this.is_open_button_loading = false;
+                console.error('Third-party XML import failed:', error);
+            }
             this.setOpenButtonDisabled(false);
         });
+        reader.onerror = () => {
+            this.setLoadedLocalFile(null);
+            this.is_open_button_loading = false;
+            this.imported_strategy_type = 'invalid';
+        };
 
         reader.readAsText(file);
     };
@@ -556,6 +590,12 @@ export default class LoadModalStore {
         /* [/AI] */
 
         const result = await load({ ...load_options, show_snackbar: false });
+        if (result === false || result?.success === false) {
+            this.imported_strategy_type = 'invalid';
+            this.setOpenButtonDisabled(false);
+            return false;
+        }
+        this.imported_strategy_type = result?.strategy_type || 'new';
         /* [AI] - Analytics event tracking removed - see migrate-docs/MONITORING_PACKAGES.md for re-implementation guide */
         /* [/AI] */
     };
