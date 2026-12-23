@@ -49,3 +49,73 @@ strong {
 .bot-dashboard {
     background: #0b0b0d;
 }
+
+/* TradePilot Studio indigo / violet visual system — preserves the dark workspace. */
+.bot-dashboard {
+    --tp-ink: #100d2b;
+    --tp-panel: #19143b;
+    --tp-panel-raised: #21194b;
+    --tp-violet: #9b7bff;
+    --tp-indigo: #6268ff;
+    --tp-lilac: #d4c6ff;
+    --tp-border: rgba(173, 151, 255, .22);
+    background:
+        radial-gradient(ellipse at 12% 0%, rgba(83, 73, 190, .22), transparent 42%),
+        radial-gradient(ellipse at 92% 100%, rgba(143, 62, 194, .16), transparent 38%),
+        #0e0b25;
+}
+.bot-dashboard .tab__dashboard__content {
+    background: transparent;
+}
+.bot-dashboard .quick-panel,
+.bot-dashboard .preview-panel,
+.bot-dashboard .run-panel__content,
+.bot-dashboard .db-sidebar,
+.bot-dashboard .tab__dashboard__info-panel {
+    background-color: rgba(25, 20, 59, .94);
+    border-color: var(--tp-border);
+}
+.bot-dashboard .tab__dashboard__header .title,
+.bot-dashboard .tab__dashboard__header .subtitle {
+    color: #f3efff;
+}
+.bot-dashboard .tab__dashboard__table__images,
+.bot-dashboard .tab__dashboard__preview__retrigger button,
+.bot-dashboard .tab__dashboard__home__retrigger button {
+    border: 1px solid var(--tp-border);
+    background: linear-gradient(145deg, rgba(47, 37, 103, .92), rgba(28, 23, 69, .96));
+    box-shadow: 0 .8rem 2.4rem rgba(4, 2, 20, .24);
+}
+.bot-dashboard .tab__dashboard__table__images:hover,
+.bot-dashboard .tab__dashboard__preview__retrigger button:hover,
+.bot-dashboard .tab__dashboard__home__retrigger button:hover {
+    border-color: rgba(190, 166, 255, .68);
+    box-shadow: 0 0 0 1px rgba(155, 123, 255, .28), 0 1rem 2.8rem rgba(7, 4, 28, .34);
+}
+.bot-dashboard .run-panel__container .dc-drawer,
+.bot-dashboard .run-panel__container .dc-drawer__content {
+    background: linear-gradient(160deg, #19143b, #11102d);
+    border-color: var(--tp-border);
+}
+.bot-dashboard .run-panel__tile {
+    border-color: var(--tp-border);
+}
+.bot-dashboard .toolbar__section button,
+.bot-dashboard .dc-btn--primary {
+    box-shadow: 0 .5rem 1.8rem rgba(101, 78, 219, .24);
+}
+.bot-dashboard .dc-btn--primary {
+    background: linear-gradient(105deg, #5c5ce8, #8955d8);
+}
+.bot-dashboard .dc-btn--primary:hover {
+    background: linear-gradient(105deg, #6d6bf5, #a066ec);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .bot-dashboard .tab__dashboard__table__images,
+    .bot-dashboard .tab__dashboard__preview__retrigger button {
+        transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+    }
+    .bot-dashboard .tab__dashboard__table__images:hover {
+        transform: translateY(-2px);
+    }
+}
