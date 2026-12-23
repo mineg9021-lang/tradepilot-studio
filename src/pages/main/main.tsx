@@ -39,7 +39,6 @@ import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import RunPanel from '../../components/run-panel';
-import { sniperDigitFetchingEngine } from '@/services/sniper-digit-fetching-engine';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import RunStrategy from '../dashboard/run-strategy';
@@ -86,27 +85,6 @@ const AppWrapper = observer(() => {
     const navigate = useNavigate();
     const [left_tab_shadow, setLeftTabShadow] = useState<boolean>(false);
     const [right_tab_shadow, setRightTabShadow] = useState<boolean>(false);
-
-    // Keep the live R_100 tick window running while the user is in Bot Builder.
-    // Digit Over 2's XML purchase guard reads this signal and waits when data is stale or below threshold.
-    useEffect(() => {
-        let disposed = false;
-        let retryTimer: ReturnType<typeof setTimeout> | undefined;
-        const connectDigitFeed = async () => {
-            try {
-                await sniperDigitFetchingEngine.start('R_100', () => undefined);
-            } catch {
-                if (!disposed) retryTimer = setTimeout(connectDigitFeed, 1200);
-            }
-        };
-        if (connectionStatus === CONNECTION_STATUS.OPENED) void connectDigitFeed();
-        else void sniperDigitFetchingEngine.stop();
-        return () => {
-            disposed = true;
-            if (retryTimer) clearTimeout(retryTimer);
-            void sniperDigitFetchingEngine.stop();
-        };
-    }, [connectionStatus]);
 
     // Trade type modal state
     const [tradeTypeModalState, setTradeTypeModalState] = useState(getModalState());
