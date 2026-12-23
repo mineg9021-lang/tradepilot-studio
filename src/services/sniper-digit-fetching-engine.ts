@@ -26,10 +26,12 @@ class SniperDigitFetchingEngine {
     private messageSubscription: { unsubscribe: () => void } | null = null;
     private derivSubscriptionId: string | null = null;
     private activeSymbol = '';
-    private pipSize = 2;
+    private pipSize = 2;\n    private generation = 0;
 
     async start(symbol: string, listener: Listener) {
-        await this.stop();
+        const generation = ++this.generation;
+        await this.stopInternal();
+        if (generation !== this.generation) return;
         const api = api_base.api as unknown as TickApi | null;
         if (!api) throw new Error('Deriv connection is not ready. Connect your account first.');
         this.activeSymbol = symbol;
@@ -49,10 +51,22 @@ class SniperDigitFetchingEngine {
         });
 
         const response = await api.send({ ticks: symbol, subscribe: 1 });
-        this.derivSubscriptionId = response?.subscription?.id ?? response?.id ?? null;
+        const subscriptionId = response?.subscription?.id ?? response?.id ?? null;
+        if (generation !== this.generation) {
+            if (subscriptionId) {
+                try { await api.send({ forget: subscriptionId }); } catch { /* socket may be closed */ }
+            }
+            return;
+        }
+        this.derivSubscriptionId = subscriptionId;
     }
 
     async stop() {
+        this.generation += 1;
+        await this.stopInternal();
+    }
+
+    private async stopInternal() {
         this.messageSubscription?.unsubscribe();
         this.messageSubscription = null;
         const api = api_base.api as unknown as TickApi | null;
