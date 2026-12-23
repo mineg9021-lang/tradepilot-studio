@@ -1,34 +1,53 @@
 // Complete, self-contained Premium Bot XML templates built from registered DBot blocks.
 // Martingale is deliberately capped: base stake 1, maximum stake 8, reset after a win
 // or after three consecutive losses. These values are editable in Blockly.
-const sharedInit = (name: string, direction: string) => `
-  <statement name="INITIALIZATION">
-    <block type="variables_set" id="${name}-base">
-      <field name="VAR">Premium Base Stake</field>
-      <value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value>
-      <next><block type="variables_set" id="${name}-stake">
-        <field name="VAR">Premium Current Stake</field>
-        <value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
-        <next><block type="variables_set" id="${name}-losses">
-          <field name="VAR">Premium Consecutive Losses</field>
-          <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
-          ${direction ? `<next><block type="variables_set" id="${name}-direction"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">${direction}</field></block></value></block></next>` : ""}
-        </block></next>
-      </block></next>
-    </block>
-  </statement>`;
+const sharedInit = (name: string, direction: string) => {
+  const set = (suffix: string, variable: string, value: string) =>
+    `<block type="variables_set" id="${name}-${suffix}"><field name="VAR">${variable}</field><value name="VALUE">${value}</value></block>`;
+  const number = (n: number) => `<block type="math_number"><field name="NUM">${n}</field></block>`;
+  const get = (variable: string) => `<block type="variables_get"><field name="VAR">${variable}</field></block>`;
+  const assignments = [
+    set("base", "Premium Base Stake", number(1)),
+    set("stake", "Premium Current Stake", get("Premium Base Stake")),
+    set("max-stake", "Premium Maximum Stake", number(8)),
+    set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
+    set("losses", "Premium Consecutive Losses", number(0)),
+    ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
+  ];
+  const chain = assignments.reduceRight((next, current) =>
+    current.replace(/<\/block>$/, `${next ? `<next>${next}</next>` : ""}</block>`), "");
+  return `<statement name="INITIALIZATION">${chain}</statement>`;
+};
 
-const martingaleAfterPurchase = (name: string, alternate: boolean) =>
-  '<block type="controls_if" id="' + name + '-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>' +
-  '<statement name="DO0"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value><value name="B"><block type="math_number"><field name="NUM">3</field></block></value></block></value>' +
-  '<statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">4</field></block></value></block></value>' +
-  '<statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="math_number"><field name="NUM">2</field></block></value></block></value></block></statement>' +
-  '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="math_number"><field name="NUM">8</field></block></value></block></statement>' +
-  '<next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value></block></next></block></statement>' +
-  '<statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value><next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next></block></statement></block></statement>' +
-  '<next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value><statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value><next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next></block></statement>' +
-  (alternate ? '<next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value><statement name="DO0"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Contract Direction</field></block></value><value name="B"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Even' : 'Call') + '</field></block></value></block></value><statement name="DO0"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Odd' : 'Put') + '</field></block></value></block></statement><statement name="ELSE"><block type="variables_set"><field name="VAR">Contract Direction</field><value name="VALUE"><block type="text"><field name="TEXT">' + (name.indexOf('parity') >= 0 ? 'Even' : 'Call') + '</field></block></value></block></statement></block></statement><next><block type="trade_again"/></next></block></next>' : '') +
-  (alternate ? '</block></next></block>' : '<next><block type="trade_again"/></next></block></next></block>');
+const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
+  const get = (variable: string) => `<block type="variables_get"><field name="VAR">${variable}</field></block>`;
+  const set = (variable: string, value: string) =>
+    `<block type="variables_set"><field name="VAR">${variable}</field><value name="VALUE">${value}</value></block>`;
+  const number = (n: number) => `<block type="math_number"><field name="NUM">${n}</field></block>`;
+  const compare = (op: string, a: string, b: string) =>
+    `<block type="logic_compare"><field name="OP">${op}</field><value name="A">${a}</value><value name="B">${b}</value></block>`;
+  const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
+  const cappedDouble = `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("LT", get("Premium Current Stake"), get("Premium Maximum Stake"))}</value>
+    <statement name="DO0">${set("Premium Current Stake", `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${get("Premium Current Stake")}</value><value name="B">${number(2)}</value></block>`)}</statement>
+    <statement name="ELSE">${set("Premium Current Stake", get("Premium Maximum Stake"))}</statement></block>`;
+  const directionSwitch = _alternate
+    ? `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("EQ", get("Contract Direction"), `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</value>
+        <statement name="DO0">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Odd" : "Put"}</field></block>`)}</statement>
+        <statement name="ELSE">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</statement></block>`
+    : "";
+  const lossUpdate = `<block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA">${number(1)}</value>
+    <next><block type="controls_if"><mutation else="1"/><value name="IF0">${compare("GTE", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value>
+      <statement name="DO0">${reset}</statement><statement name="ELSE">${cappedDouble}</statement>
+      ${directionSwitch ? `<next>${directionSwitch}</next>` : ""}
+    </block></next></block>`;
+  return `<block type="controls_if" id="${name}-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
+    <statement name="DO0">${lossUpdate}</statement>
+    <next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
+      <statement name="DO0">${reset}</statement>
+      <next><block type="trade_again"/></next>
+    </block></next>
+  </block>`;
+};
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
   <block type="trade_definition" id="${id}-root" x="0" y="0">
