@@ -35,6 +35,7 @@ const PreviewBranding =
 const AppContent = observer(() => {
     const [is_api_initialized, setIsApiInitialized] = React.useState(false);
     const [is_loading, setIsLoading] = React.useState(true);
+    const [startupWarning, setStartupWarning] = React.useState('');
 
     const store = useStore();
     const { app, transactions, common, client } = store;
@@ -78,11 +79,24 @@ const AppContent = observer(() => {
     useEffect(() => {
         if (connectionStatus === CONNECTION_STATUS.OPENED) {
             setIsApiInitialized(true);
+            setStartupWarning('');
             common.setSocketOpened(true);
-        } else if (connectionStatus !== CONNECTION_STATUS.OPENED) {
+        } else {
             common.setSocketOpened(false);
         }
     }, [common, connectionStatus]);
+
+    // Never leave the whole workspace behind a spinner when Deriv's WebSocket
+    // is unavailable. Open the UI in a read-only/offline state and let the
+    // normal connection lifecycle recover when the socket becomes available.
+    useEffect(() => {
+        if (connectionStatus === CONNECTION_STATUS.OPENED) return;
+        const timeoutId = setTimeout(() => {
+            setStartupWarning('Deriv connection is taking longer than expected. The workspace is opening without live market data; reconnect to enable trading.');
+            setIsApiInitialized(true);
+        }, 8000);
+        return () => clearTimeout(timeoutId);
+    }, [connectionStatus]);
 
     const { current_language } = common;
     const html = document.documentElement;
@@ -135,48 +149,60 @@ const AppContent = observer(() => {
         });
     };
 
-    const changeActiveSymbolLoadingState = () => {
-        init();
+    React.useEffect(() => {
+        if (!is_api_initialized) return;
 
-        const retrieveActiveSymbols = () => {
-            const { active_symbols } = ApiHelpers.instance;
+        let cancelled = false;
+        let pollTimer;
+        let deadlineTimer;
+        let requestStarted = false;
 
-            active_symbols.retrieveActiveSymbols(true).then(() => {
-                setIsLoading(false);
-            });
+        const finishLoading = (warning = '') => {
+            if (cancelled) return;
+            if (pollTimer) clearInterval(pollTimer);
+            if (deadlineTimer) clearTimeout(deadlineTimer);
+            setStartupWarning(warning);
+            setIsLoading(false);
         };
 
-        if (ApiHelpers?.instance?.active_symbols) {
-            retrieveActiveSymbols();
-        } else {
-            // This is a workaround to fix the issue where the active symbols are not loaded immediately
-            // when the API is initialized. Should be replaced with RxJS pubsub
-            const intervalId = setInterval(() => {
-                if (ApiHelpers?.instance?.active_symbols) {
-                    clearInterval(intervalId);
-                    retrieveActiveSymbols();
-                }
-            }, 1000);
-        }
-    };
+        init();
+        setIsLoading(true);
 
-    React.useEffect(() => {
-        if (is_api_initialized) {
-            init();
-            setIsLoading(true);
-            if (!client.is_logged_in) {
-                changeActiveSymbolLoadingState();
+        const retrieveActiveSymbols = async () => {
+            const activeSymbols = ApiHelpers?.instance?.active_symbols;
+            if (!activeSymbols || requestStarted) return;
+            requestStarted = true;
+
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = undefined;
             }
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [is_api_initialized]);
 
-    React.useEffect(() => {
-        if (client.is_logged_in && is_api_initialized) {
-            changeActiveSymbolLoadingState();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [is_api_initialized, client.loginid]);
+            try {
+                await activeSymbols.retrieveActiveSymbols(true);
+                finishLoading();
+            } catch (error) {
+                console.error('[TradePilot] Active market list could not be loaded:', error);
+                finishLoading('Live market list is unavailable right now. The workspace is open, but market-dependent features may remain unavailable until Deriv reconnects.');
+            }
+        };
+
+        // A failed or stalled active-symbol request must not block the dashboard.
+        deadlineTimer = setTimeout(() => {
+            finishLoading('Live market data did not respond in time. The workspace is open; reconnect to Deriv before placing trades.');
+        }, 10000);
+
+        void retrieveActiveSymbols();
+        pollTimer = setInterval(() => {
+            void retrieveActiveSymbols();
+        }, 500);
+
+        return () => {
+            cancelled = true;
+            if (pollTimer) clearInterval(pollTimer);
+            if (deadlineTimer) clearTimeout(deadlineTimer);
+        };
+    }, [is_api_initialized, connectionStatus]);
 
     if (common?.error) return null;
 
@@ -191,6 +217,23 @@ const AppContent = observer(() => {
                 <ChunkLoader message={localize('Initializing Deriv Bot account...')} />
             ) : (
                 <AuthLoadingWrapper>
+                    {startupWarning && (
+                        <div
+                            role='status'
+                            aria-live='polite'
+                            style={{
+                                margin: '1.2rem',
+                                padding: '1.2rem 1.6rem',
+                                border: '1px solid rgba(245, 185, 66, .45)',
+                                borderRadius: '1rem',
+                                color: 'var(--text-general)',
+                                background: 'rgba(245, 185, 66, .12)',
+                                fontSize: '1.3rem',
+                            }}
+                        >
+                            {startupWarning}
+                        </div>
+                    )}
                     <ThemeProvider theme={is_dark_mode_on ? 'dark' : 'light'}>
                         <BlocklyLoading />
                         <div className='bot-dashboard bot' data-testid='dt_bot_dashboard'>
