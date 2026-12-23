@@ -49,7 +49,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
     </block></next>
   </block>`;
 };
-const overTwoAfterPurchase = () => \`
+const overTwoAfterPurchase = () => `
   <block type="controls_if" id="premium-over-two-loss">
     <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
     <statement name="DO0">
@@ -67,7 +67,7 @@ const overTwoAfterPurchase = () => \`
       <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
       <next><block type="trade_again"/></next>
     </block></next>
-  </block>\`;
+  </block>`;
 
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
@@ -118,7 +118,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 
 // Digit Over 2 makes its normal Over 2 entry. After a loss, one recovery trade
 // uses the latest tick's parity (Even or Odd), then the bot returns to Over 2.
-const overTwoPurchase = \`
+const overTwoPurchase = `
 <block type="controls_if"><mutation else="1"/>
   <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
     <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
@@ -136,7 +136,7 @@ const overTwoPurchase = \`
     <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
   </block></statement>
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
-</block>\`;
+</block>`;
 const digitOver2 = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1, overTwoPurchase, "", 2);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
