@@ -124,7 +124,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Measure the matching win-range frequency over a full 1,000-tick sample before any purchase.
+// Measure the matching win-range frequency over the latest available 20–1,000 ticks before purchase.
 const overTwoRecoveryPurchase = `
 <block type="controls_if"><mutation else="1"/>
   <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value><value name="B"><block type="math_number"><field name="NUM">1</field></block></value></block></value>
@@ -149,11 +149,11 @@ const overTwoRecovery = `
   <block type="during_purchase" id="premium-over-two-recovery-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
   <block type="after_purchase" id="premium-over-two-recovery-after" x="0" y="520"><statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement></block>
 </xml>`;
-// Even/Odd percentage strategy: compare both outcomes over the last 1,000 ticks.
+// Even/Odd percentage strategy: compare both outcomes over the latest available 20–1,000 ticks.
 // Only the higher-percentage side is purchased, and only when its share is >47%.
-// Compare both complete 1,000-tick samples. Submit exactly one real DBot purchase:
+// Compare both valid rolling samples. Submit exactly one real DBot purchase:
 // DIGITEVEN when even frequency is higher, DIGITODD when odd frequency is higher.
-// No simulated trade and no arbitrary 47% gate. A tie or incomplete sample means wait.
+// No simulated trade or arbitrary percentage gate. A tie or fewer than 20 valid ticks means wait.
 const parityPurchase = `<block type="controls_if">
   <mutation else="1"/>
   <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
