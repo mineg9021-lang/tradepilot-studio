@@ -13,6 +13,7 @@ import { inject_workspace_options, updateXmlValues } from '@/external/bot-skelet
 import { isDbotRTL } from '@/external/bot-skeleton/utils/workspace';
 import { TStores } from '@deriv/stores/types';
 import { localize } from '@deriv-com/translations';
+import { botNotification } from '@/components/bot-notification/bot-notification';
 import { TStrategy } from 'Types';
 /* [AI] - Analytics event tracking removed - see migrate-docs/MONITORING_PACKAGES.md for re-implementation guide */
 /* [/AI] */
@@ -424,51 +425,82 @@ export default class LoadModalStore {
     ): boolean => {
         this.imported_strategy_type = 'pending';
         this.upload_id = uuidv4();
-        let files;
+        let files: FileList | undefined;
         if (event.type === 'drop') {
             event.stopPropagation();
             event.preventDefault();
-            ({ files } = event.dataTransfer as DragEvent);
+            files = (event as DragEvent).dataTransfer?.files;
         } else {
-            ({ files } = event.target);
+            files = (event.target as HTMLInputElement)?.files ?? undefined;
         }
 
-        const [file] = files;
+        const file = files?.[0];
+        // File extensions are case-insensitive; do not reject valid .XML exports
+        // simply because another platform uses an uppercase extension.
+        if (!file || !/\\.xml$/i.test(file.name)) return false;
 
         if (!is_body) {
-            if (file.name.includes('xml')) {
-                this.setLoadedLocalFile(file);
-                this.getDashboardStrategies();
-            } else {
-                return false;
-            }
+            this.setLoadedLocalFile(file);
+            void this.getDashboardStrategies();
         }
         this.readFile(!is_body, event as DragEvent, file);
-        (event.target as HTMLInputElement).value = '';
+        if (event.target instanceof HTMLInputElement) event.target.value = '';
         return true;
     };
 
     readFile = (is_preview: boolean, drop_event: DragEvent, file: File): void => {
         const reader = new FileReader();
-        const file_name = file?.name.replace(/\.[^/.]+$/, '') || '';
+        const file_name = file?.name.replace(/\\.[^/.]+$/, '') || '';
 
         reader.onload = action(async e => {
-            const load_options = {
-                block_string: e?.target?.result,
-                drop_event,
-                from: save_types.LOCAL,
-                workspace: null as window.Blockly.WorkspaceSvg | null,
-                file_name,
-                strategy_id: '',
-                showIncompatibleStrategyDialog: false,
-            };
-            if (this.local_workspace) {
-                this.local_workspace.dispose();
-                this.local_workspace = null;
+            const xml_text = typeof e?.target?.result === 'string' ? e.target.result.replace(/^\\uFEFF/, '') : '';
+            try {
+                if (!xml_text.trim()) throw new Error('The selected file is empty.');
+                const parsed_xml = new DOMParser().parseFromString(xml_text, 'application/xml');
+                const parser_error = parsed_xml.getElementsByTagName('parsererror')[0];
+                const root = parsed_xml.documentElement;
+                const root_name = root?.localName?.toLowerCase();
+                const has_blocks = parsed_xml.getElementsByTagName('block').length > 0;
+                if (parser_error || root_name !== 'xml' || !has_blocks) {
+                    throw new Error('This file is not a complete Blockly XML strategy. Export the bot as XML from the other platform and try again.');
+                }
+
+                const load_options = {
+                    block_string: xml_text,
+                    drop_event,
+                    from: save_types.LOCAL,
+                    workspace: null as window.Blockly.WorkspaceSvg | null,
+                    file_name,
+                    strategy_id: '',
+                    showIncompatibleStrategyDialog: false,
+                };
+                if (this.local_workspace) {
+                    this.local_workspace.dispose();
+                    this.local_workspace = null;
+                }
+                await this.loadStrategyOnModalLocalPreview(load_options);
+                this.setOpenButtonDisabled(false);
+                this.is_open_button_loading = false;
+            } catch (error) {
+                this.setOpenButtonDisabled(false);
+                this.is_open_button_loading = false;
+                this.setLoadedLocalFile(null);
+                botNotification(
+                    error instanceof Error ? error.message : localize('We could not import this XML file. Please check that it is a complete Deriv-compatible Blockly XML export.'),
+                    undefined,
+                    { className: 'error-toast' }
+                );
             }
-            this.loadStrategyOnModalLocalPreview(load_options);
-            this.setOpenButtonDisabled(false);
         });
+
+        reader.onerror = () => {
+            this.setOpenButtonDisabled(false);
+            this.is_open_button_loading = false;
+            this.setLoadedLocalFile(null);
+            botNotification(localize('We could not read this file. Please choose the XML file again.'), undefined, {
+                className: 'error-toast',
+            });
+        };
 
         reader.readAsText(file);
     };
