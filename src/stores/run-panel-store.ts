@@ -1,6 +1,6 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
 import { action, computed, makeObservable, observable, reaction, runInAction } from 'mobx';
-import { botNotification, profitTargetCelebration, tradeWinCelebration } from '@/components/bot-notification/bot-notification';
+import { botNotification, prepareTradePilotWinSound, profitTargetCelebration, tradeWinCelebration } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { generateOAuthURL, isSafari, mobileOSDetect, standalone_routes } from '@/components/shared';
 import { contract_stages, TContractStage } from '@/constants/contract-stage';
@@ -209,6 +209,11 @@ export default class RunPanelStore {
         } else {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
+
+        // Reset the hard purchase gate and realised-profit counter for this new run.
+        window.TradePilotProfitTargetReached = false;
+        observer.emit('bot.session_start');
+        prepareTradePilotWinSound();
 
         this.registerBotListeners();
 
@@ -562,6 +567,14 @@ export default class RunPanelStore {
         this.stopBot();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
+        this.root_store.journal.pushMessage(
+            `SESSION STOPPED — realized profit target reached (${Number(profit).toFixed(2)} / ${Number(target).toFixed(2)} ${currency || ''}). No further Deriv purchases are permitted in this run.`,
+            MessageTypes.SUCCESS,
+            'journal__item--content',
+            { profit: Number(profit) || 0, currency }
+        );
+        this.setActiveTabIndex(run_panel.JOURNAL);
+        this.toggleDrawer(true);
         profitTargetCelebration({
             profit: Number(profit) || 0,
             target: Number(target) || 0,
@@ -661,10 +674,12 @@ export default class RunPanelStore {
                     const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
                     if (premiumBot?.name && buy) {
                         this.root_store.journal.pushMessage(
-                            `${premiumBot.name}: Deriv accepted the purchase. Contract ID: ${buy.contract_id || 'pending'}.`,
+                            `${premiumBot.name} · PURCHASE CONFIRMED — ${market}. Contract ID: ${buy.contract_id || 'pending'}. Stake: ${Number(buy.buy_price || 0).toFixed(2)} ${buy.currency || this.core.client.currency || ''}.`,
                             MessageTypes.NOTIFY,
                             'journal__item--content'
                         );
+                        this.setActiveTabIndex(run_panel.JOURNAL);
+                        this.toggleDrawer(true);
                     }
                 } catch {
                     // Keep the trade lifecycle independent of optional journal metadata.
@@ -686,12 +701,18 @@ export default class RunPanelStore {
                         const contract = contract_status.contract;
                         const market = contract?.underlying || contract?.symbol || 'selected market';
                         const profit = Number(contract?.profit ?? 0);
+                        const outcome = profit > 0 ? 'WIN' : profit < 0 ? 'LOSS' : 'BREAKEVEN';
+                        const contractId = contract?.contract_id || contract?.id || '—';
+                        const stake = Number(contract?.buy_price || 0);
+                        const payout = Number(contract?.sell_price || 0);
                         this.root_store.journal.pushMessage(
-                            `${premiumBot.name}: contract settled on ${market}. Realized result: ${profit.toFixed(2)}.`,
-                            MessageTypes.NOTIFY,
+                            `${premiumBot.name} · ${outcome} SETTLED — ${market}. Contract ID: ${contractId}. Stake: ${stake.toFixed(2)} ${contract?.currency || this.core.client.currency || ''}. Payout: ${payout.toFixed(2)}. Realized P/L: ${profit.toFixed(2)}.`,
+                            profit > 0 ? MessageTypes.SUCCESS : MessageTypes.NOTIFY,
                             'journal__item--content',
-                            { profit }
+                            { profit, currency: contract?.currency || this.core.client.currency || '' }
                         );
+                        this.setActiveTabIndex(run_panel.JOURNAL);
+                        this.toggleDrawer(true);
                         if (profit > 0) tradeWinCelebration({ name: premiumBot.name, profit, currency: this.core.client.currency || '', market, contractType: contract?.contract_type || 'Contract' });
                     }
                 } catch {
