@@ -33,11 +33,13 @@ Blockly.Blocks.digit_parity_percentage = {
     },
 };
 
-Blockly.JavaScript.javascriptGenerator.forBlock.digit_parity_percentage = block => {
-    const parity = block.getFieldValue('PARITY') === 'EVEN' ? 'EVEN' : 'ODD';
-    const predicate = parity === 'EVEN' ? 'digit % 2 === 0' : 'digit % 2 !== 0';
+// DBot's generated-script parser expects ES5 syntax. Keep this generator free of
+// arrow functions, const/let declarations, and Array.prototype.some callbacks.
+window.Blockly.JavaScript.javascriptGenerator.forBlock.digit_parity_percentage = function (block) {
+    var parity = block.getFieldValue('PARITY') === 'EVEN' ? 'EVEN' : 'ODD';
+    var predicate = parity === 'EVEN' ? 'digit % 2 === 0' : 'digit % 2 !== 0';
     return [
-        `(() => { const digits = Bot.getLastDigitList() || []; if (digits.length < 1000) return -1; const sample = digits.slice(-1000).map(Number); if (sample.some(digit => !Number.isInteger(digit) || digit < 0 || digit > 9)) return -1; return (sample.filter(digit => ${predicate}).length / 1000) * 100; })()`,
-        Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC,
+        '(function () { var digits = Bot.getLastDigitList() || []; if (digits.length < 1000) return -1; digits = digits.slice(-1000).map(Number); for (var i = 0; i < digits.length; i++) { if (digits[i] !== Math.floor(digits[i]) || digits[i] < 0 || digits[i] > 9) return -1; } return (digits.filter(function (digit) { return ' + predicate + '; }).length / 1000) * 100; })()',
+        window.Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC,
     ];
 };
