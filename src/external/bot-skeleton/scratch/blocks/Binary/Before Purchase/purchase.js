@@ -86,7 +86,7 @@ window.Blockly.Blocks.purchase = {
 window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     const purchaseList = block.getFieldValue('PURCHASE_LIST');
 
-    const code = `Bot.purchase('${purchaseList}');\n`;
+    const code = `Bot.purchase('${purchaseList}');\\n`;
     return code;
 };
 
@@ -112,14 +112,7 @@ window.Blockly.Blocks.premium_over_two_guard_purchase = {
 };
 
 window.Blockly.JavaScript.javascriptGenerator.forBlock.premium_over_two_guard_purchase = () => {
-    // Return a runtime expression. Blockly generates this code once when Run is clicked;
-    // evaluating the signal here would freeze the initial true/false value forever.
-    const expression = `(function () {
-        const signal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
-        return signal?.symbol === 'R_100' &&
-            signal?.over2?.eligible === true &&
-            Number.isFinite(signal?.receivedAt) &&
-            Date.now() - signal.receivedAt <= 5000;
-    })()`;
-    return [expression, window.Blockly.JavaScript.ORDER_ATOMIC];
+    // The interpreter cannot access window. Call the native Bot bridge instead;
+    // it reads the newest live signal each time the purchase condition is evaluated.
+    return ['Bot.getTradePilotOver2Eligibility()', window.Blockly.JavaScript.ORDER_ATOMIC];
 };
