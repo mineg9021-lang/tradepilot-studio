@@ -94,7 +94,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 </block>`;
 
 const digitOver2 = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1,
-  '<block type="premium_over_two_guard_purchase"/>', "", 2);
+  '<block type="controls_if"><value name="IF0"><block type="premium_over_two_guard_purchase"/></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement></block>', "", 2);
 const digitOver = botXml("premium-over-three", "digits", "overunder", "DIGITOVER", 1,
   '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 3);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
