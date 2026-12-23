@@ -40,6 +40,13 @@ export default Engine =>
 
                 const key = await ticksService.monitor({ symbol, callback });
                 tickListenerKey = key;
+
+                // monitor() resolves with the initial 1,000-tick history, but the
+                // listener is registered after that response. Seed the strategy's
+                // synchronous analysis sample immediately instead of waiting for a
+                // subsequent live tick (which could leave the bot on Analyzing market).
+                const initialTicks = ticksService.ticks.get(symbol) || [];
+                if (initialTicks.length) callback(initialTicks);
             }
         }
 
