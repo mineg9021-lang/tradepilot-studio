@@ -124,8 +124,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Measure the matching win-range frequency over the latest available 20–1,000 ticks before purchase.
-// Over 2 must not wait for a historical percentage threshold. Submit one real
+// Over 2 has no percentage or historical-analysis gate. Submit one real
 // purchase as soon as the bot starts; after a loss, use Under 7 for recovery
 // until a win returns the strategy to Over 2.
 const overTwoPurchase = `
@@ -139,11 +138,9 @@ const overTwoPurchase = `
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
 </block>`;
 const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2);
-// Even/Odd percentage strategy: compare both outcomes over the latest available 20–1,000 ticks.
-// Only the higher-percentage side is purchased, and only when its share is >47%.
-// Compare both valid rolling samples. Submit exactly one real DBot purchase:
-// DIGITEVEN when even frequency is higher, DIGITODD when odd frequency is higher.
-// No simulated trade or arbitrary percentage gate. A tie or fewer than 20 valid ticks means wait.
+// Even/Odd strategy: compare the counts in the latest 30 available ticks.
+// Submit exactly one real DBot purchase for the higher count. No percentage
+// threshold or 1,000-tick sample is used. A tie waits for the next tick.
 const parityPurchase = `<block type="controls_if">
   <mutation else="1"/>
   <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
