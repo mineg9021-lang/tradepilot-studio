@@ -59,8 +59,16 @@ type ProfitTargetCelebrationDetails = {
     contractType: string;
 };
 
-export const profitTargetCelebration = ({ profit, target, currency, market, contractType }: ProfitTargetCelebrationDetails) =>
-    toast(
+const PROFIT_TARGET_TOAST_ID = 'tradepilot-profit-target-celebration';
+
+export const dismissProfitTargetCelebration = () => toast.dismiss(PROFIT_TARGET_TOAST_ID);
+
+export const profitTargetCelebration = ({ profit, target, currency, market, contractType }: ProfitTargetCelebrationDetails) => {
+    // A session-complete celebration is valid only for a positive configured target that
+    // has actually been reached. A stable toast ID prevents duplicate overlays.
+    if (!Number.isFinite(profit) || !Number.isFinite(target) || target <= 0 || profit < target) return null;
+    if (toast.isActive(PROFIT_TARGET_TOAST_ID)) return PROFIT_TARGET_TOAST_ID;
+    return toast(
         ({ closeToast }) => (
             <section className='profit-target-celebration' role='dialog' aria-modal='true' aria-labelledby='profit-target-title'>
                 <div className='profit-target-celebration__bubbles' aria-hidden='true'>
@@ -92,13 +100,15 @@ export const profitTargetCelebration = ({ profit, target, currency, market, cont
             closeButton: false,
             draggable: false,
             className: 'profit-target-toast',
+            toastId: PROFIT_TARGET_TOAST_ID,
         }
     );
+};
 
 type TradeWinDetails = { name: string; profit: number; currency: string; market: string; contractType: string };
 export const tradeWinCelebration = ({ name, profit, currency, market, contractType }: TradeWinDetails) => {
     if (typeof Audio !== 'undefined') {
-        const sound = new Audio('/assets/media/job-done.mp3');
+        const sound = new Audio('/assets/media/coins.mp3');
         sound.volume = 0.58;
         void sound.play().catch(() => undefined);
     }
