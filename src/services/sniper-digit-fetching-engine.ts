@@ -11,6 +11,7 @@ export type SniperBotSignal = {
     target: { leadingGroup: 'over3' | 'under3' | 'even' | 'odd' | 'tie'; margin: number };
     lastDigits: number[];
     receivedAt: number;
+    tickCount: number;
 };
 
 type TickApi = {
@@ -119,6 +120,7 @@ class SniperDigitFetchingEngine {
                 : { leadingGroup: parityLead, margin: Math.abs(even - odd) },
             lastDigits: recent,
             receivedAt: Date.now(),
+            tickCount: this.observations.length,
         };
         (window as Window & { TradePilotSniperSignal?: SniperBotSignal }).TradePilotSniperSignal = signal;
         this.listener(signal);
