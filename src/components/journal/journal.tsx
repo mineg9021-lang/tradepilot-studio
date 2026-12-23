@@ -24,7 +24,15 @@ const Journal = observer(() => {
     } = journal;
     const { is_stop_button_visible, contract_stage } = run_panel;
 
-    const filtered_messages_length = Array.isArray(filtered_messages) && filtered_messages.length;
+    // Hide the obsolete Over 2 startup notice from earlier bot versions. It is not a
+    // current execution status and can remain in persisted Journal history.
+    const visible_messages = Array.isArray(filtered_messages)
+        ? filtered_messages.filter(({ message }) =>
+              typeof message !== 'string' ||
+              !message.includes('Over 2 · 75% Recovery started. Waiting for live Deriv conditions and the first purchase event. No trade is submitted until the XML purchase conditions match.')
+          )
+        : filtered_messages;
+    const visible_messages_length = Array.isArray(visible_messages) && visible_messages.length;
     const unfiltered_messages_length = Array.isArray(unfiltered_messages) && unfiltered_messages.length;
     const { isDesktop } = useDevice();
 
@@ -43,10 +51,10 @@ const Journal = observer(() => {
                 toggleFilterDialog={toggleFilterDialog}
             />
             <div className='journal__item-list'>
-                {filtered_messages_length ? (
+                {visible_messages_length ? (
                     <DataList
                         className='journal'
-                        data_source={filtered_messages}
+                        data_source={visible_messages}
                         rowRenderer={(args: TJournalDataListArgs) => <JournalItem {...args} />}
                         keyMapper={(row: TFilterMessageValues) => row.unique_id}
                     />
