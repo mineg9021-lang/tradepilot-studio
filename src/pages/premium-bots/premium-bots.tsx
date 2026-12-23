@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { sniperDigitFetchingEngine, type SniperBotSignal } from '@/services/sniper-digit-fetching-engine';
 import { observer } from 'mobx-react-lite';
 import Text from '@/components/shared_ui/text';
 import { useStore } from '@/hooks/useStore';
@@ -21,12 +22,12 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over with prediction 2.',
-        purchase: 'On each eligible tick, submit Digit Over when the selected market is R_100 and the contract prediction is 2. The Deriv purchase block validates the contract type before sending the order.',
+        id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
+        entry: 'Digit Over with prediction 3; sniper analysis waits for 1,000 ticks and latest-20 confirmation.',
+        purchase: 'Target: compare digits 4–9 with digits 0–3 across the latest 1,000 ticks and require latest-20 confirmation. Live analysis is displayed below; the XML purchase gate still needs Blockly runtime integration.',
         sell: 'Keep the contract open until its one-tick expiry. The check-sell condition checks whether early sale is available; it does not force a sale or guarantee a profit.',
         restart: 'Wait for the contract result. Record win/loss, reset stake after a win, and apply the configured capped progression after a loss before the next eligible entry.',
-        detail: 'Digit Over 2 is a directional digit threshold contract. It can lose the full stake when the last digit is 0, 1 or 2.',
+        detail: 'Digit Over 3 wins only when the expiry digit is 4–9. Historical frequency is not a next-tick guarantee.',
     },
     {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
@@ -64,9 +65,17 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState(BOTS[0].id);
+    const [selected, setSelected] = useState('over-three');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
+    const [sniperSignal, setSniperSignal] = useState<SniperBotSignal | null>(null);
+    const [sniperStatus, setSniperStatus] = useState('Connecting to live market feed…');
+    useEffect(() => {
+        let mounted = true;
+        void sniperDigitFetchingEngine.start('R_100', signal => { if (mounted) { setSniperSignal(signal); setSniperStatus('Receiving live Deriv ticks'); } })
+            .catch(error => { if (mounted) setSniperStatus(error instanceof Error ? error.message : 'Live tick feed unavailable'); });
+        return () => { mounted = false; void sniperDigitFetchingEngine.stop(); };
+    }, []);
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
 
     const handleSelect = async (item: BotProfile) => {
@@ -121,6 +130,26 @@ const PremiumBots = observer(() => {
                     </button>
                 ))}
             </div>
+            <article className='premium-bots__config'>
+                <div className='premium-bots__config-heading'><div>
+                    <Text as='h3' color='prominent' weight='bold' size='lg'>Sniper 1,000-Tick Digit Monitor</Text>
+                    <Text color='less-prominent' size='xs'>R_100 · digits 0–9 · rolling live window</Text>
+                </div><span className='premium-bots__pending'>{sniperStatus}</span></div>
+                <p>Ticks collected: {sniperSignal?.analysis.sampleSize ?? 0}/1,000 · Latest 20: {sniperSignal?.lastDigits.join(' ') || 'Waiting for ticks'}</p>
+                <div className='premium-bots__frequency' role='list' aria-label='Last digit frequency counts'>
+                    {(sniperSignal?.analysis.frequencies ?? Array.from({ length: 10 }, (_, digit) => ({ digit, count: 0, percentage: 0, lastSeenTicksAgo: null }))).map(item => {
+                        const maxCount = Math.max(0, ...(sniperSignal?.analysis.frequencies.map(value => value.count) ?? [0]));
+                        return <div className='premium-bots__frequency-row' key={item.digit} role='listitem'><strong>{item.digit}</strong>
+                            <div className='premium-bots__frequency-track'><span className={item.count > 0 && item.count === maxCount ? 'premium-bots__frequency-bar premium-bots__frequency-bar--top' : 'premium-bots__frequency-bar'} style={{ width: item.percentage + '%' }} /></div>
+                            <span>{item.count}</span></div>;
+                    })}
+                </div>
+                <p><strong>Most appeared digit:</strong> {sniperSignal?.analysis.frequencies.length ? [...sniperSignal.analysis.frequencies].sort((a, b) => b.count - a.count || a.digit - b.digit)[0].digit : 'Waiting for data'}</p>
+                <p><strong>Over 3:</strong> {sniperSignal ? '4–9: ' + sniperSignal.over3.over + ' · 0–3: ' + sniperSignal.over3.underOrEqual + ' · ' + sniperSignal.over3.selected : 'Waiting for data'}</p>
+                <p><strong>Even/Odd:</strong> {sniperSignal ? 'Even: ' + sniperSignal.parity.even + ' · Odd: ' + sniperSignal.parity.odd + ' · ' + sniperSignal.parity.selected : 'Waiting for data'}</p>
+                <p><strong>Sniper timing:</strong> {sniperSignal?.timing.reason ?? 'Waiting for Deriv connection.'}</p>
+                <p className='premium-bots__note'>Green highlights the most frequent digit; red bars show the other frequencies. Counts are historical observations, not predictions. Blockly purchase gating is not yet connected.</p>
+            </article>
             <article className='premium-bots__config'>
                 <div className='premium-bots__config-heading'>
                     <div>
