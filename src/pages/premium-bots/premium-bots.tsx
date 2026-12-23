@@ -26,7 +26,7 @@ const BOTS: BotProfile[] = [
         purchase: 'The bot submits DIGITOVER with prediction 2 only when at least 80% of the 1,000 observed digits are 3–9 AND at least 16 of the latest 20 digits are 3–9. If either test fails, it waits for more live ticks. It never switches to Even, Odd or another contract.',
         sell: 'Hold the one-tick Digit Over 2 contract to expiry. Deriv settles the result; no unsupported early-sell block is used.',
         restart: 'After settlement, record the result, apply the existing capped stake rules, then return to live signal monitoring. A new purchase still requires both Over 2 filters to pass.',
-        detail: 'The 80% figure is a historical-frequency entry filter, not an 80% chance of winning or a profit guarantee.';
+        detail: 'The 80% figure is a historical-frequency entry filter, not an 80% chance of winning or a profit guarantee.',
     },
     {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
