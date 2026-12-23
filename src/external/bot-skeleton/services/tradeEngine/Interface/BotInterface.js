@@ -22,7 +22,13 @@ const getBotInterface = tradeEngine => {
         init: (...args) => tradeEngine.init(...args),
         start: (...args) => tradeEngine.start(...args),
         stop: (...args) => tradeEngine.stop(...args),
-        purchase: contract_type => tradeEngine.purchase(contract_type),
+        purchase: contract_type => {
+            // The guard is checked at the last native boundary before any Deriv buy request.
+            if (typeof window !== 'undefined' && window.TradePilotProfitTargetReached === true) {
+                return undefined;
+            }
+            return tradeEngine.purchase(contract_type);
+        },
         getAskPrice: contract_type => Number(getProposal(contract_type, tradeEngine).ask_price),
         getPayout: contract_type => Number(getProposal(contract_type, tradeEngine).payout),
         getPurchaseReference: () => tradeEngine.getPurchaseReference(),
