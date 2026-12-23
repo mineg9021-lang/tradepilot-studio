@@ -29,14 +29,6 @@ const BOTS: BotProfile[] = [
         detail: 'Parity recovery uses the latest observed digit only to choose Even or Odd; it does not predict or guarantee the next tick result.',
     },
     {
-        id: 'over-three', name: 'Digit Over 3', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over with prediction 3; sniper analysis waits for 1,000 ticks and latest-20 confirmation.',
-        purchase: 'XML purchase stack submits Digit Over 3 with prediction 3. This strategy uses its own fixed Digit Over 3 purchase rule; Digit Over 2 has a separate 80% historical entry gate.',
-        sell: 'Hold the one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
-        restart: 'Wait for the contract result. Record win/loss, reset stake after a win, and apply the configured capped progression after a loss before the next eligible entry.',
-        detail: 'Digit Over 3 wins only when the expiry digit is 4–9. Historical frequency is not a next-tick guarantee.',
-    },
-    {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
         entry: 'Digit Under 7 · waits for the live last digit to equal 9 before submitting its one-tick contract.',
         purchase: 'The XML checks the live last digit. If it is 9, the standard Purchase block submits Digit Under 7; otherwise it waits without placing a trade.',
@@ -72,7 +64,7 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState('over-three');
+    const [selected, setSelected] = useState('over-two');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
@@ -112,7 +104,7 @@ const PremiumBots = observer(() => {
                     <p>One workspace for live market data, carefully configured strategies and real Deriv trade execution.</p>
                     <div className='premium-bots__cover-actions'>
                         <span className='premium-bots__cover-pill'><i /> Live market connection</span>
-                        <span className='premium-bots__cover-pill'>6 strategy templates</span>
+                        <span className='premium-bots__cover-pill'>5 strategy templates</span>
                         <span className='premium-bots__cover-pill'>Deriv Bot Builder</span>
                     </div>
                 </div>
@@ -134,7 +126,7 @@ const PremiumBots = observer(() => {
             </header>
             <div className='premium-bots__section-intro'>
                 <div><span className='premium-bots__eyebrow'>STRATEGY LIBRARY</span><h2>Choose your trading bot</h2><p>Each card represents its own strategy template. Select one to load its XML into Deriv Bot Builder.</p></div>
-                <span className='premium-bots__library-count'>06 <small>STRATEGIES</small></span>
+                <span className='premium-bots__library-count'>05 <small>STRATEGIES</small></span>
             </div>
             <div className='premium-bots__grid'>
                 {BOTS.map((item, index) => (
@@ -147,7 +139,7 @@ const PremiumBots = observer(() => {
                         aria-label={`Load ${item.name} into Deriv Bot Builder`}
                     >
                         <span className='premium-bots__card-top'><span className='premium-bots__card-number'>0{index + 1}</span><span className='premium-bots__card-market'>{item.symbol}</span></span>
-                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>🤖</span><b className='premium-bots__strategy-mark'>{['2','3','↓','◐','⇅','↗'][index]}</b><i /></span>
+                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>🤖</span><b className='premium-bots__strategy-mark'>{['2','↓','◐','⇅','↗'][index]}</b><i /></span>
                         <span className='premium-bots__card-title'>{item.name}</span>
                         <span className='premium-bots__card-meta'>{item.category} <i /> {item.duration}</span>
                         <span className='premium-bots__card-description'>{item.entry}</span>
