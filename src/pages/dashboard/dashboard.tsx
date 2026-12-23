@@ -30,7 +30,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <h1>Build smarter.<br /><span>Trade with clarity.</span></h1>
                     <p>Connect your Deriv account, explore strategy templates, analyse live market data and run your bot from one organised workspace.</p>
                     <div className='tp-home-cover__actions'>
-                        <button type='button' onClick={() => handleTabChange(4)}>Explore premium bots <b>↗</b></button>
+                        <button type='button' onClick={() => handleTabChange(3)}>Explore premium bots <b>↗</b></button>
                         <button type='button' className='tp-home-cover__secondary' onClick={() => handleTabChange(1)}>Open Bot Builder</button>
                     </div>
                     <div className='tp-home-cover__footnote'><i /> Real Deriv API workflow · No simulated order confirmations</div>
@@ -46,17 +46,17 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             <section className='tp-system-tools' aria-label='System tools'>
                 <div className='tp-system-tools__heading'><span>SYSTEM TOOLS</span><h2>Your trading workspace</h2><p>Open a tool to analyse markets, configure strategies or manage your bot.</p></div>
                 <div className='tp-system-tools__grid'>
-                    <button type='button' className='tp-system-tools__card tp-system-tools__card--speed' onClick={() => handleTabChange(3)}>
-                        <span className='tp-system-tools__icon'>⚡</span><strong>Speed Lab</strong><small>Live digits · fast demo execution</small><b>OPEN TOOL ↗</b>
-                    </button>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(4)}>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(3)}>
                         <span className='tp-system-tools__icon'>♛</span><strong>Premium Bots</strong><small>Managed strategy templates</small><b>OPEN TOOL ↗</b>
+                    </button>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
+                        <span className='tp-system-tools__icon'>▦</span><strong>Bot Builder</strong><small>Build and test your own bots</small><b>OPEN TOOL ↗</b>
                     </button>
                     <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(2)}>
                         <span className='tp-system-tools__icon'>▥</span><strong>Charts</strong><small>Market charts and price movement</small><b>OPEN TOOL ↗</b>
                     </button>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
-                        <span className='tp-system-tools__icon'>▦</span><strong>Bot Builder</strong><small>Build and test your own bots</small><b>OPEN TOOL ↗</b>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(4)}>
+                        <span className='tp-system-tools__icon'>▶</span><strong>Tutorials</strong><small>Guides and learning resources</small><b>OPEN TOOL ↗</b>
                     </button>
                 </div>
             </section>
