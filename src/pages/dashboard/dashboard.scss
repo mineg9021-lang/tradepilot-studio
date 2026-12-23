@@ -485,3 +485,10 @@
 @media(max-width:900px){.tp-home-cover{margin:1rem;padding:2.4rem;min-height:0}.tp-home-cover__emblem{margin:0;flex-basis:14rem;width:14rem;height:14rem}.tp-home-cover__core{width:7rem;height:7rem}}
 @media(max-width:620px){.tp-home-cover__emblem{display:none}.tp-home-cover h1{font-size:3.3rem}.tp-home-cover{padding:2.2rem}}
 @media(prefers-reduced-motion:reduce){.tp-home-cover__ring{animation:none}}
+
+/* TradePilot Studio home brand mark and chart accents */
+.tp-home-cover__core{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem}
+.tp-home-cover__core b{font-size:3.8rem;line-height:1;filter:drop-shadow(0 .35rem .4rem rgba(0,0,0,.28))}
+.tp-home-cover__core small{font-size:.62rem;letter-spacing:.22em;color:#fff;font-weight:900}
+.tp-home-cover__emblem:after{content:'';position:absolute;inset:18% -4% 12% 8%;border-radius:1.5rem;background:linear-gradient(145deg,rgba(101,219,207,.12),rgba(255,177,208,.1));transform:rotate(-12deg);filter:blur(2px)}
+@media(max-width:700px){.tp-home-cover{margin:1rem;padding:2rem 1.5rem}.tp-home-cover__emblem{display:none}}
