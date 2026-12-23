@@ -21,14 +21,6 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'over-two', name: 'Digit Over 2', symbol: 'R_100', category: 'Digits', contract: 'Digit Over', duration: '1 tick',
-        entry: 'Digit Over 2 · normal one-tick Over 2 entry.',
-        purchase: 'Normal entry is Digit Over 2. If that contract loses, the next single recovery entry selects DIGITEVEN when the latest digit is even or DIGITODD when it is odd. After the recovery settles, the bot returns to Digit Over 2.',
-        sell: 'Hold each one-tick contract to expiry. Deriv automatically settles it; no early sale is attempted.',
-        restart: 'A loss on the normal Over 2 entry arms one parity recovery. A win or a loss on that recovery clears recovery mode. The recovery selector does not increase the stake.',
-        detail: 'Parity recovery uses the latest observed digit only to choose Even or Odd; it does not predict or guarantee the next tick result.',
-    },
-    {
         id: 'loss-under-seven', name: 'Loss Switch: Under 7', symbol: 'R_100', category: 'Digits', contract: 'Digit Under', duration: '1 tick',
         entry: 'Digit Under 7 · waits for the live last digit to equal 9 before submitting its one-tick contract.',
         purchase: 'The XML checks the live last digit. If it is 9, the standard Purchase block submits Digit Under 7; otherwise it waits without placing a trade.',
@@ -64,7 +56,7 @@ const BOTS: BotProfile[] = [
 
 const PremiumBots = observer(() => {
     const { dashboard, load_modal } = useStore();
-    const [selected, setSelected] = useState('over-two');
+    const [selected, setSelected] = useState('loss-under-seven');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
@@ -104,7 +96,7 @@ const PremiumBots = observer(() => {
                     <p>One workspace for live market data, carefully configured strategies and real Deriv trade execution.</p>
                     <div className='premium-bots__cover-actions'>
                         <span className='premium-bots__cover-pill'><i /> Live market connection</span>
-                        <span className='premium-bots__cover-pill'>5 strategy templates</span>
+                        <span className='premium-bots__cover-pill'>4 strategy templates</span>
                         <span className='premium-bots__cover-pill'>Deriv Bot Builder</span>
                     </div>
                 </div>
@@ -126,7 +118,7 @@ const PremiumBots = observer(() => {
             </header>
             <div className='premium-bots__section-intro'>
                 <div><span className='premium-bots__eyebrow'>STRATEGY LIBRARY</span><h2>Choose your trading bot</h2><p>Each card represents its own strategy template. Select one to load its XML into Deriv Bot Builder.</p></div>
-                <span className='premium-bots__library-count'>05 <small>STRATEGIES</small></span>
+                <span className='premium-bots__library-count'>04 <small>STRATEGIES</small></span>
             </div>
             <div className='premium-bots__grid'>
                 {BOTS.map((item, index) => (
