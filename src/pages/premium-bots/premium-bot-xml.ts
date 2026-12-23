@@ -137,8 +137,6 @@ const overTwoPurchase = `<block type="controls_if"><mutation else="1"/>
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
 </block>`;
 const digitOver2 = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1, overTwoPurchase, "", 2);
-const digitOver = botXml("premium-over-three", "digits", "overunder", "DIGITOVER", 1,
-  '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 3);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
@@ -161,7 +159,6 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
   "over-two": digitOver2,
-  "over-three": digitOver,
   "loss-under-seven": lossUnderSeven,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
