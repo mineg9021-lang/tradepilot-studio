@@ -22,13 +22,25 @@ export default Engine =>
             super();
             this.sessionRuns = 0;
             this.sessionProfit = 0;
+            this.profitTargetReached = false;
+            if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
 
             globalObserver.register('statistics.clear', this.clearStatistics.bind(this));
+            globalObserver.register('bot.session_start', this.resetSessionProfitTarget.bind(this));
+        }
+
+        resetSessionProfitTarget() {
+            this.sessionRuns = 0;
+            this.sessionProfit = 0;
+            this.profitTargetReached = false;
+            if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
         }
 
         clearStatistics() {
             this.sessionRuns = 0;
             this.sessionProfit = 0;
+            this.profitTargetReached = false;
+            if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = false;
             if (!this.accountInfo) return;
             const { loginid: accountID } = this.accountInfo;
             globalStat[accountID] = { ...skeleton };
@@ -78,6 +90,9 @@ export default Engine =>
                 !this.profitTargetReached
             ) {
                 this.profitTargetReached = true;
+                // Hard gate at the native purchase interface: even if the Blockly
+                // interpreter reaches another trade_again step, it cannot buy again.
+                if (typeof window !== 'undefined') window.TradePilotProfitTargetReached = true;
                 globalObserver.emit('bot.profit_target_reached', {
                     profit: this.sessionProfit,
                     target,
