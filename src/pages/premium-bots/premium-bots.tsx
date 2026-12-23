@@ -22,11 +22,11 @@ type BotProfile = {
 const BOTS: BotProfile[] = [
     {
         id: 'over-two-recovery', name: 'Over 2 · 75% Recovery', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 / Under 7', duration: '1 tick',
-        entry: 'Analyze the latest 1,000 tick digits. Enter Over 2 only when digits 3–9 make up at least 75% of the sample; after an Over 2 loss, switch to Under 7 until a recovery win.',
-        purchase: 'Wait until a full 1,000-tick sample is available. In normal mode, buy Digit Over 2 only when the observed share of digits 3–9 is at least 75%. After a loss, buy Digit Under 7 only when digits 0–6 are at least 75%. Otherwise keep analyzing and do not purchase.',
+        entry: 'Submit Over 2 immediately when the bot starts. After an Over 2 loss, switch to Under 7 for recovery; after a win, return to Over 2.',
+        purchase: 'Do not wait for a 1,000-tick sample or a percentage threshold. Submit Digit Over 2 on the first purchase cycle. After a loss, submit Digit Under 7 on the next purchase cycle; after a win, reset and return to Digit Over 2. Each purchase is a real Deriv contract, not a simulation.',
         sell: 'Hold each one-tick digit contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
         restart: 'After any loss, remain in Under 7 recovery mode and apply capped stake progression. After a recovery win, reset stake and return to Over 2 mode. A win in normal mode also resets the stake. Progression is capped at the configured loss limit.',
-        detail: 'The 75% value is a historical frequency filter over the last 1,000 ticks, not a prediction or guarantee of the next tick. Both contracts have a theoretical 70% win probability on a fair market.',
+        detail: 'The strategy uses immediate Over 2 entry and Under 7 recovery after a loss. It does not wait for historical digit analysis. Immediate execution does not imply a profitable outcome; test on demo first.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd · 47% Signal', symbol: 'R_100', category: 'Digits', contract: 'Digit Even / Digit Odd', duration: '1 tick',
