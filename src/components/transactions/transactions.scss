@@ -252,21 +252,38 @@
     }
 
     &__profit {
+        &-result {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.55rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
         &--win {
             color: var(--text-profit-success);
-
-            &:before {
-                content: '+';
-            }
         }
 
         &--loss {
             color: var(--text-loss-danger);
-
-            &:before {
-                content: '-';
-            }
         }
+
+        &--even {
+            color: var(--text-less-prominent);
+        }
+    }
+
+    &__result-label {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.2rem 0.55rem;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        font-size: 0.9rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        line-height: 1.35;
     }
 
     &__info {
