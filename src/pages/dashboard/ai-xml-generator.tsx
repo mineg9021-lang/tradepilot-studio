@@ -44,11 +44,11 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
             }
             const allBlocks = Array.from(doc.querySelectorAll('block'));
             const types = allBlocks.map(block => block.getAttribute('type')).filter(Boolean) as string[];
-            const required = ['trade_definition', 'before_purchase', 'during_purchase', 'after_purchase', 'trade_definition_market', 'trade_definition_tradetype', 'trade_definition_contracttype', 'trade_definition_restartbuysell', 'trade_definition_restartonerror', 'trade_definition_tradeoptions', 'trade_again'];
+            const required = ['trade_definition', 'before_purchase', 'after_purchase', 'trade_definition_market', 'trade_definition_tradetype', 'trade_definition_contracttype', 'trade_definition_restartbuysell', 'trade_definition_restartonerror', 'trade_definition_tradeoptions', 'trade_again'];
             const missing = required.filter(type => !types.includes(type));
             if (missing.length) throw new Error('The XML is missing required functional blocks: ' + missing.join(', '));
             const topLevel = Array.from(doc.documentElement.children).filter(node => node.tagName === 'block').map(node => node.getAttribute('type'));
-            const missingSections = ['trade_definition', 'before_purchase', 'during_purchase', 'after_purchase'].filter(type => !topLevel.includes(type));
+            const missingSections = ['trade_definition', 'before_purchase', 'after_purchase'].filter(type => !topLevel.includes(type));
             if (missingSections.length) throw new Error('The XML is missing top-level DBot sections: ' + missingSections.join(', '));
             const registeredBlocks = window.Blockly?.Blocks;
             if (registeredBlocks) {
@@ -60,7 +60,6 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
                 ['Run once at start / initialization', 'block[type="trade_definition"] > statement[name="INITIALIZATION"]'],
                 ['Trade amount and duration', 'block[type="trade_definition"] > statement[name="SUBMARKET"]'],
                 ['Purchase conditions', 'block[type="before_purchase"] > statement[name="BEFOREPURCHASE_STACK"]'],
-                ['Sell conditions', 'block[type="during_purchase"] > statement[name="DURINGPURCHASE_STACK"]'],
                 ['Restart and settlement conditions', 'block[type="after_purchase"] > statement[name="AFTERPURCHASE_STACK"]'],
             ];
             const empty = populated.filter(([, selector]) => {
@@ -69,13 +68,14 @@ const AiXmlGenerator = ({ handleTabChange }: TProps) => {
             }).map(([name]) => name);
             if (empty.length) throw new Error('These required sections are empty: ' + empty.join(', '));
             const afterPurchase = doc.querySelector('block[type="after_purchase"] > statement[name="AFTERPURCHASE_STACK"]');
+            if (!afterPurchase || afterPurchase.children.length === 0) throw new Error('The settlement and restart section is empty.');
             if (!afterPurchase?.querySelector('block[type="trade_again"]')) throw new Error('Restart trading conditions must contain trade_again inside the after-purchase section.');
             const tradeOptions = doc.querySelector('block[type="trade_definition"] > statement[name="TRADE_OPTIONS"]');
             for (const type of ['trade_definition_market', 'trade_definition_tradetype', 'trade_definition_contracttype', 'trade_definition_restartbuysell', 'trade_definition_restartonerror']) {
                 if (!tradeOptions?.querySelector(`block[type="${type}"]`)) throw new Error(`Trade parameters are missing ${type}.`);
             }
             setXml(data.xml);
-            setStatus('XML passed structure and registered-block checks. Loading it into Bot Builder now; trading will not start automatically.');
+            setStatus('XML passed Deriv DBot structure and registered-block checks. Loading it into Bot Builder now; trading will not start automatically.');
             await loadXmlIntoBuilder(data.xml);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not generate the bot.');
