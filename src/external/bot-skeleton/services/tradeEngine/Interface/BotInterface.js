@@ -1,6 +1,20 @@
 import { observer as globalObserver } from '../../../utils/observer';
 import { createDetails } from '../utils/helpers';
 
+const isTradePilotOver2Eligible = () => {
+    // This function runs in the page's native JavaScript context, outside DBot's
+    // isolated JS interpreter, so it can safely read the live browser signal.
+    const signal = typeof window !== 'undefined' ? window.TradePilotSniperSignal : undefined;
+    const receivedAt = Number(signal?.receivedAt);
+
+    return Boolean(
+        signal?.symbol === 'R_100' &&
+        signal?.over2?.eligible === true &&
+        Number.isFinite(receivedAt) &&
+        Date.now() - receivedAt <= 5000
+    );
+};
+
 const getBotInterface = tradeEngine => {
     const getDetail = i => createDetails(tradeEngine.data.contract)[i];
 
@@ -18,6 +32,7 @@ const getBotInterface = tradeEngine => {
         isResult: result => getDetail(10) === result,
         isTradeAgain: result => globalObserver.emit('bot.trade_again', result),
         readDetails: i => getDetail(i - 1),
+        getTradePilotOver2Eligibility: isTradePilotOver2Eligible,
     };
 };
 
