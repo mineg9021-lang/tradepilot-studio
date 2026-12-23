@@ -86,7 +86,7 @@ window.Blockly.Blocks.purchase = {
 window.Blockly.JavaScript.javascriptGenerator.forBlock.purchase = block => {
     const purchaseList = block.getFieldValue('PURCHASE_LIST');
 
-    const code = `Bot.purchase('${purchaseList}');\\n`;
+    const code = `Bot.purchase('${purchaseList}');\n`;
     return code;
 };
 
