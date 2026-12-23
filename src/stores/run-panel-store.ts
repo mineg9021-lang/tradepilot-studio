@@ -1,6 +1,6 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
 import { action, computed, makeObservable, observable, reaction, runInAction } from 'mobx';
-import { botNotification } from '@/components/bot-notification/bot-notification';
+import { botNotification, profitTargetCelebration } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { generateOAuthURL, isSafari, mobileOSDetect, standalone_routes } from '@/components/shared';
 import { contract_stages, TContractStage } from '@/constants/contract-stage';
@@ -562,9 +562,13 @@ export default class RunPanelStore {
         this.stopBot();
         const market = contract?.underlying || contract?.symbol || 'Deriv market';
         const contractType = contract?.contract_type || 'Contract';
-        botNotification(
-            `Congratulations 🎊 Session profit target reached! Profit: ${Number(profit).toFixed(2)} ${currency}. Target: ${Number(target).toFixed(2)} ${currency}. Market: ${market}. Type: ${contractType}.`
-        );
+        profitTargetCelebration({
+            profit: Number(profit) || 0,
+            target: Number(target) || 0,
+            currency: currency || '',
+            market,
+            contractType,
+        });
     };
 
     onBotSellEvent = () => {
