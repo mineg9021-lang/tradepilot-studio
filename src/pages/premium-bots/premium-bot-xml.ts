@@ -141,8 +141,18 @@ const digitOver = botXml("premium-over-three", "digits", "overunder", "DIGITOVER
   '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>', "", 3);
 const lossUnderSeven = botXml("premium-under-seven", "digits", "overunder", "DIGITUNDER", 1,
   `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="last_digit"/></value><value name="B"><block type="math_number"><field name="NUM">9</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block>`, "", 7);
-const parity = botXml("premium-parity", "digits", "evenodd", "both", 1,
-  choose("Contract Direction", "Even", "Odd", "DIGITEVEN", "DIGITODD"), "Even");
+// Even / Odd Sniper: an EVEN last digit is only the entry trigger.
+// Every submitted contract is DIGITODD; the bot never buys DIGITEVEN.
+const parityPurchase = `<block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+  <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
+    <value name="A"><block type="last_digit"/></value>
+    <value name="B"><block type="math_number"><field name="NUM">2</field></block>
+  </value></block></value>
+  <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+</block></value>
+<statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
+</block>`;
+const parity = botXml("premium-parity", "digits", "evenodd", "both", 1, parityPurchase, "");
 const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
