@@ -4,6 +4,7 @@ import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { buildDiamondOver2BotXml } from '../premium-bots/premium-bot-xml';
+import { AiDigitBarrierScanner, type AiMarketScanUpdate, type DigitBarrierSignal } from '@/services/ai-digit-barrier-scanner';
 
 type TMobileIconGuide = { handleTabChange: (active_number: number) => void };
 
@@ -17,7 +18,13 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const [maximumStake, setMaximumStake] = React.useState('2');
     const [maximumLosses, setMaximumLosses] = React.useState('3');
     const [busy, setBusy] = React.useState(false);
-    const [status, setStatus] = React.useState('Configure your Over 2 XML bot, then load it into Deriv Bot Builder.');
+    const [status, setStatus] = React.useState('Run one bounded scan across the 13 Volatility Indices. The scan ends after 30 ticks per market or a timeout.');
+    const [scan, setScan] = React.useState<AiMarketScanUpdate | null>(null);
+    const [selectedSignal, setSelectedSignal] = React.useState<DigitBarrierSignal | null>(null);
+    const [scanning, setScanning] = React.useState(false);
+    const scanner = React.useMemo(() => new AiDigitBarrierScanner(), []);
+
+    React.useEffect(() => () => { void scanner.stop(); }, [scanner]);
 
     const markets = React.useMemo(() => {
         const active = Array.isArray(api_base.active_symbols) ? api_base.active_symbols : [];
@@ -36,6 +43,33 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
         if (markets.length && !markets.some(market => market.symbol === symbol)) setSymbol(markets[0].symbol);
     }, [markets, symbol]);
 
+    const analyzeMarkets = async () => {
+        if (scanning || busy) return;
+        if (!client.is_virtual) {
+            setStatus('For safety, Diamond analysis and automated strategy preparation are available only on a Deriv demo account. Switch to demo and reconnect.');
+            return;
+        }
+        setScanning(true);
+        setScan(null);
+        setSelectedSignal(null);
+        setStatus('Starting one bounded scan: 13 markets, 30 historical ticks each, 75% threshold. No continuous monitoring.');
+        try {
+            await scanner.start(update => {
+                setScan(update);
+                setStatus(update.message);
+                if (!update.scanning && update.signals.length) {
+                    setSelectedSignal(update.signals[0]);
+                    setSymbol(update.signals[0].symbol);
+                }
+            });
+            setStatus(current => current || 'Scan complete.');
+        } catch (error) {
+            setStatus(error instanceof Error ? error.message : 'Market scan failed.');
+        } finally {
+            setScanning(false);
+        }
+    };
+
     const loadXml = async () => {
         if (busy) return;
         const stakeValue = Number(stake);
@@ -51,7 +85,8 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             setStatus('Please check your settings. Amounts must be positive and maximum stake cannot be below the base stake.');
             return;
         }
-        if (!/^[A-Z0-9_]+$/.test(symbol)) {
+        const chosenSymbol = selectedSignal?.symbol || symbol;
+        if (!/^[A-Z0-9_]+$/.test(chosenSymbol)) {
             setStatus('Choose a valid Volatility Index first.');
             return;
         }
@@ -70,17 +105,17 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 martingaleMultiplier: 2,
                 maximumStake: maxStakeValue,
                 maximumConsecutiveLosses: lossesValue,
-            }, symbol);
-            await load_modal.loadPremiumBotStrategy(xml, `Diamond Over 2 · ${symbol}`);
+            }, chosenSymbol);
+            await load_modal.loadPremiumBotStrategy(xml, `Diamond Over 2 · ${chosenSymbol}`);
             window.localStorage.setItem('tradepilot.sessionProfitTarget', String(targetValue));
             window.localStorage.setItem('tradepilot.sessionStopLoss', String(stopValue));
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({
                 id: 'diamond-over-2',
-                name: `Diamond Over 2 · ${symbol}`,
+                name: `Diamond Over 2 · ${chosenSymbol}`,
                 settings: { stake: stakeValue, stopLoss: stopValue, targetProfit: targetValue, martingale, maximumStake: maxStakeValue, maximumConsecutiveLosses: lossesValue },
             }));
-            dashboard.setBotBuilderSymbol(symbol);
-            setStatus('Over 2 XML loaded into Bot Builder. Review the strategy and press Run there when ready.');
+            dashboard.setBotBuilderSymbol(chosenSymbol);
+            setStatus('Over 2 XML loaded into Bot Builder. It is a one-contract XML template; review it and press Run manually. Automatic multi-trade scanning and risk enforcement are not enabled yet.');
             handleTabChange(1);
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'Could not load the XML bot.');
@@ -100,7 +135,11 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <div><span>DIAMOND · XML EDGE BOT</span><h1>Over 2 XML Bot</h1></div>
                     <span className='tp-ai-live-dot'>XML STRATEGY</span>
                 </div>
-                <p className='tp-ai-status'>Configure a native Deriv Bot Builder strategy. This bot purchases DIGITOVER with barrier 2 only: winning digits are 3–9. It never switches to Under after a loss.</p>
+                <p className='tp-ai-status'>Diamond scans a fixed sample across the 13 Volatility Indices and considers Over 2 only. A qualifying historical sample is not a prediction or guarantee. The scan stops; it never monitors indefinitely.</p>
+                <div className='tp-ai-settings-actions'><button type='button' onClick={() => void analyzeMarkets()} disabled={scanning || busy}>{scanning ? 'SCANNING 13 MARKETS…' : 'ANALYZE MARKETS · ONE PASS'}</button></div>
+                {scan && <div className='tp-ai-status' role='status' aria-live='polite'>Markets ready: {scan.marketsReady}/13 · Qualifying Over 2 signals: {scan.signals.length} · {scan.marketErrors.length ? `Skipped: ${scan.marketErrors.length}` : 'No market errors reported.'}</div>}
+                {selectedSignal && <div className='tp-ai-status'>Selected signal: {selectedSignal.market} · Over 2 · {selectedSignal.favorableCount}/{selectedSignal.sampleSize} historical digits ({selectedSignal.historicalShare.toFixed(1)}%).</div>}
+                {scan && scan.signals.length === 0 && !scanning && <div className='tp-ai-status'>No market met the 75% historical threshold. No trade will be prepared. You can choose to run another separate scan.</div>}
                 <div className='tp-ai-settings'>
                     <label>Volatility Index
                         <select value={symbol} onChange={event => setSymbol(event.target.value)}>
@@ -117,9 +156,9 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                         <label>Maximum consecutive losses<input type='number' min='1' step='1' value={maximumLosses} onChange={event => setMaximumLosses(event.target.value)} /></label>
                     </>}
                     <div className='tp-ai-settings-actions'>
-                        <button type='button' onClick={() => void loadXml()} disabled={busy}>{busy ? 'BUILDING XML…' : 'CREATE & LOAD XML BOT'}</button>
+                        <button type='button' onClick={() => void loadXml()} disabled={busy || scanning || (scan !== null && !selectedSignal)}>{busy ? 'BUILDING XML…' : selectedSignal ? 'LOAD QUALIFIED OVER 2 XML' : 'CREATE & LOAD OVER 2 XML'}</button>
                     </div>
-                    <p className='tp-ai-risk-note'>This creates a one-contract Over 2 XML strategy and loads it into Bot Builder; it does not start trading automatically. Stop-loss and target values are saved as session settings, but automatic enforcement must be verified. The current one-shot XML does not automatically apply Martingale or repeat after settlement. Test on a demo account first.</p>
+                    <p className='tp-ai-risk-note'>The XML currently submits one Over 2 contract only. It does not automatically repeat after settlement, implement Martingale, or enforce session stop-loss/target. Do not treat those settings as active protection. This page deliberately does not auto-purchase. Demo testing is required before any live use.</p>
                 </div>
                 <p className='tp-ai-status' role='status' aria-live='polite'>{status}</p>
             </section>
