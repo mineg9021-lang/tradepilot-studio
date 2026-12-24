@@ -124,31 +124,19 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Measure the matching win-range frequency over a full 1,000-tick sample before any purchase.
-const overTwoRecoveryPurchase = `
-<block type="controls_if"><mutation else="1"/>
-  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value><value name="B"><block type="math_number"><field name="NUM">1</field></block></value></block></value>
-  <statement name="DO0"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="digit_range_percentage"><field name="RANGE">UNDER7</field></block></value><value name="B"><block type="math_number"><field name="NUM">70</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block></statement>
-  <statement name="ELSE"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="digit_range_percentage"><field name="RANGE">OVER2</field></block></value><value name="B"><block type="math_number"><field name="NUM">70</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement></block></statement>
+// Restore the earlier immediate-entry Over 2 strategy: do not gate the first purchase
+// on a 1,000-tick percentage sample. After a loss, use Under 7 until a recovery win.
+const overTwoPurchase = `
+<block type="controls_if">
+  <mutation else="1"/>
+  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+    <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
+    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+  </block></value>
+  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement>
+  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
 </block>`;
-const overTwoRecovery = `
-<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
-  <block type="trade" id="premium-over-two-recovery-root" x="0" y="0">
-    <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
-    <field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">overunder</field><field name="TYPE_LIST">both</field>
-    <field name="CANDLEINTERVAL_LIST">60</field><field name="RESTARTONERROR">TRUE</field><field name="TIME_MACHINE_ENABLED">FALSE</field>
-    ${sharedInit("premium-over-two", "")}
-    <statement name="SUBMARKET"><block type="tradeOptions" id="premium-over-two-recovery-options">
-      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
-      <value name="DURATION"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
-      <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
-      <value name="PREDICTION"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
-    </block></statement>
-  </block>
-  <block type="before_purchase" id="premium-over-two-recovery-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${overTwoRecoveryPurchase}</statement></block>
-  <block type="during_purchase" id="premium-over-two-recovery-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
-  <block type="after_purchase" id="premium-over-two-recovery-after" x="0" y="520"><statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement></block>
-</xml>`;
+const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
 // The bot submits ODD contracts exclusively; odd trigger digits are ignored.
 const parityPurchase = `<block type="controls_if">
@@ -168,7 +156,7 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-  "over-two-recovery": overTwoRecovery,
+  "over-two-recovery": overTwo,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
   "rise-fall": riseFall,
