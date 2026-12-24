@@ -24,7 +24,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const [martingale, setMartingale] = React.useState(false);
     const [maximumStake, setMaximumStake] = React.useState('2');
     const [maximumLosses, setMaximumLosses] = React.useState('3');
-    const [status, setStatus] = React.useState('AI is ready to analyze the Volatility Indices.');
+    const [status, setStatus] = React.useState('Diamond AI is ready. One scan, then it stops.');
 
     React.useEffect(() => () => { void aiDigitBarrierScanner.stop(); }, []);
 
@@ -45,8 +45,8 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
 
     const stopAnalysis = async () => {
         await aiDigitBarrierScanner.stop();
-        setScan(current => ({ ...current, scanning: false, monitoring: false, message: 'Market analysis stopped.' }));
-        setStatus('Market analysis stopped.');
+        setScan(current => ({ ...current, scanning: false, monitoring: false, message: 'Scan stopped.' }));
+        setStatus('Scan stopped.');
     };
 
     const confirmSignal = (signal: DigitBarrierSignal) => {
@@ -136,7 +136,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             </section>
             {panelOpen && (
                 <section className='tp-ai-contract-panel' aria-label='AI market scanner'>
-                    <div className='tp-ai-panel-heading'><div><span>DIAMOND AI · OVER 2 SCANNER</span><h2>One-pass Volatility Indices analysis</h2></div><span className='tp-ai-live-dot'>{scan.scanning ? 'ANALYZING' : scan.monitoring ? 'MONITORING' : 'READY'}</span></div>
+                    <div className='tp-ai-panel-heading'><div><span>DIAMOND AI · OVER 2 SCANNER</span><h2>One-pass Volatility Indices analysis</h2></div><span className='tp-ai-live-dot'>{scan.scanning ? 'ANALYZING' : 'READY'}</span></div>
                     <div className='tp-ai-scan-actions'>
                         <button type='button' onClick={() => void startAnalysis()} disabled={scan.scanning || busy}>ANALYZE MARKETS</button>
                         {scan.scanning && <button type='button' className='tp-ai-scan-stop' onClick={() => void stopAnalysis()}>STOP SCAN</button>}
@@ -176,7 +176,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                             <small className='tp-ai-risk-note'>The XML runs one Over 2 contract and stops after settlement; a fresh scan and confirmation are required before another trade. Martingale does not auto-repeat trades in this one-shot mode. Stop loss/target profit are saved as session settings, but automatic enforcement has not been verified. Execution is demo-account only. Historical frequency is not a prediction.</small>
                         </div>
                     )}
-                    {!scan.scanning  && scan.marketsReady === 13 && scan.signals.length === 0 && <p className='tp-ai-status'>NO QUALIFYING SIGNAL — WAIT. This scan is finished. Tap Analyze Markets to run a fresh scan.</p>}
+                    {!scan.scanning && scan.marketsScanned > 0 && scan.signals.length === 0 && <p className='tp-ai-status'>NO QUALIFYING SIGNAL — WAIT. This scan is finished. Tap Analyze Markets to run a fresh scan.</p>}
                 </section>
             )}
             <section className='tp-ai-footer-grid'>
