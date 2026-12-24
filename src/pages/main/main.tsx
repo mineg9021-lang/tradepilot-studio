@@ -79,7 +79,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial', 'diamond'];
+    const hash = ['dashboard', 'diamond', 'bot_builder', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -394,6 +394,12 @@ const AppWrapper = observer(() => {
                                 <Dashboard handleTabChange={handleTabChange} />
                             </div>
                             <div
+                                label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
+                                id='id-diamond'
+                            >
+                                <Diamond handleTabChange={handleTabChange} />
+                            </div>
+                            <div
                                 label={
                                     <>
                                         <LabelPairedPuzzlePieceTwoCaptionBoldIcon
@@ -452,12 +458,6 @@ const AppWrapper = observer(() => {
                                         <Tutorial handleTabChange={handleTabChange} />
                                     </Suspense>
                                 </div>
-                            </div>
-                            <div
-                                label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
-                                id='id-diamond'
-                            >
-                                <Diamond handleTabChange={handleTabChange} />
                             </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
