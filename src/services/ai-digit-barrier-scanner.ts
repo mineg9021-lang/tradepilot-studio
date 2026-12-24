@@ -2,6 +2,7 @@ import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 
 export const AI_SCAN_WINDOW = 1000;
 export const AI_SIGNAL_THRESHOLD = 75;
+const REQUEST_TIMEOUT_MS = 12000;
 
 export type DigitBarrierSignal = {
     symbol: string;
@@ -20,13 +21,28 @@ export type AiMarketScanUpdate = {
     signals: DigitBarrierSignal[];
     scanning: boolean;
     message: string;
+    marketErrors: string[];
 };
 
-type MarketState = { symbol: string; name: string; pipSize: number; digits: number[]; subscriptionId?: string };
+type MarketState = {
+    symbol: string;
+    name: string;
+    pipSize: number;
+    digits: number[];
+    pendingTicks: number[];
+    subscriptionId?: string;
+    error?: string;
+};
 type Api = {
     send: (payload: Record<string, unknown>) => Promise<any>;
     onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
 };
+
+const withTimeout = <T,>(promise: Promise<T>, label: string): Promise<T> =>
+    Promise.race([
+        promise,
+        new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error(label)), REQUEST_TIMEOUT_MS)),
+    ]);
 
 export function calculateDigitBarrierSignals(market: Pick<MarketState, 'symbol' | 'name'>, digits: number[]): DigitBarrierSignal[] {
     const sample = digits.slice(-AI_SCAN_WINDOW);
@@ -53,7 +69,7 @@ export function calculateDigitBarrierSignals(market: Pick<MarketState, 'symbol' 
     return signals.sort((a, b) => b.historicalShare - a.historicalShare || a.market.localeCompare(b.market));
 }
 
-/** Reads live Deriv ticks and ranks historical digit-barrier frequencies. No trade is placed by this scanner. */
+/** Live 13-market scanner. Individual history failures are surfaced instead of blocking the entire scan. */
 export class AiDigitBarrierScanner {
     private api: Api | null = null;
     private states = new Map<string, MarketState>();
@@ -73,49 +89,24 @@ export class AiDigitBarrierScanner {
         const active = Array.isArray(api_base.active_symbols) ? api_base.active_symbols : [];
         const seen = new Set<string>();
         const markets: MarketState[] = active.flatMap((item: any) => {
-            const name = String(item.display_name || item.symbol_display_name || item.name || '');
+            const name = String(item.display_name || item.symbol_display_name || item.name || item.submarket_display_name || '');
             const symbol = String(item.underlying_symbol || item.symbol || '');
             if (!symbol || !/^Volatility\s+\d+(?:\s+\(\d+s\))?\s+Index$/i.test(name) || seen.has(symbol)) return [];
             if (item.is_trading_suspended === true || item.exchange_is_open === false) return [];
             seen.add(symbol);
             const pipSize = Number(api_base.pip_sizes?.[symbol] ?? item.pip_size ?? item.pip ?? 0.01);
-            return [{ symbol, name, pipSize, digits: [] }];
+            return [{ symbol, name, pipSize, digits: [], pendingTicks: [] }];
         }).slice(0, 13);
-        if (markets.length !== 13) throw new Error(`Expected 13 Volatility Indices, but Deriv supplied ${markets.length}. No scan was started.`);
+        if (markets.length !== 13) throw new Error(`Expected 13 Volatility Indices, but Deriv supplied ${markets.length}. Check the Deriv active-symbol list and reconnect.`);
 
         this.states = new Map(markets.map(market => [market.symbol, market]));
         this.running = true;
         this.messageSubscription = api.onMessage().subscribe(message => this.handleMessage(message, generation));
         this.publish();
 
-        try {
-            await Promise.all(markets.map(async market => {
-                const response = await api.send({
-                    ticks_history: market.symbol,
-                    count: AI_SCAN_WINDOW,
-                    end: 'latest',
-                    style: 'ticks',
-                    subscribe: 1,
-                });
-                if (response?.error) throw new Error(response.error.message || `Could not read ticks for ${market.name}.`);
-                if (!this.running || generation !== this.generation) {
-                    if (response?.subscription?.id) await api.send({ forget: response.subscription.id });
-                    return;
-                }
-                const state = this.states.get(market.symbol);
-                if (!state) return;
-                state.subscriptionId = response?.subscription?.id;
-                const prices = response?.history?.prices;
-                if (Array.isArray(prices)) {
-                    state.digits = prices.slice(-AI_SCAN_WINDOW)
-                        .map((quote: unknown) => this.lastDigit(quote, market.pipSize))
-                        .filter((digit: number | null): digit is number => digit !== null);
-                }
-            }));
-        } catch (error) {
-            await this.stop();
-            throw error;
-        }
+        // Resolve each market independently. One slow or unavailable index can no longer
+        // keep the whole dashboard waiting forever.
+        await Promise.all(markets.map(market => this.loadMarket(market, generation)));
         if (this.running && generation === this.generation) this.publish();
     }
 
@@ -134,6 +125,44 @@ export class AiDigitBarrierScanner {
         }));
     }
 
+    private async loadMarket(market: MarketState, generation: number): Promise<void> {
+        const api = this.api;
+        if (!api) return;
+        try {
+            const response = await withTimeout(api.send({
+                ticks_history: market.symbol,
+                count: AI_SCAN_WINDOW,
+                end: 'latest',
+                style: 'ticks',
+                subscribe: 1,
+            }), `Timed out loading 1,000 ticks for ${market.name}.`);
+            if (response?.error) throw new Error(response.error.message || `Could not read ticks for ${market.name}.`);
+            if (!this.running || generation !== this.generation) {
+                if (response?.subscription?.id) await api.send({ forget: response.subscription.id });
+                return;
+            }
+            const state = this.states.get(market.symbol);
+            if (!state) return;
+            state.subscriptionId = response?.subscription?.id;
+            const prices = response?.history?.prices;
+            if (!Array.isArray(prices) || prices.length === 0) throw new Error(`Deriv returned no tick history for ${market.name}.`);
+            const historicalDigits = prices.slice(-AI_SCAN_WINDOW)
+                .map((quote: unknown) => this.lastDigit(quote, market.pipSize))
+                .filter((digit: number | null): digit is number => digit !== null);
+            // Preserve ticks received while the history request was in flight.
+            state.digits = [...historicalDigits, ...state.pendingTicks].slice(-AI_SCAN_WINDOW);
+            state.pendingTicks = [];
+            state.error = undefined;
+        } catch (error) {
+            const state = this.states.get(market.symbol);
+            if (state && this.running && generation === this.generation) {
+                state.error = error instanceof Error ? error.message : `Unable to load ${market.name}.`;
+            }
+        } finally {
+            if (this.running && generation === this.generation) this.publish();
+        }
+    }
+
     private handleMessage(message: any, generation: number) {
         if (!this.running || generation !== this.generation) return;
         let payload = message?.data ?? message;
@@ -143,11 +172,16 @@ export class AiDigitBarrierScanner {
         if (payload?.msg_type !== 'tick' && !payload?.tick) return;
         const tick = payload.tick;
         const state = this.states.get(String(tick?.symbol || ''));
-        if (!state || tick.quote === undefined) return;
+        if (!state || tick.quote === undefined || tick.quote === null) return;
         const digit = this.lastDigit(tick.quote, state.pipSize);
         if (digit === null) return;
-        state.digits.push(digit);
-        if (state.digits.length > AI_SCAN_WINDOW) state.digits.shift();
+        if (state.digits.length < AI_SCAN_WINDOW && state.error) {
+            state.pendingTicks.push(digit);
+            if (state.pendingTicks.length > AI_SCAN_WINDOW) state.pendingTicks.shift();
+        } else {
+            state.digits.push(digit);
+            if (state.digits.length > AI_SCAN_WINDOW) state.digits.shift();
+        }
         this.publish();
     }
 
@@ -163,17 +197,21 @@ export class AiDigitBarrierScanner {
         if (!this.listener || !this.running) return;
         const markets = [...this.states.values()];
         const ready = markets.filter(market => market.digits.length >= AI_SCAN_WINDOW);
-        const signals = ready.flatMap(market => calculateDigitBarrierSignals(market, market.digits));
+        const signals = ready.flatMap(market => calculateDigitBarrierSignals(market, market.digits))
+            .sort((a, b) => b.historicalShare - a.historicalShare || a.market.localeCompare(b.market));
+        const marketErrors = markets.filter(market => market.error).map(market => market.error as string);
+        const best = signals[0];
         this.listener({
             marketsScanned: markets.length,
             marketsReady: ready.length,
             signals,
-            scanning: ready.length < markets.length,
+            scanning: true,
+            marketErrors,
             message: ready.length < markets.length
-                ? `Analyzing market… ${ready.length}/${markets.length} indices have a complete 1,000-tick sample.`
-                : signals.length
-                    ? `Analysis complete. Found ${signals.length} historical digit-barrier signals at or above 75%.`
-                    : 'Analysis complete. No digit barrier reached the 75% historical threshold; continuing to monitor live ticks.',
+                ? `Analyzing live markets… ${ready.length}/${markets.length} have a complete 1,000-tick sample.${marketErrors.length ? ` ${marketErrors.length} market(s) need live ticks or reconnection.` : ''}`
+                : best
+                    ? `Strongest historical frequency: ${best.market} · ${best.contract} · ${best.historicalShare.toFixed(1)}%. Monitoring live ticks.`
+                    : 'All 13 samples are ready. No Over/Under barrier has reached 75%; monitoring live ticks.',
         });
     }
 }
