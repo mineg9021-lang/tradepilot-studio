@@ -53,18 +53,25 @@ const overTwoAfterPurchase = () => `
   <block type="controls_if" id="premium-over-two-loss">
     <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
     <statement name="DO0">
-      <block type="controls_if"><mutation else="1"/>
-        <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-          <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
-          <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
-        </block></value>
-        <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value></block></statement>
-        <statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
+      <block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value>
+        <next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value>
+          <next><block type="controls_if">
+            <value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value><value name="B"><block type="variables_get"><field name="VAR">Premium Maximum Consecutive Losses</field></block></value></block></value>
+            <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value></block></statement>
+            <statement name="ELSE"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="variables_get"><field name="VAR">Premium Maximum Stake</field></block></value></block></value>
+              <statement name="DO0"><block type="math_change"><field name="VAR">Premium Current Stake</field><value name="DELTA"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value></block></statement>
+              <statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Maximum Stake</field></block></value></block></statement>
+            </block></statement>
+          </block></next>
+        </block></next>
       </block>
     </statement>
-    <next><block type="controls_if">
-      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
-      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></statement>
+    <next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
+      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
+        <next><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
+          <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
+        </block></next>
+      </block></statement>
       <next><block type="trade_again"/></next>
     </block></next>
   </block>`;
@@ -102,9 +109,9 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   </block>
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
+  <!-- Sell/close policy: hold contracts to expiry and process Deriv settlement. -->
   <block type="during_purchase" id="${id}-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
-  <!-- Sell conditions are explicitly present; the empty sell stack intentionally holds one-tick contracts to expiry. -->
-  <!-- Sell/close policy: one-tick expiry only. This stack processes the settled win/loss and restart rules. -->
+  <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
   </block>
@@ -117,46 +124,42 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Over 2 has no percentage or historical-analysis gate. Submit one real
-// purchase as soon as the bot starts; after a loss, use Under 7 for recovery
-// until a win returns the strategy to Over 2.
-const overTwoPurchase = `
+// Measure the matching win-range frequency over a full 1,000-tick sample before any purchase.
+const overTwoRecoveryPurchase = `
 <block type="controls_if"><mutation else="1"/>
-  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-    <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
-    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
-  </block></value>
-  <statement name="DO0"><block type="controls_if"><mutation else="1"/>
-    <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-      <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
-        <value name="A"><block type="last_digit"/></value>
-        <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
-      </block></value>
-      <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
-    </block></value>
-    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
-    <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
-  </block></statement>
-  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
+  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value><value name="B"><block type="math_number"><field name="NUM">1</field></block></value></block></value>
+  <statement name="DO0"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="digit_range_percentage"><field name="RANGE">UNDER7</field></block></value><value name="B"><block type="math_number"><field name="NUM">75</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement></block></statement>
+  <statement name="ELSE"><block type="controls_if"><value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="digit_range_percentage"><field name="RANGE">OVER2</field></block></value><value name="B"><block type="math_number"><field name="NUM">75</field></block></value></block></value><statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement></block></statement>
 </block>`;
-const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2);
-// Even/Odd strategy: compare the counts in the latest 30 available ticks.
-// Submit exactly one real DBot purchase for the higher count. No percentage
-// threshold or 1,000-tick sample is used. A tie waits for the next tick.
+const overTwoRecovery = `
+<xml xmlns="http://www.w3.org/1999/xhtml" collection="false">
+  <block type="trade" id="premium-over-two-recovery-root" x="0" y="0">
+    <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
+    <field name="TRADETYPECAT_LIST">digits</field><field name="TRADETYPE_LIST">overunder</field><field name="TYPE_LIST">both</field>
+    <field name="CANDLEINTERVAL_LIST">60</field><field name="RESTARTONERROR">TRUE</field><field name="TIME_MACHINE_ENABLED">FALSE</field>
+    ${sharedInit("premium-over-two", "")}
+    <statement name="SUBMARKET"><block type="tradeOptions" id="premium-over-two-recovery-options">
+      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
+      <value name="DURATION"><shadow type="math_number"><field name="NUM">1</field></shadow></value>
+      <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
+      <value name="PREDICTION"><shadow type="math_number"><field name="NUM">2</field></shadow></value>
+    </block></statement>
+  </block>
+  <block type="before_purchase" id="premium-over-two-recovery-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${overTwoRecoveryPurchase}</statement></block>
+  <block type="during_purchase" id="premium-over-two-recovery-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
+  <block type="after_purchase" id="premium-over-two-recovery-after" x="0" y="520"><statement name="AFTERPURCHASE_STACK">${overTwoAfterPurchase()}</statement></block>
+</xml>`;
+// Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
+// The bot submits ODD contracts exclusively; odd trigger digits are ignored.
 const parityPurchase = `<block type="controls_if">
-  <mutation else="1"/>
-  <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
-    <value name="A"><block type="digit_parity_percentage"><field name="PARITY">EVEN</field></block></value>
-    <value name="B"><block type="digit_parity_percentage"><field name="PARITY">ODD</field></block></value>
-  </block></value>
-  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
-  <statement name="ELSE"><block type="controls_if">
-    <value name="IF0"><block type="logic_compare"><field name="OP">GT</field>
-      <value name="A"><block type="digit_parity_percentage"><field name="PARITY">ODD</field></block></value>
-      <value name="B"><block type="digit_parity_percentage"><field name="PARITY">EVEN</field></block></value>
+  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
+    <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
+      <value name="A"><block type="last_digit"/></value>
+      <value name="B"><block type="math_number"><field name="NUM">2</field></block>
     </block></value>
-    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
-  </block></statement>
+    <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+  </block></value>
+  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
 </block>`;
 const parity = botXml("premium-parity", "digits", "evenodd", "both", 1, parityPurchase, "");
 const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
@@ -165,7 +168,7 @@ const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
-  "over-two-recovery": overTwo,
+  "over-two-recovery": overTwoRecovery,
   "parity-ai": parity,
   "only-up-down": onlyUpDown,
   "rise-fall": riseFall,
