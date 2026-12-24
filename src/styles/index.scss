@@ -21,3 +21,7 @@ body {
         }
     }
 }
+
+/* Load TradePilot's app-shell and homepage theme overrides. */
+@use '../app/app';
+@use '../pages/dashboard/dashboard';
