@@ -83,7 +83,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 <article><span>02</span><b>PREPARE STRATEGY</b><small>The matching XML strategy opens in Deriv Bot Builder.</small></article>
                 <article><span>03</span><b>REVIEW & RUN</b><small>Review the loaded bot and use a demo account for testing.</small></article>
             </section>
-            <footer className='tp-ai-disclaimer'>Trading involves risk. A loaded XML strategy is not a verified signal and does not guarantee a profitable trade.</footer>
+            <footer className='tp-ai-disclaimer'>Trading involves risk. A loaded XML strategy is not a verified signal and does not guarantee a profitable trade. <button type='button' onClick={() => handleTabChange(1)}>OPEN BOT BUILDER</button></footer>
         </main>
     );
 });
