@@ -93,7 +93,6 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         super();
         this.observer = $scope.observer;
         this.$scope = $scope;
-        this.observe();
         this.data = {
             contract: {},
             proposals: [],
@@ -101,6 +100,13 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         this.subscription_id_for_accumulators = null;
         this.is_proposal_requested_for_accumulators = false;
         this.store = createStore(rootReducer, applyMiddleware(thunk));
+        this.apiSubscriptions = {};
+        this.observedApi = null;
+        // API authorization can finish after the Blockly engine is constructed.
+        // Rebind this engine's stream listeners whenever Deriv authorizes a new API instance.
+        this.onApiAuthorized = () => this.observe();
+        globalObserver.register('api.authorize', this.onApiAuthorized);
+        this.observe();
     }
 
     init(...args) {
@@ -109,6 +115,7 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
 
         this.initArgs = args;
         this.options = options;
+        this.observe();
         this.startPromise = this.loginAndGetBalance(token);
 
         // Always attach this bot's tick listener. ticks_history_promise only says that
@@ -175,6 +182,19 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
     }
 
     observe() {
+        const api = api_base.api;
+        if (!api) return;
+
+        // A reconnect or account switch replaces the Live API object. Subscriptions
+        // attached to the previous object do not receive messages from the new socket.
+        if (this.observedApi !== api) {
+            Object.values(this.apiSubscriptions || {}).forEach(subscription => {
+                subscription?.unsubscribe?.();
+            });
+            this.apiSubscriptions = {};
+            this.observedApi = api;
+        }
+
         this.observeOpenContract();
         this.observeBalance();
         this.observeProposals();
