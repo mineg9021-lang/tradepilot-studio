@@ -144,7 +144,6 @@ export class AiDigitBarrierScanner {
                 count: AI_SCAN_WINDOW,
                 end: 'latest',
                 style: 'ticks',
-                subscribe: 1,
             }), `Timed out loading 30 ticks for ${market.name}.`);
             if (response?.error) throw new Error(response.error.message || `Could not read ticks for ${market.name}.`);
             if (!this.running || generation !== this.generation) {
