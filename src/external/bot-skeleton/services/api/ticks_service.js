@@ -79,10 +79,12 @@ export default class TicksService {
 
             if (style === 'ticks' && this.ticks.has(symbol)) {
                 resolve(this.ticks.get(symbol));
+                return;
             }
 
             if (style === 'candles' && this.candles.hasIn([symbol, Number(granularity)])) {
                 resolve(this.candles.getIn([symbol, Number(granularity)]));
+                return;
             }
             this.requestStream({ ...options, style })
                 .then(res => {
@@ -305,16 +307,37 @@ export default class TicksService {
                     }
                 })
                 .catch(error => {
-                    // Handle AlreadySubscribed errors gracefully - they're not fatal
+                    // Another component may already own this live subscription. Fetch
+                    // a one-off history snapshot instead of reporting an empty success;
+                    // observe() remains attached so the existing stream can update the cache.
                     if (error?.error?.code === 'AlreadySubscribed') {
-                        // For AlreadySubscribed errors, we can still resolve with existing data
-                        if (style === 'ticks' && this.ticks.has(symbol)) {
+                        if (style === 'ticks' && this.ticks.has(symbol) && this.ticks.get(symbol).length) {
                             resolve(this.ticks.get(symbol));
-                        } else if (style === 'candles' && this.candles.hasIn([symbol, Number(granularity)])) {
-                            resolve(this.candles.getIn([symbol, Number(granularity)]));
-                        } else {
-                            resolve([]);
+                            return;
                         }
+                        if (
+                            style === 'candles' &&
+                            this.candles.hasIn([symbol, Number(granularity)]) &&
+                            this.candles.getIn([symbol, Number(granularity)]).length
+                        ) {
+                            resolve(this.candles.getIn([symbol, Number(granularity)]));
+                            return;
+                        }
+
+                        const historyRequest = { ...request_object, subscribe: 0 };
+                        doUntilDone(() => api_base.api.send(historyRequest), [], api_base)
+                            .then(response => {
+                                if (style === 'ticks') {
+                                    const ticks = historyToTicks(response.history || {});
+                                    this.updateTicksAndCallListeners(symbol, ticks);
+                                    resolve(ticks);
+                                } else {
+                                    const candles = parseCandles(response.candles || []);
+                                    this.updateCandlesAndCallListeners([symbol, Number(granularity)], candles);
+                                    resolve(candles);
+                                }
+                            })
+                            .catch(reject);
                         return;
                     }
                     // Don't clear auth data for InvalidSymbol errors as it causes unwanted logouts
