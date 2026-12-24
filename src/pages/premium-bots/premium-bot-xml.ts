@@ -12,7 +12,7 @@ const sharedInit = (name: string, direction: string) => {
     set("max-stake", "Premium Maximum Stake", number(8)),
     set("max-losses", "Premium Maximum Consecutive Losses", number(3)),
     set("losses", "Premium Consecutive Losses", number(0)),
-    ...(name === "premium-over-two" ? [set("recovery-mode", "Premium Recovery Mode", number(0))] : []),
+    
     ...(direction ? [set("direction", "Contract Direction", `<block type="text"><field name="TEXT">${direction}</field></block>`)] : []),
   ];
   const chain = assignments.reduceRight((next, current) =>
@@ -20,7 +20,7 @@ const sharedInit = (name: string, direction: string) => {
   return `<statement name="INITIALIZATION">${chain}</statement>`;
 };
 
-const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
+const martingaleAfterPurchase = (name: string, _alternate: boolean, singleRun = false) => {
   const get = (variable: string) => `<block type="variables_get"><field name="VAR">${variable}</field></block>`;
   const set = (variable: string, value: string) =>
     `<block type="variables_set"><field name="VAR">${variable}</field><value name="VALUE">${value}</value></block>`;
@@ -45,7 +45,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean) => {
     <statement name="DO0">${lossUpdate}</statement>
     <next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
       <statement name="DO0">${reset}</statement>
-      <next><block type="trade_again"/></next>
+      ${singleRun ? "" : "<next><block type=\"trade_again\"/></next>"}
     </block></next>
   </block>`;
 };
@@ -53,30 +53,13 @@ const overTwoAfterPurchase = () => `
   <block type="controls_if" id="premium-over-two-loss">
     <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
     <statement name="DO0">
-      <block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">1</field></block></value>
-        <next><block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value>
-          <next><block type="controls_if">
-            <value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value><value name="B"><block type="variables_get"><field name="VAR">Premium Maximum Consecutive Losses</field></block></value></block></value>
-            <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value></block></statement>
-            <statement name="ELSE"><block type="controls_if"><mutation else="1"/><value name="IF0"><block type="logic_compare"><field name="OP">LT</field><value name="A"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value><value name="B"><block type="variables_get"><field name="VAR">Premium Maximum Stake</field></block></value></block></value>
-              <statement name="DO0"><block type="math_change"><field name="VAR">Premium Current Stake</field><value name="DELTA"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value></block></statement>
-              <statement name="ELSE"><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Maximum Stake</field></block></value></block></statement>
-            </block></statement>
-          </block></next>
-        </block></next>
+      <block type="math_change"><field name="VAR">Premium Consecutive Losses</field>
+        <value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value>
       </block>
     </statement>
-    <next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
-      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Recovery Mode</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
-        <next><block type="variables_set"><field name="VAR">Premium Current Stake</field><value name="VALUE"><block type="variables_get"><field name="VAR">Premium Base Stake</field></block></value>
-          <next><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field><value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value></block></next>
-        </block></next>
-      </block></statement>
-      <next><block type="trade_again"/></next>
-    </block></next>
   </block>`;
 
-const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number) => `
+const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
   <block type="trade_definition" id="${id}-root" x="0" y="0">
@@ -113,7 +96,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   <block type="during_purchase" id="${id}-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
   <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
-    <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even")}</statement>
+    <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
   </block>
 </xml>`;
 
@@ -124,19 +107,9 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
   <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">${secondPurchase}</field></block></statement>
 </block>`;
 
-// Restore the earlier immediate-entry Over 2 strategy: do not gate the first purchase
-// on a 1,000-tick percentage sample. After a loss, use Under 7 until a recovery win.
-const overTwoPurchase = `
-<block type="controls_if">
-  <mutation else="1"/>
-  <value name="IF0"><block type="logic_compare"><field name="OP">EQ</field>
-    <value name="A"><block type="variables_get"><field name="VAR">Premium Recovery Mode</field></block></value>
-    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
-  </block></value>
-  <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITUNDER</field></block></statement>
-  <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block></statement>
-</block>`;
-const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2);
+// Legacy Over 2 template: it never switches to Under after a loss.
+const overTwoPurchase = `<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>`;
+const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2, true);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
 // The bot submits ODD contracts exclusively; odd trigger digits are ignored.
 const parityPurchase = `<block type="controls_if">
@@ -178,16 +151,18 @@ export const buildDigitBarrierBotXml = (
   settings: DigitBarrierBotSettings,
   symbol = 'R_100'
 ): string => {
+  if (direction !== 'OVER' || barrier !== 2) throw new Error('Diamond supports Over 2 only.');
   if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error('Digit barrier must be between 0 and 9.');
   if (!Number.isFinite(settings.stake) || settings.stake <= 0) throw new Error('Stake must be greater than zero.');
   if (!Number.isFinite(settings.maximumStake) || settings.maximumStake < settings.stake) throw new Error('Maximum stake must be at least the base stake.');
   if (!Number.isInteger(settings.maximumConsecutiveLosses) || settings.maximumConsecutiveLosses < 1) throw new Error('Maximum consecutive losses must be at least 1.');
   if (!Number.isFinite(settings.martingaleMultiplier) || settings.martingaleMultiplier < 1 || settings.martingaleMultiplier > 5) throw new Error('Martingale multiplier must be between 1 and 5.');
 
-  const id = `tradepilot-digit-${direction.toLowerCase()}-${barrier}`;
-  const purchase = `<block type="purchase"><field name="PURCHASE_LIST">${direction === 'OVER' ? 'DIGITOVER' : 'DIGITUNDER'}</field></block>`;
+  if (direction !== 'OVER' || barrier !== 2) throw new Error('Diamond supports Over 2 only.');
+  const id = 'tradepilot-diamond-over-2';
+  const purchase = '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>';
   if (!/^[A-Z0-9_]+$/.test(symbol)) throw new Error('Invalid Deriv market symbol.');
-  let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier);
+  let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier, true);
   xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   const setNumber = (variable: string, value: number) => {
     const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -208,3 +183,7 @@ export const buildDigitBarrierBotXml = (
   }
   return xml;
 };
+
+/** Diamond: one Over 2 contract per confirmed AI signal; the next trade requires a fresh scan. */
+export const buildDiamondOver2BotXml = (settings: DigitBarrierBotSettings, symbol = 'R_100'): string =>
+  buildDigitBarrierBotXml('OVER', 2, settings, symbol);

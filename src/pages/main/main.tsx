@@ -41,6 +41,7 @@ import { useDevice } from '@deriv-com/ui';
 import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
+import Diamond from '../diamond';
 import RunStrategy from '../dashboard/run-strategy';
 import './main.scss';
 
@@ -78,7 +79,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial'];
+    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial', 'diamond'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -385,7 +386,7 @@ const AppWrapper = observer(() => {
                                             width='24px'
                                             fill='var(--text-general)'
                                         />
-                                        <span className='tp-home-tab-logo' aria-hidden='true'>🛖</span><Localize i18n_default_text='Home' />
+                                        <Localize i18n_default_text='Home' />
                                     </>
                                 }
                                 id='id-dbot-dashboard'
@@ -451,6 +452,12 @@ const AppWrapper = observer(() => {
                                         <Tutorial handleTabChange={handleTabChange} />
                                     </Suspense>
                                 </div>
+                            </div>
+                            <div
+                                label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
+                                id='id-diamond'
+                            >
+                                <Diamond handleTabChange={handleTabChange} />
                             </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
