@@ -116,7 +116,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             }));
             dashboard.setBotBuilderSymbol(chosenSymbol);
             setStatus('Over 2 XML loaded into Bot Builder. It is a one-contract XML template; review it and press Run manually. Automatic multi-trade scanning and risk enforcement are not enabled yet.');
-            handleTabChange(1);
+            handleTabChange(2);
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'Could not load the XML bot.');
         } finally {
