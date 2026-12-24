@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import React from 'react';
 import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router';
 import { cleanupUrl, handleOAuthCallback } from '@/external/deriv-core';
@@ -14,13 +14,21 @@ import CoreStoreProvider from './CoreStoreProvider';
 import i18nInstance from './i18n';
 import './app-root.scss';
 
+const Layout = lazy(() => import('../components/layout'));
+const AppRoot = lazy(() => import('./app-root'));
+
+/**
+ * Component wrapper to handle language URL parameter
+ * Uses the useLanguageFromURL hook to process language switching
+ */
 const LanguageHandler = ({ children }: { children: React.ReactNode }) => {
     useLanguageFromURL();
     return <>{children}</>;
 };
 
-// Maintenance mode: intentionally render no application UI at the root or preview route.
-// Keep the outer providers mounted so URL language and existing OAuth callback handling remain intact.
+// The static preview build is served under /bot/preview (see rsbuild.config.ts
+// assetPrefix), so React Router must resolve routes under that prefix. Standalone
+// partner deploys are served at the root, so no basename there.
 const routerBasename = isPreviewMode() ? PREVIEW_BASE_PATH : undefined;
 
 const router = createBrowserRouter(
@@ -28,14 +36,16 @@ const router = createBrowserRouter(
         <Route
             path='/'
             element={
-                <Suspense fallback={<ChunkLoader message={localize('Please wait...')} />}>
+                <Suspense
+                    fallback={<ChunkLoader message={localize('Please wait while we connect to the server...')} />}
+                >
                     <TranslationProvider defaultLang='EN' i18nInstance={i18nInstance}>
                         <LanguageHandler>
                             <StoreProvider>
                                 <LocalStorageSyncWrapper>
                                     <RoutePromptDialog />
                                     <CoreStoreProvider>
-                                        <></>
+                                        <Layout />
                                     </CoreStoreProvider>
                                 </LocalStorageSyncWrapper>
                             </StoreProvider>
@@ -44,14 +54,25 @@ const router = createBrowserRouter(
                 </Suspense>
             }
         >
-            <Route index element={<></>} />
-            <Route path='preview' element={<></>} />
+            {/* All child routes will be passed as children to Layout */}
+            <Route index element={<AppRoot />} />
+            {/* App Builder embeds the template at /preview — render the same app shell */}
+            <Route path='preview' element={<AppRoot />} />
         </Route>
     ),
     { basename: routerBasename }
 );
 
+/**
+ * Main App component
+ *
+ * Responsibilities:
+ * 1. OAuth callback handling (via vendored deriv-core handleOAuthCallback)
+ * 2. Account switching from URL (via useAccountSwitching hook)
+ * 3. Router provider setup
+ */
 function App() {
+    // Handle account switching via URL parameter
     useAccountSwitching();
 
     React.useEffect(() => {
