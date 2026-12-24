@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 
-export const AI_SCAN_WINDOW = 1000;
+export const AI_SCAN_WINDOW = 30;
 export const AI_SIGNAL_THRESHOLD = 75;
 const REQUEST_TIMEOUT_MS = 12000;
 
@@ -20,6 +20,7 @@ export type AiMarketScanUpdate = {
     marketsReady: number;
     signals: DigitBarrierSignal[];
     scanning: boolean;
+    monitoring: boolean;
     message: string;
     marketErrors: string[];
 };
@@ -136,7 +137,7 @@ export class AiDigitBarrierScanner {
                 end: 'latest',
                 style: 'ticks',
                 subscribe: 1,
-            }), `Timed out loading 1,000 ticks for ${market.name}.`);
+            }), `Timed out loading 30 ticks for ${market.name}.`);
             if (response?.error) throw new Error(response.error.message || `Could not read ticks for ${market.name}.`);
             if (!this.running || generation !== this.generation) {
                 if (response?.subscription?.id) await api.send({ forget: response.subscription.id });
@@ -166,7 +167,7 @@ export class AiDigitBarrierScanner {
                     if (liveResponse?.error) throw new Error(liveResponse.error.message || historyError);
                     state.subscriptionId = liveResponse?.subscription?.id;
                     state.historyLoaded = true;
-                    state.error = `Historical sample unavailable; collecting 1,000 live ticks for ${market.name}.`;
+                    state.error = `Historical sample unavailable; collecting 30 live ticks for ${market.name}.`;
                     state.digits = state.pendingTicks.slice(-AI_SCAN_WINDOW);
                     state.pendingTicks = [];
                 } catch (liveError) {
@@ -212,6 +213,9 @@ export class AiDigitBarrierScanner {
         if (!this.listener || !this.running) return;
         const markets = [...this.states.values()];
         const ready = markets.filter(market => market.digits.length >= AI_SCAN_WINDOW);
+        const unresolved = markets.filter(market => market.digits.length < AI_SCAN_WINDOW && (!market.error || market.error.startsWith('Historical sample unavailable')));
+        const scanning = unresolved.length > 0;
+        const monitoring = !scanning && this.running;
         markets.forEach(market => { if (market.digits.length >= AI_SCAN_WINDOW && market.error?.startsWith('Historical sample unavailable')) market.error = undefined; });
         const signals = ready.flatMap(market => calculateDigitBarrierSignals(market, market.digits))
             .sort((a, b) => b.historicalShare - a.historicalShare || a.market.localeCompare(b.market));
@@ -221,13 +225,14 @@ export class AiDigitBarrierScanner {
             marketsScanned: markets.length,
             marketsReady: ready.length,
             signals,
-            scanning: true,
+            scanning,
+            monitoring,
             marketErrors,
-            message: ready.length < markets.length
-                ? `Analyzing live markets… ${ready.length}/${markets.length} have a complete 1,000-tick sample.${marketErrors.length ? ` ${marketErrors.length} market(s) need live ticks or reconnection.` : ''}`
+            message: scanning
+                ? `Analyzing markets… ${ready.length}/${markets.length} have a complete 30-tick sample.`
                 : best
-                    ? `Strongest historical frequency: ${best.market} · ${best.contract} · ${best.historicalShare.toFixed(1)}%. Monitoring live ticks.`
-                    : 'All 13 samples are ready. No Over/Under barrier has reached 75%; monitoring live ticks.',
+                    ? `Analysis complete. Strongest 30-tick frequency: ${best.market} · ${best.contract} · ${best.historicalShare.toFixed(1)}%. Monitoring live ticks.`
+                    : `Analysis complete. ${ready.length} markets have 30 ticks; no Over/Under barrier reached 75%. Monitoring live ticks.`
         });
     }
 }
