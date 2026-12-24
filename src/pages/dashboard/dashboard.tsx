@@ -9,6 +9,7 @@ import OnboardTourHandler from '../tutorials/dbot-tours/onboarding-tour';
 import Announcements from './announcements';
 import Cards from './cards';
 import InfoPanel from './info-panel';
+import { PREMIUM_BOT_XML } from '../premium-bots/premium-bot-xml';
 
 type TMobileIconGuide = {
     handleTabChange: (active_number: number) => void;
@@ -21,6 +22,34 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const { active_tab, active_tour } = dashboard;
     const has_dashboard_strategies = !!dashboard_strategies?.length;
     const { isDesktop, isTablet } = useDevice();
+    const [diamondLoading, setDiamondLoading] = React.useState(false);
+    const [diamondMessage, setDiamondMessage] = React.useState('');
+
+    const openDiamondXmlBot = async () => {
+        if (diamondLoading) return;
+        setDiamondLoading(true);
+        setDiamondMessage('Preparing the Over 2 XML in Deriv Bot Builder…');
+        try {
+            await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+            let attempts = 0;
+            while (!window.Blockly?.derivWorkspace && attempts < 50) {
+                await new Promise(resolve => window.setTimeout(resolve, 100));
+                attempts += 1;
+            }
+            if (!window.Blockly?.derivWorkspace) {
+                throw new Error('Deriv Bot Builder is not ready yet. Please try again.');
+            }
+            await load_modal.loadPremiumBotStrategy(PREMIUM_BOT_XML['over-two-recovery'], 'Diamond Over 2 XML Bot');
+            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: 'over-two-recovery', name: 'Diamond Over 2 XML Bot' }));
+            dashboard.setActiveTab(1);
+            setDiamondMessage('XML loaded into Bot Builder. Review its settings and test on a demo account before running.');
+        } catch (error) {
+            window.localStorage.removeItem('tradepilot.activePremiumBot');
+            setDiamondMessage(error instanceof Error ? error.message : 'Could not load the XML bot.');
+        } finally {
+            setDiamondLoading(false);
+        }
+    };
 
     return (
         <React.Fragment>
@@ -49,6 +78,9 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
                         <span className='tp-system-tools__icon'>▦</span><strong>Bot Builder</strong><small>Build and test your own bots</small><b>OPEN TOOL ↗</b>
                     </button>
+                    <button type='button' className='tp-system-tools__card tp-system-tools__card--diamond' onClick={() => void openDiamondXmlBot()} disabled={diamondLoading} aria-label='Open Diamond Over 2 XML bot in Deriv Bot Builder'>
+                        <span className='tp-system-tools__diamond' aria-hidden='true'>💎</span><strong>Diamond XML Bot</strong><small>{diamondLoading ? 'Loading XML into Bot Builder…' : 'Open the Over 2 strategy XML'}</small><b>{diamondLoading ? 'PLEASE WAIT…' : 'OPEN XML BOT ↗'}</b>
+                    </button>
                     <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(2)}>
                         <span className='tp-system-tools__icon'>▥</span><strong>Charts</strong><small>Market charts and price movement</small><b>OPEN TOOL ↗</b>
                     </button>
@@ -56,6 +88,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                         <span className='tp-system-tools__icon'>▶</span><strong>Tutorials</strong><small>Guides and learning resources</small><b>OPEN TOOL ↗</b>
                     </button>
                 </div>
+                {diamondMessage && <p className='tp-system-tools__message' role='status' aria-live='polite'>{diamondMessage}</p>}
             </section>
             <div
                 className={classNames('tab__dashboard', {
