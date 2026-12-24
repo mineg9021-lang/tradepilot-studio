@@ -507,3 +507,49 @@
 .tp-system-tools__card>b{margin-top:auto;color:#55df8e;font-size:.85rem;letter-spacing:.08em}
 @media(max-width:900px){.tp-system-tools__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-system-tools{margin:0 1rem 1.5rem}}
 @media(max-width:520px){.tp-system-tools{padding:1.2rem}.tp-system-tools__grid{grid-template-columns:1fr 1fr}.tp-system-tools__card{min-height:10rem;padding:1rem}.tp-system-tools__card strong{font-size:1.1rem}.tp-system-tools__card small{font-size:.9rem}}
+
+/* Diamond XML bot homepage card */
+.tp-system-tools__card--diamond {
+    position: relative;
+    overflow: hidden;
+    border-color: rgba(99, 204, 255, .55);
+    background:
+        radial-gradient(circle at 50% 12%, rgba(87, 193, 255, .25), transparent 48%),
+        linear-gradient(145deg, #142b43, #172044 58%, #20214b);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 .8rem 2rem rgba(4,10,28,.24);
+}
+.tp-system-tools__card--diamond:hover:not(:disabled) {
+    border-color: #8be1ff;
+    background:
+        radial-gradient(circle at 50% 12%, rgba(87, 193, 255, .34), transparent 52%),
+        linear-gradient(145deg, #193b58, #202b58 58%, #30265d);
+}
+.tp-system-tools__card--diamond:disabled { cursor: wait; opacity: .8; }
+.tp-system-tools__diamond {
+    display: grid;
+    place-items: center;
+    width: 4.3rem;
+    height: 4.3rem;
+    border-radius: 1.1rem;
+    font-size: 2.8rem;
+    background: linear-gradient(145deg, rgba(130,222,255,.24), rgba(150,143,255,.18));
+    border: 1px solid rgba(154,225,255,.42);
+    box-shadow: 0 .4rem 1.4rem rgba(73,170,255,.22), inset 0 1px 0 rgba(255,255,255,.25);
+    animation: tp-diamond-glint 3.2s ease-in-out infinite;
+}
+.tp-system-tools__card--diamond strong { color: #eaf8ff; }
+.tp-system-tools__card--diamond small { color: #b6d9ef; }
+.tp-system-tools__card--diamond>b { color: #8be1ff; }
+.tp-system-tools__message {
+    margin: 1rem 0 0;
+    color: #b8dff2;
+    font-size: 1.1rem;
+    line-height: 1.5;
+}
+@keyframes tp-diamond-glint {
+    0%, 100% { transform: translateY(0) rotate(0deg); filter: drop-shadow(0 0 .2rem rgba(121,215,255,.1)); }
+    50% { transform: translateY(-3px) rotate(3deg); filter: drop-shadow(0 0 .9rem rgba(121,215,255,.5)); }
+}
+@media(prefers-reduced-motion:reduce) {
+    .tp-system-tools__diamond { animation: none; }
+}
