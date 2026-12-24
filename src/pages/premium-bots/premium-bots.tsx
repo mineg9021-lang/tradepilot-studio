@@ -21,12 +21,12 @@ type BotProfile = {
 
 const BOTS: BotProfile[] = [
     {
-        id: 'over-two-recovery', name: 'Over 2 · 70% Recovery', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 / Under 7', duration: '1 tick',
-        entry: 'Analyze the latest 1,000 tick digits. Enter Over 2 only when digits 3–9 make up at least 70% of the sample; after an Over 2 loss, switch to Under 7 until a recovery win.',
-        purchase: 'Wait until a full 1,000-tick sample is available. In normal mode, buy Digit Over 2 only when the observed share of digits 3–9 is at least 70%. After a loss, buy Digit Under 7 only when digits 0–6 are at least 70%. Otherwise keep analyzing and do not purchase.',
-        sell: 'Hold each one-tick digit contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
-        restart: 'After any loss, remain in Under 7 recovery mode and apply capped stake progression. After a recovery win, reset stake and return to Over 2 mode. A win in normal mode also resets the stake. Progression is capped at the configured loss limit.',
-        detail: 'The 70% value is a historical frequency filter over the last 1,000 ticks, not a prediction or guarantee of the next tick. Both contracts have a theoretical 70% win probability on a fair market.',
+        id: 'over-two-recovery', name: 'Over 2 · Fixed Strategy', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 only', duration: '1 tick',
+        entry: 'Use the configured Over 2 entry condition only. Do not switch contract type or barrier after a loss.',
+        purchase: 'Submit Digit Over 2 only (winning digits 3–9). Under 7 is not part of this strategy and must never be purchased as a recovery trade.',
+        sell: 'Hold each one-tick Digit Over 2 contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
+        restart: 'After settlement, only a new Over 2 entry is permitted. No Under 7 recovery, contract switching, or automatic loss-chasing is configured.',
+        detail: 'A historical digit-frequency filter is descriptive only; it does not predict or guarantee the next tick result.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
