@@ -553,3 +553,64 @@
 @media(prefers-reduced-motion:reduce) {
     .tp-system-tools__diamond { animation: none; }
 }
+
+
+/* Screenshot-matched homepage: luminous violet tiles on a near-black canvas. */
+.tp-home-cover {
+  margin:1rem 1.6rem 1.5rem!important; padding:2.2rem 2rem!important;
+  min-height:0!important; border:1px solid rgba(177,79,255,.45)!important;
+  border-radius:2rem!important;
+  background:radial-gradient(ellipse at 78% 15%,rgba(32,133,255,.18),transparent 36%),
+    linear-gradient(120deg,#190536,#31075d 55%,#16072f)!important;
+  box-shadow:0 1.2rem 3.5rem rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1)!important;
+}
+.tp-home-cover__eyebrow { color:#45d8ff!important; }
+.tp-home-cover h1 { color:#fff!important; }
+.tp-home-cover h1 span { background:linear-gradient(90deg,#a855ff,#25d8ff)!important;background-clip:text!important;-webkit-background-clip:text!important; }
+.tp-home-cover__copy>p,.tp-home-cover__footnote { color:#c9bce6!important; }
+.tp-home-cover__actions button {
+  background:linear-gradient(110deg,#8c18ef,#c329e8)!important;
+  box-shadow:0 .7rem 2rem rgba(141,24,239,.35)!important;
+}
+.tp-home-cover__actions .tp-home-cover__secondary { background:rgba(255,255,255,.07)!important;border-color:rgba(205,164,255,.4)!important; }
+.tp-home-cover__core { background:linear-gradient(145deg,#b13dff,#5424c6 60%,#1a78db)!important;box-shadow:0 0 3rem rgba(143,48,255,.42)!important; }
+.tp-home-cover__ring { border-color:rgba(87,199,255,.62)!important; }
+.tp-home-cover__ring--inner { border-color:rgba(210,111,255,.6)!important; }
+.tp-system-tools {
+  margin:0 1.6rem 2.4rem!important; padding:1.6rem!important;
+  border:1px solid rgba(176,105,255,.32)!important;border-radius:1.8rem!important;
+  background:linear-gradient(145deg,rgba(25,10,52,.96),rgba(10,10,30,.98))!important;
+  box-shadow:0 1rem 3rem rgba(0,0,0,.28)!important;
+}
+.tp-system-tools__heading>span { color:#36d5ff!important; }
+.tp-system-tools__heading h2 { color:#fff!important; }
+.tp-system-tools__heading p { color:#bdb2d7!important; }
+.tp-system-tools__grid { grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:1.2rem!important; }
+.tp-system-tools__card {
+  min-height:14rem!important;align-items:center!important;text-align:center!important;
+  justify-content:center!important;gap:.8rem!important;padding:1.2rem!important;
+  border:1px solid rgba(185,104,255,.48)!important;border-radius:1.8rem!important;
+  background:linear-gradient(150deg,#5520a1,#28105d 65%,#171044)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 .8rem 2.4rem rgba(0,0,0,.3),0 0 1.2rem rgba(137,35,255,.12)!important;
+}
+.tp-system-tools__card:hover:not(:disabled) {
+  transform:translateY(-3px)!important;border-color:#28d5ff!important;
+  box-shadow:0 0 0 1px rgba(38,211,255,.25),0 0 2rem rgba(133,34,255,.3)!important;
+}
+.tp-system-tools__icon { color:#24d5ff!important;font-size:2.6rem!important; }
+.tp-system-tools__card strong { color:#fff!important;font-size:1.4rem!important; }
+.tp-system-tools__card small { color:#d0c4e8!important; }
+.tp-system-tools__card>b { color:#43dfff!important;margin-top:.2rem!important; }
+.tp-system-tools__card--speed,.tp-system-tools__card--diamond {
+  border-color:rgba(38,209,255,.75)!important;
+  background:radial-gradient(circle at 50% 15%,rgba(30,178,255,.25),transparent 45%),linear-gradient(145deg,#43209b,#1b155d 72%,#10123d)!important;
+  box-shadow:0 0 1.6rem rgba(35,146,255,.24),inset 0 1px 0 rgba(255,255,255,.18)!important;
+}
+.tp-system-tools__diamond { width:5rem!important;height:5rem!important;font-size:3.2rem!important;border-radius:50%!important;background:radial-gradient(circle,#168dff,#3510a0 70%)!important;border:2px solid #55dfff!important;box-shadow:0 0 1.8rem #168dff!important; }
+.tp-system-tools__message { color:#aeeaff!important; }
+@media(max-width:620px) {
+ .tp-home-cover { margin:1rem!important;padding:1.8rem!important; }
+ .tp-system-tools { margin:0 1rem 1.5rem!important;padding:1rem!important; }
+ .tp-system-tools__grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+ .tp-system-tools__card { min-height:12rem!important;padding:.9rem!important; }
+}
