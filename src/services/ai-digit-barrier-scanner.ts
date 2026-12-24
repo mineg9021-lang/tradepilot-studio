@@ -159,6 +159,7 @@ export class AiDigitBarrierScanner {
             const historicalDigits = prices.slice(-AI_SCAN_WINDOW)
                 .map((quote: unknown) => this.lastDigit(quote, market.pipSize))
                 .filter((digit: number | null): digit is number => digit !== null);
+            if (historicalDigits.length !== AI_SCAN_WINDOW) throw new Error(`Deriv returned invalid digit data for ${market.name}; market skipped.`);
             // Preserve ticks received while the history request was in flight.
             state.digits = historicalDigits.slice(-AI_SCAN_WINDOW);
             state.pendingTicks = [];
