@@ -167,7 +167,7 @@ export const buildDigitBarrierBotXml = (
   // Hard-lock the generated purchase path: Digit Over, barrier 2, never an Under contract.
   if (!xml.includes('<field name="PURCHASE_LIST">DIGITOVER</field>') ||
       !xml.includes('<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">2</field></shadow></value>') ||
-      /<field name="PURCHASE_LIST">DIGITUNDER<\\/field>/.test(xml)) {
+      xml.includes('<field name="PURCHASE_LIST">DIGITUNDER</field>')) {
     throw new Error('Diamond XML safety check failed: only Digit Over 2 is permitted.');
   }
   const setNumber = (variable: string, value: number) => {
