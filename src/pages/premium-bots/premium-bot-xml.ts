@@ -175,7 +175,8 @@ export type DigitBarrierBotSettings = {
 export const buildDigitBarrierBotXml = (
   direction: 'OVER' | 'UNDER',
   barrier: number,
-  settings: DigitBarrierBotSettings
+  settings: DigitBarrierBotSettings,
+  symbol = 'R_100'
 ): string => {
   if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error('Digit barrier must be between 0 and 9.');
   if (!Number.isFinite(settings.stake) || settings.stake <= 0) throw new Error('Stake must be greater than zero.');
@@ -185,7 +186,9 @@ export const buildDigitBarrierBotXml = (
 
   const id = `tradepilot-digit-${direction.toLowerCase()}-${barrier}`;
   const purchase = `<block type="purchase"><field name="PURCHASE_LIST">${direction === 'OVER' ? 'DIGITOVER' : 'DIGITUNDER'}</field></block>`;
+  if (!/^[A-Z0-9_]+$/.test(symbol)) throw new Error('Invalid Deriv market symbol.');
   let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier);
+  xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   const setNumber = (variable: string, value: number) => {
     const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
