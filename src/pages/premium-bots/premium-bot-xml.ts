@@ -92,8 +92,15 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   </block>
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
-  <!-- Sell/close policy: hold contracts to expiry and process Deriv settlement. -->
-  <block type="during_purchase" id="${id}-sell" x="0" y="430"><statement name="DURING_PURCHASE_STACK"></statement></block>
+  <!-- Native Deriv sell-condition check. The bot checks whether early sale is available;
+       one-tick contracts normally settle at expiry, so no forced early close is issued. -->
+  <block type="during_purchase" id="${id}-sell" x="0" y="430">
+    <statement name="DURING_PURCHASE_STACK">
+      <block type="controls_if" id="${id}-sell-availability">
+        <value name="IF0"><block type="check_sell" id="${id}-check-sell"></block></value>
+      </block>
+    </statement>
+  </block>
   <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
