@@ -45,8 +45,8 @@ export default Engine =>
 
                 // monitor() resolves with the initial 1,000-tick history, but the
                 // listener is registered after that response. Seed the strategy's
-                // synchronous analysis sample immediately instead of waiting for a
-                // subsequent live tick (which could leave the bot on Analyzing market).
+                // synchronous analysis sample immediately instead of waiting for
+                // a subsequent live tick (which could leave the bot on Analyzing market).
                 const initialTicks = ticksService.ticks.get(symbol) || [];
                 if (initialTicks.length) callback(initialTicks);
             }
@@ -108,11 +108,18 @@ export default Engine =>
             // makes digits.length undefined and prevents percentage conditions from working.
             return this.latestTickDigits ? this.latestTickDigits.slice(-1000) : [];
         }
+
         getLastDigitsFromList(ticks) {
-            const digits = ticks.map(tick => {
-                return getLastDigit(tick.toFixed(this.getPipSize()));
-            });
-            return digits;
+            // ticksService supplies tick records ({ quote, epoch }), not bare numbers.
+            // Read each quote before formatting; otherwise toFixed() throws and prevents
+            // NEW_TICK from reaching the bot's entry watcher.
+            return ticks
+                .map(tick => {
+                    const quote = Number(typeof tick === 'number' ? tick : tick?.quote);
+                    if (!Number.isFinite(quote)) return null;
+                    return getLastDigit(quote.toFixed(this.getPipSize()));
+                })
+                .filter(digit => digit !== null);
         }
 
         checkDirection(dir) {
