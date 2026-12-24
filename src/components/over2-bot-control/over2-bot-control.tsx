@@ -69,10 +69,10 @@ const Over2BotControl = () => {
             <button
                 type='button'
                 className={`over2-ai__button ${isActive ? 'over2-ai__button--stop' : ''}`}
-                disabled={busy || update.status === 'open'}
+                disabled={busy}
                 onClick={isActive ? stop : start}
             >
-                {busy ? 'Please wait…' : update.status === 'open' ? 'Trade settling…' : isActive ? 'Stop AI bot' : 'Start AI bot'}
+                {busy ? 'Please wait…' : update.status === 'open' ? 'Stop after settlement' : isActive ? 'Stop AI bot' : 'Start AI bot'}
             </button>
             <div className='over2-ai__safety'>Demo accounts only. Historical digit frequency does not guarantee the next result.</div>
         </section>
