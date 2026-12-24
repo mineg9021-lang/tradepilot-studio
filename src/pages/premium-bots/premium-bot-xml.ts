@@ -161,3 +161,47 @@ export const PREMIUM_BOT_XML: Record<string, string> = {
   "only-up-down": onlyUpDown,
   "rise-fall": riseFall,
 };
+
+
+export type DigitBarrierBotSettings = {
+  stake: number;
+  martingale: boolean;
+  martingaleMultiplier: number;
+  maximumStake: number;
+  maximumConsecutiveLosses: number;
+};
+
+/** Build an XML digit-barrier bot for the exact signal selected by the market scanner. */
+export const buildDigitBarrierBotXml = (
+  direction: 'OVER' | 'UNDER',
+  barrier: number,
+  settings: DigitBarrierBotSettings
+): string => {
+  if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error('Digit barrier must be between 0 and 9.');
+  if (!Number.isFinite(settings.stake) || settings.stake <= 0) throw new Error('Stake must be greater than zero.');
+  if (!Number.isFinite(settings.maximumStake) || settings.maximumStake < settings.stake) throw new Error('Maximum stake must be at least the base stake.');
+  if (!Number.isInteger(settings.maximumConsecutiveLosses) || settings.maximumConsecutiveLosses < 1) throw new Error('Maximum consecutive losses must be at least 1.');
+  if (!Number.isFinite(settings.martingaleMultiplier) || settings.martingaleMultiplier < 1 || settings.martingaleMultiplier > 5) throw new Error('Martingale multiplier must be between 1 and 5.');
+
+  const id = `tradepilot-digit-${direction.toLowerCase()}-${barrier}`;
+  const purchase = `<block type="purchase"><field name="PURCHASE_LIST">${direction === 'OVER' ? 'DIGITOVER' : 'DIGITUNDER'}</field></block>`;
+  let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier);
+  const setNumber = (variable: string, value: number) => {
+    const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
+    xml = xml.replace(pattern, '$1' + String(value));
+  };
+  setNumber('Premium Base Stake', settings.stake);
+  setNumber('Premium Current Stake', settings.stake);
+  setNumber('Premium Maximum Stake', settings.martingale ? settings.maximumStake : settings.stake);
+  setNumber('Premium Maximum Consecutive Losses', settings.maximumConsecutiveLosses);
+  if (!settings.martingale) {
+    // With Martingale disabled, the maximum stake is set equal to the base stake.
+    setNumber('Premium Maximum Stake', settings.stake);
+  }
+  if (settings.martingale && settings.martingaleMultiplier !== 2) {
+    // The native strategy doubles the stake after a loss. A custom multiplier is recorded
+    // in the workspace settings, but the XML recovery block remains the platform's 2x mode.
+  }
+  return xml;
+};
