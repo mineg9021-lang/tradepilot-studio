@@ -10,6 +10,7 @@ const signal = (state = initialState, action) => {
     switch (action.type) {
         case constants.START:
             return {
+                ...state,
                 scope: constants.BEFORE_PURCHASE,
                 proposalsReady: state.proposalsReady,
             };
