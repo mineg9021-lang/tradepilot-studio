@@ -39,7 +39,6 @@ import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import RunPanel from '../../components/run-panel';
-import { sniperDigitFetchingEngine } from '@/services/sniper-digit-fetching-engine';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import RunStrategy from '../dashboard/run-strategy';
@@ -47,7 +46,6 @@ import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const Tutorial = lazy(() => import('../tutorials'));
-const PremiumBots = lazy(() => import('../premium-bots/premium-bots'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -80,33 +78,12 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'chart', 'premium_bots', 'tutorial'];
+    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
     const [left_tab_shadow, setLeftTabShadow] = useState<boolean>(false);
     const [right_tab_shadow, setRightTabShadow] = useState<boolean>(false);
-
-    // Keep the live R_100 tick window running while the user is in Bot Builder.
-    // Digit Over 2's XML purchase guard reads this signal and waits when data is stale or below threshold.
-    useEffect(() => {
-        let disposed = false;
-        let retryTimer: ReturnType<typeof setTimeout> | undefined;
-        const connectDigitFeed = async () => {
-            try {
-                await sniperDigitFetchingEngine.start('R_100', () => undefined);
-            } catch {
-                if (!disposed) retryTimer = setTimeout(connectDigitFeed, 1200);
-            }
-        };
-        if (connectionStatus === CONNECTION_STATUS.OPENED) void connectDigitFeed();
-        else void sniperDigitFetchingEngine.stop();
-        return () => {
-            disposed = true;
-            if (retryTimer) clearTimeout(retryTimer);
-            void sniperDigitFetchingEngine.stop();
-        };
-    }, [connectionStatus]);
 
     // Trade type modal state
     const [tradeTypeModalState, setTradeTypeModalState] = useState(getModalState());
@@ -449,19 +426,6 @@ const AppWrapper = observer(() => {
                                     fallback={<ChunkLoader message={localize('Please wait, loading chart...')} />}
                                 >
                                     <ChartWrapper show_digits_stats={false} />
-                                </Suspense>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon height='24px' width='24px' fill='#a98bff' />
-                                        <Localize i18n_default_text='Premium Bots' />
-                                    </>
-                                }
-                                id='id-premium-bots'
-                            >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading Premium Bots...')} />}>
-                                    <PremiumBots />
                                 </Suspense>
                             </div>
                             <div
