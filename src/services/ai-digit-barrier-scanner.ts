@@ -75,7 +75,7 @@ export class AiDigitBarrierScanner {
         const markets: MarketState[] = active.flatMap((item: any) => {
             const name = String(item.display_name || item.symbol_display_name || item.name || '');
             const symbol = String(item.underlying_symbol || item.symbol || '');
-            if (!symbol || !/^Volatility\\s+\\d+(?:\\s+\\(\\d+s\\))?\\s+Index$/i.test(name) || seen.has(symbol)) return [];
+            if (!symbol || !/^Volatility\s+\d+(?:\s+\(\d+s\))?\s+Index$/i.test(name) || seen.has(symbol)) return [];
             if (item.is_trading_suspended === true || item.exchange_is_open === false) return [];
             seen.add(symbol);
             const pipSize = Number(api_base.pip_sizes?.[symbol] ?? item.pip_size ?? item.pip ?? 0.01);
