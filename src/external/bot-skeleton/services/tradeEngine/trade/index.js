@@ -17,27 +17,29 @@ import Sell from './Sell';
 import Ticks from './Ticks';
 import Total from './Total';
 
-const watchBefore = store =>
+const watchBefore = (store, engine) =>
     watchScope({
+        engine,
         store,
         stopScope: constants.DURING_PURCHASE,
         passScope: constants.BEFORE_PURCHASE,
         passFlag: 'proposalsReady',
     });
 
-const watchDuring = store =>
+const watchDuring = (store, engine) =>
     watchScope({
+        engine,
         store,
         stopScope: constants.STOP,
         passScope: constants.DURING_PURCHASE,
         passFlag: 'openContract',
     });
 
-/* The watchScope function is called randomly and resets the prevTick
- * which leads to the same problem we try to solve. So prevTick is isolated
+/* Keep the consumed tick cursor on each TradeEngine instance. A module-level
+ * cursor lets one bot consume a tick for every other bot and can strand their
+ * entry watchers when all engines receive the same tick epoch.
  */
-let prevTick;
-const watchScope = ({ store, stopScope, passScope, passFlag }) => {
+const watchScope = ({ store, engine, stopScope, passScope, passFlag }) => {
     // in case watch is called after stop is fired
     const initialState = store.getState();
     if (initialState.scope === stopScope) {
@@ -51,9 +53,9 @@ const watchScope = ({ store, stopScope, passScope, passFlag }) => {
         initialState.scope === passScope &&
         initialState[passFlag] &&
         initialState.newTick !== undefined &&
-        initialState.newTick !== prevTick
+        initialState.newTick !== engine.prevTick
     ) {
-        prevTick = initialState.newTick;
+        engine.prevTick = initialState.newTick;
         return Promise.resolve(true);
     }
 
@@ -74,9 +76,9 @@ const watchScope = ({ store, stopScope, passScope, passFlag }) => {
                 newState.scope === passScope &&
                 newState[passFlag] &&
                 newState.newTick !== undefined &&
-                newState.newTick !== prevTick
+                newState.newTick !== engine.prevTick
             ) {
-                prevTick = newState.newTick;
+                engine.prevTick = newState.newTick;
                 unsubscribe();
                 resolve(true);
                 return;
@@ -131,7 +133,7 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
         this.tradeOptions = { ...validated_trade_options, symbol: this.options.symbol };
         // A fresh run may consume the latest tick already seeded by watchTicks().
         // Reset the previous-run cursor so first entry does not require a second tick.
-        prevTick = undefined;
+        this.prevTick = undefined;
         this.store.dispatch(start());
         this.checkLimits(validated_trade_options);
 
@@ -180,9 +182,9 @@ export default class TradeEngine extends Balance(Purchase(Sell(OpenContract(Prop
 
     watch(watchName) {
         if (watchName === 'before') {
-            return watchBefore(this.store);
+            return watchBefore(this.store, this);
         }
-        return watchDuring(this.store);
+        return watchDuring(this.store, this);
     }
 
     makeDirectPurchaseDecision() {
