@@ -197,10 +197,14 @@ export default class RunPanelStore {
 
         // Ask for a realised session-profit target before starting this run.
         const savedTarget = window.localStorage.getItem('tradepilot.sessionProfitTarget') || '';
-        const targetInput = window.prompt(
-            'Session profit target (account currency). Leave blank to run without a target:',
-            savedTarget
-        );
+        const aiAutoRun = window.localStorage.getItem('tradepilot.aiAutoRun') === 'true';
+        window.localStorage.removeItem('tradepilot.aiAutoRun');
+        const targetInput = aiAutoRun
+            ? savedTarget
+            : window.prompt(
+                'Session profit target (account currency). Leave blank to run without a target:',
+                savedTarget
+            );
         if (targetInput === null) return;
         const target = targetInput.trim() === '' ? 0 : Number(targetInput);
         if (!Number.isFinite(target) || target < 0) {
