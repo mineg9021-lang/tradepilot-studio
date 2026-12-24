@@ -108,7 +108,7 @@ export default Engine =>
         }
 
         observeProposals() {
-            if (!api_base.api) return;
+            if (!api_base.api || this.apiSubscriptions?.proposals) return;
             const subscription = api_base.api.onMessage().subscribe(response => {
                 if (response.data.msg_type === 'proposal') {
                     const { passthrough, proposal, error } = response.data;
@@ -134,6 +134,7 @@ export default Engine =>
                     }
                 }
             });
+            this.apiSubscriptions.proposals = subscription;
             api_base.pushSubscription(subscription);
         }
 
