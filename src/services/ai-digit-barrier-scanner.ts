@@ -30,6 +30,7 @@ type MarketState = {
     pipSize: number;
     digits: number[];
     pendingTicks: number[];
+    historyLoaded?: boolean;
     subscriptionId?: string;
     error?: string;
 };
@@ -152,11 +153,25 @@ export class AiDigitBarrierScanner {
             // Preserve ticks received while the history request was in flight.
             state.digits = [...historicalDigits, ...state.pendingTicks].slice(-AI_SCAN_WINDOW);
             state.pendingTicks = [];
+            state.historyLoaded = true;
             state.error = undefined;
         } catch (error) {
             const state = this.states.get(market.symbol);
             if (state && this.running && generation === this.generation) {
-                state.error = error instanceof Error ? error.message : `Unable to load ${market.name}.`;
+                const historyError = error instanceof Error ? error.message : `Unable to load ${market.name}.`;
+                try {
+                    // If historical data is unavailable, subscribe to fresh ticks so this
+                    // market can still become ready instead of leaving the scanner stuck.
+                    const liveResponse = await withTimeout(api.send({ ticks: market.symbol, subscribe: 1 }), `Live tick connection timed out for ${market.name}.`);
+                    if (liveResponse?.error) throw new Error(liveResponse.error.message || historyError);
+                    state.subscriptionId = liveResponse?.subscription?.id;
+                    state.historyLoaded = true;
+                    state.error = `Historical sample unavailable; collecting 1,000 live ticks for ${market.name}.`;
+                    state.digits = state.pendingTicks.slice(-AI_SCAN_WINDOW);
+                    state.pendingTicks = [];
+                } catch (liveError) {
+                    state.error = liveError instanceof Error ? liveError.message : historyError;
+                }
             }
         } finally {
             if (this.running && generation === this.generation) this.publish();
@@ -175,7 +190,7 @@ export class AiDigitBarrierScanner {
         if (!state || tick.quote === undefined || tick.quote === null) return;
         const digit = this.lastDigit(tick.quote, state.pipSize);
         if (digit === null) return;
-        if (state.digits.length < AI_SCAN_WINDOW && state.error) {
+        if (!state.historyLoaded) {
             state.pendingTicks.push(digit);
             if (state.pendingTicks.length > AI_SCAN_WINDOW) state.pendingTicks.shift();
         } else {
@@ -197,6 +212,7 @@ export class AiDigitBarrierScanner {
         if (!this.listener || !this.running) return;
         const markets = [...this.states.values()];
         const ready = markets.filter(market => market.digits.length >= AI_SCAN_WINDOW);
+        markets.forEach(market => { if (market.digits.length >= AI_SCAN_WINDOW && market.error?.startsWith('Historical sample unavailable')) market.error = undefined; });
         const signals = ready.flatMap(market => calculateDigitBarrierSignals(market, market.digits))
             .sort((a, b) => b.historicalShare - a.historicalShare || a.market.localeCompare(b.market));
         const marketErrors = markets.filter(market => market.error).map(market => market.error as string);
