@@ -32,6 +32,30 @@ type TickApi = {
     onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
 };
 
+
+export function calculateOver2Snapshot(
+    market: Pick<VolatilityMarket, 'symbol' | 'name'>,
+    digits: number[]
+): Over2MarketSnapshot {
+    const sample = digits.slice(-OVER2_WINDOW_SIZE);
+    const over2Count = sample.filter(digit => digit >= 3).length;
+    const historicalShare = sample.length ? (over2Count / sample.length) * 100 : 0;
+    return {
+        symbol: market.symbol,
+        name: market.name,
+        sampleSize: sample.length,
+        over2Count,
+        historicalShare,
+        eligible: sample.length === OVER2_WINDOW_SIZE && historicalShare >= OVER2_MINIMUM_SHARE,
+        latestDigit: sample.length ? sample[sample.length - 1] : null,
+    };
+}
+
+export function selectStrongestOver2Market(markets: Over2MarketSnapshot[]): Over2MarketSnapshot | null {
+    return markets.filter(market => market.eligible)
+        .sort((a, b) => b.historicalShare - a.historicalShare || a.name.localeCompare(b.name))[0] ?? null;
+}
+
 type MarketState = {
     market: VolatilityMarket;
     digits: number[];
@@ -165,21 +189,10 @@ export class VolatilityOver2Scanner {
 
     private publish(): void {
         if (!this.listener || !this.isRunning) return;
-        const markets = Array.from(this.states.values()).map(({ market, digits }) => {
-            const over2Count = digits.filter(digit => digit >= 3).length;
-            const historicalShare = digits.length ? (over2Count / digits.length) * 100 : 0;
-            return {
-                symbol: market.symbol,
-                name: market.name,
-                sampleSize: digits.length,
-                over2Count,
-                historicalShare,
-                eligible: digits.length === OVER2_WINDOW_SIZE && historicalShare >= OVER2_MINIMUM_SHARE,
-                latestDigit: digits.length ? digits[digits.length - 1] : null,
-            };
-        });
-        const selected = markets.filter(market => market.eligible)
-            .sort((a, b) => b.historicalShare - a.historicalShare || a.name.localeCompare(b.name))[0] ?? null;
+        const markets = Array.from(this.states.values()).map(({ market, digits }) =>
+            calculateOver2Snapshot(market, digits)
+        );
+        const selected = selectStrongestOver2Market(markets);
         this.listener({
             markets,
             selected,
