@@ -3,15 +3,16 @@ import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { buildDigitBarrierBotXml } from '../premium-bots/premium-bot-xml';
 import { aiDigitBarrierScanner, AiMarketScanUpdate, DigitBarrierSignal } from '@/services/ai-digit-barrier-scanner';
+import { isDemoAccount } from '@/utils/account-helpers';
 
 type TMobileIconGuide = { handleTabChange: (active_number: number) => void };
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
-    const { load_modal, dashboard, client } = useStore();
+    const { load_modal, dashboard, client, run_panel } = useStore();
     const [panelOpen, setPanelOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [scan, setScan] = React.useState<AiMarketScanUpdate>({
-        marketsScanned: 0, marketsReady: 0, signals: [], scanning: false,
+        marketsScanned: 0, marketsReady: 0, signals: [], scanning: false, marketErrors: [],
         message: 'Tap Analyze Markets to scan all 13 Volatility Indices.',
     });
     const [selected, setSelected] = React.useState<DigitBarrierSignal | null>(null);
@@ -27,6 +28,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     React.useEffect(() => () => { void aiDigitBarrierScanner.stop(); }, []);
 
     const startAnalysis = async () => {
+        if (scan.scanning || busy) return;
         setSelected(null);
         setSettingsOpen(false);
         setStatus('Connecting to live market data…');
@@ -54,6 +56,10 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
 
     const loadSelectedXml = async () => {
         if (!selected || busy) return;
+        if (!client.loginid || !isDemoAccount(client.loginid)) {
+            setStatus('For safety, AI auto-execution is available on Deriv demo accounts only. Switch to a demo account first.');
+            return;
+        }
         const stakeValue = Number(stake);
         const maxStakeValue = martingale ? Number(maximumStake) : stakeValue;
         const stopValue = Number(stopLoss);
@@ -81,16 +87,21 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 martingaleMultiplier: 2,
                 maximumStake: maxStakeValue,
                 maximumConsecutiveLosses: lossCount,
-            });
+            }, selected.symbol);
             await load_modal.loadPremiumBotStrategy(xml, `TradePilot ${selected.contract} · ${selected.market}`);
+            window.localStorage.setItem('tradepilot.sessionProfitTarget', String(targetValue));
+            window.localStorage.setItem('tradepilot.sessionStopLoss', String(stopValue));
+            window.localStorage.setItem('tradepilot.aiAutoRun', 'true');
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({
                 id: `digit-${selected.direction.toLowerCase()}-${selected.barrier}`,
                 name: `TradePilot ${selected.contract} · ${selected.market}`,
                 settings: { stake: stakeValue, stopLoss: stopValue, targetProfit: targetValue, martingale, maximumStake: maxStakeValue, maximumConsecutiveLosses: lossCount },
             }));
+            dashboard.setBotBuilderSymbol(selected.symbol);
             dashboard.setActiveTab(1);
-            setStatus('Matching XML loaded in Deriv Bot Builder. Review it before pressing Run.');
             await aiDigitBarrierScanner.stop();
+            setStatus('Matching XML loaded. Starting the bot on your connected demo account…');
+            await run_panel.onRunButtonClick();
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'Could not load the selected XML bot.');
         } finally {
@@ -115,7 +126,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <small className='tp-ai-caption'>Live Deriv data · 1,000-tick sample · 75% historical threshold</small>
                 </div>
                 <div className='tp-ai-orb-wrap'>
-                    <button className={`tp-ai-orb ${panelOpen ? 'tp-ai-orb--active' : ''} ${scan.scanning ? 'tp-ai-orb--scanning' : ''}`} onClick={() => setPanelOpen(value => !value)} type='button' aria-label='Open AI market scanner'>
+                    <button className={`tp-ai-orb ${panelOpen ? 'tp-ai-orb--active' : ''} ${scan.scanning ? 'tp-ai-orb--scanning' : ''}`} onClick={() => { setPanelOpen(true); if (!scan.scanning) void startAnalysis(); }} type='button' aria-label='Start AI market analysis'>
                         <span className='tp-ai-orb__orbit tp-ai-orb__orbit--one'/><span className='tp-ai-orb__orbit tp-ai-orb__orbit--two'/>
                         <span className='tp-ai-orb__core'><b>AI</b><small>{scan.scanning ? 'ANALYZING' : 'TRADEPILOT'}</small></span>
                     </button>
@@ -131,6 +142,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                         <span>{scan.marketsReady}/{scan.marketsScanned || 13} markets ready · 1,000 ticks each</span>
                     </div>
                     <p className='tp-ai-status' role='status' aria-live='polite'>{status}</p>
+                    {scan.marketErrors.length > 0 && <small className='tp-ai-risk-note'>Market data warnings: {scan.marketErrors.join(' · ')}</small>}
                     {scan.signals.length > 0 && !settingsOpen && (
                         <div className='tp-ai-signal-list'>
                             <h3>Qualifying digit-barrier signals</h3>
@@ -157,10 +169,10 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                 <label>Maximum consecutive losses<input type='number' min='1' step='1' value={maximumLosses} onChange={event => setMaximumLosses(event.target.value)} /></label>
                             </>}
                             <div className='tp-ai-settings-actions'>
-                                <button type='button' onClick={() => void loadSelectedXml()} disabled={busy}>{busy ? 'LOADING XML…' : 'OK · LOAD XML BOT'}</button>
+                                <button type='button' onClick={() => void loadSelectedXml()} disabled={busy}>{busy ? 'LOADING XML…' : 'OK · LOAD & EXECUTE'}</button>
                                 <button type='button' className='tp-ai-scan-stop' onClick={() => { setSettingsOpen(false); setSelected(null); }}>BACK TO SIGNALS</button>
                             </div>
-                            <small className='tp-ai-risk-note'>Stake and the Martingale cap are written into the XML. Stop loss and target profit are saved as session settings but are not yet automatic stop controls; review and manage them before running the bot.</small>
+                            <small className='tp-ai-risk-note'>Stake and Martingale settings are written into the XML. Target profit is passed to the platform session guard. Stop loss is saved but is not yet enforced automatically. AI execution is demo-account only. Historical frequency is not a prediction.</small>
                         </div>
                     )}
                     {!scan.scanning && scan.marketsReady === 13 && scan.signals.length === 0 && <p className='tp-ai-status'>No signal has met the threshold yet. Start analysis again to continue monitoring.</p>}
