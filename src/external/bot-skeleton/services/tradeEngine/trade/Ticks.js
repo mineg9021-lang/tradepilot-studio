@@ -9,19 +9,21 @@ import { getDirection, getLastDigit } from '../utils/helpers';
 import { expectPositiveInteger } from '../utils/sanitize';
 import * as constants from './state/constants';
 
-let tickListenerKey;
-
 export default Engine =>
     class Ticks extends Engine {
         async watchTicks(symbol) {
             if (symbol && this.symbol !== symbol) {
-                this.symbol = symbol;
+                const previousSymbol = this.symbol;
                 const { ticksService } = this.$scope;
 
-                await ticksService.stopMonitor({
-                    symbol,
-                    key: tickListenerKey,
-                });
+                if (this.tickListenerKey && previousSymbol) {
+                    await ticksService.stopMonitor({
+                        symbol: previousSymbol,
+                        key: this.tickListenerKey,
+                    });
+                    this.tickListenerKey = undefined;
+                }
+                this.symbol = symbol;
                 const callback = ticks => {
                     if (this.is_proposal_subscription_required) {
                         this.checkProposalReady();
@@ -39,7 +41,7 @@ export default Engine =>
                 };
 
                 const key = await ticksService.monitor({ symbol, callback });
-                tickListenerKey = key;
+                this.tickListenerKey = key;
 
                 // monitor() resolves with the initial 1,000-tick history, but the
                 // listener is registered after that response. Seed the strategy's
