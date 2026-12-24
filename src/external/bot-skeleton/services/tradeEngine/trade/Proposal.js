@@ -85,6 +85,10 @@ export default Engine =>
                                 ...error.echo_req.passthrough,
                                 error: localizedError,
                             });
+                            // An invalid proposal still completes this proposal request.
+                            // Re-check readiness so the bot can proceed with the other valid
+                            // contract proposal instead of waiting forever.
+                            this.checkProposalReady();
 
                             return null;
                         }
@@ -124,6 +128,9 @@ export default Engine =>
                             ...passthrough,
                             error: localizedError,
                         });
+                        // Error responses also satisfy the matching request slot. Without
+                        // this check, the entry watcher can remain blocked indefinitely.
+                        this.checkProposalReady();
                         return;
                     }
 
