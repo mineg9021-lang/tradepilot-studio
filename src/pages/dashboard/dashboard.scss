@@ -614,3 +614,38 @@
  .tp-system-tools__grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
  .tp-system-tools__card { min-height:12rem!important;padding:.9rem!important; }
 }
+
+
+/* TradePilot AI contract hub — replaces the legacy homepage tool grid. */
+.tp-ai-home{min-height:calc(100vh - 7rem);padding:2rem clamp(1rem,4vw,4rem) 3rem;color:#f7f2ff;background:radial-gradient(ellipse at 78% 20%,rgba(93,31,177,.24),transparent 35%),radial-gradient(ellipse at 12% 85%,rgba(15,110,204,.13),transparent 32%),#090714}
+.tp-ai-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem 0 2rem;border-bottom:1px solid rgba(177,125,255,.2)}
+.tp-ai-brand{display:flex;align-items:center;gap:.8rem;font-size:1.35rem;font-weight:900;letter-spacing:.12em}.tp-ai-brand b{color:#a978ff}.tp-ai-brand__mark{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:.8rem;color:#fff;background:linear-gradient(145deg,#a52cff,#345cff);box-shadow:0 0 1.5rem #7937e966}
+.tp-ai-account{display:flex;align-items:center;gap:.7rem;color:#bcb0d7;font-size:.85rem;font-weight:800;letter-spacing:.08em}.tp-ai-account i,.tp-ai-live-dot:before{display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#45e3ad;box-shadow:0 0 .9rem #45e3ad}
+.tp-ai-stage{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:2rem;max-width:125rem;min-height:36rem;margin:1.5rem auto 2rem;padding:2rem 4rem;border:1px solid rgba(171,101,255,.3);border-radius:2rem;background:linear-gradient(115deg,rgba(35,13,69,.95),rgba(15,19,58,.88));box-shadow:0 1.5rem 4rem #0006}
+.tp-ai-kicker,.tp-ai-panel-heading>div>span{color:#46d9ff;font-size:.88rem;font-weight:900;letter-spacing:.2em}
+.tp-ai-copy h1{margin:1.2rem 0;font-size:clamp(3.2rem,6vw,6.4rem);line-height:.98;font-weight:900;letter-spacing:-.05em;color:#fff}.tp-ai-copy h1 em{font-style:normal;background:linear-gradient(90deg,#bd67ff,#38d9ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+.tp-ai-copy p{max-width:36rem;color:#c7bbdf;font-size:1.2rem;line-height:1.7}
+.tp-ai-open{margin-top:1.5rem;padding:1rem 1.5rem;border:0;border-radius:999px;color:#fff;font-weight:900;letter-spacing:.08em;background:linear-gradient(100deg,#8a22ed,#4b62e9);box-shadow:0 .8rem 2rem #6f39df66;cursor:pointer}.tp-ai-open span{margin-left:1rem}
+.tp-ai-caption{display:block;margin-top:1.2rem;color:#9e92b8;font-size:.9rem}
+.tp-ai-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem}
+.tp-ai-orb{position:relative;display:grid;place-items:center;width:min(27rem,70vw);aspect-ratio:1;border:0;border-radius:50%;background:radial-gradient(circle,rgba(63,24,123,.2) 35%,transparent 36%);cursor:pointer;filter:drop-shadow(0 0 2.5rem #6e39ed55)}
+.tp-ai-orb__orbit{position:absolute;inset:8%;border:2px solid rgba(65,207,255,.75);border-radius:50%;box-shadow:0 0 1.5rem #32cfff55;animation:tp-ai-spin 13s linear infinite}
+.tp-ai-orb__orbit:after{content:'';position:absolute;top:7%;left:18%;width:1rem;height:1rem;border-radius:50%;background:#59e6ff;box-shadow:0 0 1.3rem #59e6ff}
+.tp-ai-orb__orbit--two{inset:19%;border-color:rgba(188,89,255,.8);transform:rotateX(65deg);animation:tp-ai-spin-reverse 9s linear infinite}
+.tp-ai-orb__core{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48%;aspect-ratio:1;border:2px solid #a9baff;border-radius:50%;background:radial-gradient(circle at 30% 25%,#a34dff,#4d25b8 58%,#101e65);box-shadow:inset 0 0 2rem #fff4,0 0 3rem #6b44ff99}
+.tp-ai-orb__core b{font-size:clamp(3rem,6vw,5.8rem);line-height:1;color:white}.tp-ai-orb__core small{margin-top:.5rem;color:#d9eaff;font-size:.7rem;font-weight:900;letter-spacing:.18em}
+.tp-ai-orb-label{color:#b5a8d1;font-size:.82rem;font-weight:900;letter-spacing:.2em}
+.tp-ai-contract-panel{max-width:125rem;margin:0 auto 2rem;padding:2rem;border:1px solid rgba(74,204,255,.35);border-radius:1.7rem;background:linear-gradient(145deg,#1a103b,#10142f);box-shadow:0 1rem 3rem #0005}
+.tp-ai-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}.tp-ai-panel-heading h2{margin:.5rem 0 0;color:#fff;font-size:1.8rem}.tp-ai-live-dot{display:flex;align-items:center;gap:.6rem;color:#61e5bd;font-size:.8rem;font-weight:900;letter-spacing:.1em}
+.tp-ai-contract-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.tp-ai-contract{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem;min-height:13rem;padding:1.4rem;border:1px solid rgba(169,111,255,.45);border-radius:1.2rem;color:#fff;text-align:left;background:linear-gradient(145deg,#37206e,#1c1a50);cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.tp-ai-contract:hover:not(:disabled){transform:translateY(-3px);border-color:#42dfff;box-shadow:0 0 1.8rem #4d9cff33}.tp-ai-contract:disabled{opacity:.6;cursor:wait}
+.tp-ai-contract__symbol{display:grid;place-items:center;width:3rem;height:3rem;border-radius:.8rem;color:#56e0ff;font-size:2rem;background:#36caff1c}
+.tp-ai-contract strong{font-size:1.25rem;letter-spacing:.08em}.tp-ai-contract small{color:#c5b9df}.tp-ai-contract b{margin-top:auto;color:#5cddff;font-size:.8rem;letter-spacing:.1em}
+.tp-ai-status{margin:1.3rem 0 0;padding:1rem;border-radius:.8rem;color:#cfc3e8;background:#ffffff0a;line-height:1.5}
+.tp-ai-footer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;max-width:125rem;margin:0 auto}
+.tp-ai-footer-grid article{display:flex;flex-direction:column;gap:.6rem;padding:1.3rem;border:1px solid rgba(159,115,230,.22);border-radius:1rem;background:#15102c}.tp-ai-footer-grid article>span{color:#4bdcff;font-weight:900}.tp-ai-footer-grid b{color:#fff;letter-spacing:.08em}.tp-ai-footer-grid small{color:#b8accf;line-height:1.5}
+.tp-ai-disclaimer{max-width:125rem;margin:1.5rem auto 0;color:#8e84a6;font-size:.8rem;text-align:center}
+@keyframes tp-ai-spin{to{transform:rotate(360deg)}}@keyframes tp-ai-spin-reverse{to{transform:rotate(-360deg)}}
+@media(max-width:800px){.tp-ai-stage{grid-template-columns:1fr;min-height:0;padding:2rem 1.4rem;text-align:center}.tp-ai-copy p{margin-left:auto;margin-right:auto}.tp-ai-contract-grid{grid-template-columns:1fr}.tp-ai-footer-grid{grid-template-columns:1fr}.tp-ai-orb{width:min(21rem,75vw)}.tp-ai-account{font-size:.65rem}.tp-ai-brand{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){.tp-ai-orb__orbit{animation:none}}
