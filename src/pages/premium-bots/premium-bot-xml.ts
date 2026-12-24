@@ -109,7 +109,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 
 // Legacy Over 2 template: it never switches to Under after a loss.
 const overTwoPurchase = `<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>`;
-const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2);
+const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2, true);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
 // The bot submits ODD contracts exclusively; odd trigger digits are ignored.
 const parityPurchase = `<block type="controls_if">
@@ -151,6 +151,7 @@ export const buildDigitBarrierBotXml = (
   settings: DigitBarrierBotSettings,
   symbol = 'R_100'
 ): string => {
+  if (direction !== 'OVER' || barrier !== 2) throw new Error('Diamond supports Over 2 only.');
   if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error('Digit barrier must be between 0 and 9.');
   if (!Number.isFinite(settings.stake) || settings.stake <= 0) throw new Error('Stake must be greater than zero.');
   if (!Number.isFinite(settings.maximumStake) || settings.maximumStake < settings.stake) throw new Error('Maximum stake must be at least the base stake.');
