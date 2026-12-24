@@ -12,7 +12,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const [panelOpen, setPanelOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [scan, setScan] = React.useState<AiMarketScanUpdate>({
-        marketsScanned: 0, marketsReady: 0, signals: [], scanning: false, marketErrors: [],
+        marketsScanned: 0, marketsReady: 0, signals: [], scanning: false, monitoring: false, marketErrors: [],
         message: 'Tap Analyze Markets to scan all 13 Volatility Indices.',
     });
     const [selected, setSelected] = React.useState<DigitBarrierSignal | null>(null);
@@ -44,7 +44,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
 
     const stopAnalysis = async () => {
         await aiDigitBarrierScanner.stop();
-        setScan(current => ({ ...current, scanning: false, message: 'Market analysis stopped.' }));
+        setScan(current => ({ ...current, scanning: false, monitoring: false, message: 'Market analysis stopped.' }));
         setStatus('Market analysis stopped.');
     };
 
@@ -123,23 +123,23 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <button className='tp-ai-open' onClick={() => setPanelOpen(value => !value)} type='button'>
                         {panelOpen ? 'CLOSE AI DASHBOARD' : 'OPEN AI DASHBOARD'} <span>↗</span>
                     </button>
-                    <small className='tp-ai-caption'>Live Deriv data · 1,000-tick sample · 75% historical threshold</small>
+                    <small className='tp-ai-caption'>Live Deriv data · 30-tick sample · 75% historical threshold</small>
                 </div>
                 <div className='tp-ai-orb-wrap'>
                     <button className={`tp-ai-orb ${panelOpen ? 'tp-ai-orb--active' : ''} ${scan.scanning ? 'tp-ai-orb--scanning' : ''}`} onClick={() => { setPanelOpen(true); if (!scan.scanning) void startAnalysis(); }} type='button' aria-label='Start AI market analysis'>
                         <span className='tp-ai-orb__orbit tp-ai-orb__orbit--one'/><span className='tp-ai-orb__orbit tp-ai-orb__orbit--two'/>
-                        <span className='tp-ai-orb__core'><b>AI</b><small>{scan.scanning ? 'ANALYZING' : 'TRADEPILOT'}</small></span>
+                        <span className='tp-ai-orb__core'><b>AI</b><small>{scan.scanning ? 'ANALYZING' : scan.monitoring ? 'MONITORING' : 'TRADEPILOT'}</small></span>
                     </button>
-                    <span className='tp-ai-orb-label'>{scan.scanning ? 'SCANNING VOLATILITY INDICES' : 'TAP TO ANALYZE MARKET'}</span>
+                    <span className='tp-ai-orb-label'>{scan.scanning ? 'SCANNING VOLATILITY INDICES' : scan.monitoring ? 'MONITORING LIVE MARKETS' : 'TAP TO ANALYZE MARKET'}</span>
                 </div>
             </section>
             {panelOpen && (
                 <section className='tp-ai-contract-panel' aria-label='AI market scanner'>
-                    <div className='tp-ai-panel-heading'><div><span>AI MARKET SCANNER</span><h2>Volatility Indices analysis</h2></div><span className='tp-ai-live-dot'>{scan.scanning ? 'ANALYZING' : 'LIVE SCAN'}</span></div>
+                    <div className='tp-ai-panel-heading'><div><span>AI MARKET SCANNER</span><h2>Volatility Indices analysis</h2></div><span className='tp-ai-live-dot'>{scan.scanning ? 'ANALYZING' : scan.monitoring ? 'MONITORING' : 'READY'}</span></div>
                     <div className='tp-ai-scan-actions'>
                         <button type='button' onClick={() => void startAnalysis()} disabled={scan.scanning || busy}>ANALYZE MARKETS</button>
-                        {scan.scanning && <button type='button' className='tp-ai-scan-stop' onClick={() => void stopAnalysis()}>STOP SCAN</button>}
-                        <span>{scan.marketsReady}/{scan.marketsScanned || 13} markets ready · 1,000 ticks each</span>
+                        {(scan.scanning || scan.monitoring) && <button type='button' className='tp-ai-scan-stop' onClick={() => void stopAnalysis()}>STOP SCAN</button>}
+                        <span>{scan.marketsReady}/{scan.marketsScanned || 13} markets ready · 30 ticks each</span>
                     </div>
                     <p className='tp-ai-status' role='status' aria-live='polite'>{status}</p>
                     {scan.marketErrors.length > 0 && <small className='tp-ai-risk-note'>Market data warnings: {scan.marketErrors.join(' · ')}</small>}
@@ -149,7 +149,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                             {scan.signals.slice(0, 12).map((signal, index) => (
                                 <article className='tp-ai-signal' key={`${signal.symbol}-${signal.direction}-${signal.barrier}`}>
                                     <div><strong>{signal.market}</strong><span>{signal.contract}</span></div>
-                                    <small>{signal.favorableCount}/1,000 historical digits · {signal.historicalShare.toFixed(1)}%</small>
+                                    <small>{signal.favorableCount}/30 historical digits · {signal.historicalShare.toFixed(1)}%</small>
                                     <button type='button' onClick={() => confirmSignal(signal)}>OK</button>
                                 </article>
                             ))}
@@ -159,7 +159,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     {settingsOpen && selected && (
                         <div className='tp-ai-settings'>
                             <h3>Confirm signal: {selected.market} · {selected.contract}</h3>
-                            <p>{selected.favorableCount}/1,000 historical digits ({selected.historicalShare.toFixed(1)}%).</p>
+                            <p>{selected.favorableCount}/30 historical digits ({selected.historicalShare.toFixed(1)}%).</p>
                             <label>Stake amount<input type='number' min='0.01' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
                             <label>Stop loss (account currency)<input type='number' min='0.01' step='0.01' value={stopLoss} onChange={event => setStopLoss(event.target.value)} /></label>
                             <label>Target profit (account currency)<input type='number' min='0.01' step='0.01' value={targetProfit} onChange={event => setTargetProfit(event.target.value)} /></label>
@@ -175,7 +175,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                             <small className='tp-ai-risk-note'>Stake and Martingale settings are written into the XML. Target profit is passed to the platform session guard. Stop loss is saved but is not yet enforced automatically. AI execution is demo-account only. Historical frequency is not a prediction.</small>
                         </div>
                     )}
-                    {!scan.scanning && scan.marketsReady === 13 && scan.signals.length === 0 && <p className='tp-ai-status'>No signal has met the threshold yet. Start analysis again to continue monitoring.</p>}
+                    {!scan.scanning && !scan.monitoring && scan.marketsReady === 13 && scan.signals.length === 0 && <p className='tp-ai-status'>No signal has met the threshold yet. Start analysis again to continue monitoring.</p>}
                 </section>
             )}
             <section className='tp-ai-footer-grid'>
