@@ -10,6 +10,7 @@ import Money from '@/components/shared_ui/money';
 import Tabs from '@/components/shared_ui/tabs';
 import Text from '@/components/shared_ui/text';
 import Summary from '@/components/summary';
+import Over2BotControl from '@/components/over2-bot-control/over2-bot-control';
 import TradeAnimation from '@/components/trade-animation';
 import Transactions from '@/components/transactions';
 import { DBOT_TABS } from '@/constants/bot-contents';
@@ -331,6 +332,7 @@ const RunPanel = observer(() => {
                     width={366}
                     zIndex={popover_zindex.RUN_PANEL}
                 >
+                    <Over2BotControl />
                     {content}
                 </Drawer>
                 {!isDesktop && <MobileDrawerFooter />}
