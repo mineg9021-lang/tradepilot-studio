@@ -8,7 +8,7 @@ let balance_string = '';
 export default Engine =>
     class Balance extends Engine {
         observeBalance() {
-            if (!api_base.api) return;
+            if (!api_base.api || this.apiSubscriptions?.balance) return;
             const subscription = api_base.api.onMessage().subscribe(({ data }) => {
                 if (data?.msg_type === 'balance' && data?.balance) {
                     const {
@@ -20,6 +20,7 @@ export default Engine =>
                     if (this.accountInfo) info({ accountID: this.accountInfo.loginid, balance: balance_string });
                 }
             });
+            this.apiSubscriptions.balance = subscription;
             api_base.pushSubscription(subscription);
         }
 
