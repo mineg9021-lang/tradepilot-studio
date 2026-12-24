@@ -138,7 +138,10 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 <p className='tp-ai-status'>Diamond scans a fixed sample across the 13 Volatility Indices and considers Over 2 only. A qualifying historical sample is not a prediction or guarantee. The scan stops; it never monitors indefinitely.</p>
                 <div className='tp-ai-settings-actions'><button type='button' onClick={() => void analyzeMarkets()} disabled={scanning || busy}>{scanning ? 'SCANNING 13 MARKETS…' : 'ANALYZE MARKETS · ONE PASS'}</button></div>
                 {scan && <div className='tp-ai-status' role='status' aria-live='polite'>Markets ready: {scan.marketsReady}/13 · Qualifying Over 2 signals: {scan.signals.length} · {scan.marketErrors.length ? `Skipped: ${scan.marketErrors.length}` : 'No market errors reported.'}</div>}
-                {selectedSignal && <div className='tp-ai-status'>Selected signal: {selectedSignal.market} · Over 2 · {selectedSignal.favorableCount}/{selectedSignal.sampleSize} historical digits ({selectedSignal.historicalShare.toFixed(1)}%).</div>}
+                {selectedSignal && <div className='tp-ai-status'>Selection engine: {selectedSignal.market} · Contract locked to DIGITOVER barrier 2 · eligible digits 3–9 only. Digit-picker selected {selectedSignal.pickedDigit} ({selectedSignal.pickedDigitCount}/{selectedSignal.sampleSize} occurrences). Historical Over 2 share: {selectedSignal.favorableCount}/{selectedSignal.sampleSize} ({selectedSignal.historicalShare.toFixed(1)}%).</div>}
+                <div className='tp-ai-status' aria-label='Diamond processing engines'>
+                    <b>PROCESSING ENGINE</b> · Probability engine: 30-tick historical frequency · Selection engine: ranks qualifying markets · Algorithm digit-picker: chooses only from digits 3–9 · XML guard: DIGITOVER / barrier 2 only. These are historical sample statistics, not a probability forecast for the next tick.
+                </div>
                 {scan && scan.signals.length === 0 && !scanning && <div className='tp-ai-status'>No market met the 75% historical threshold. No trade will be prepared. You can choose to run another separate scan.</div>}
                 <div className='tp-ai-settings'>
                     <label>Volatility Index
