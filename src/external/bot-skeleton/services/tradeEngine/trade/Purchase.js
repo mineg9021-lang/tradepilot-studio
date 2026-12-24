@@ -5,9 +5,6 @@ import { doUntilDone, getUUID, recoverFromError, tradeOptionToBuy } from '../uti
 import { purchaseSuccessful } from './state/actions';
 import { BEFORE_PURCHASE } from './state/constants';
 
-let delayIndex = 0;
-let purchase_reference;
-
 export default Engine =>
     class Purchase extends Engine {
         purchase(contract_type, trade_options_override) {
@@ -33,7 +30,7 @@ export default Engine =>
                     this.renewProposalsOnPurchase();
                 }
 
-                delayIndex = 0;
+                this.delayIndex = 0;
                 log(LogTypes.PURCHASE, { transaction_id: buy.transaction_id });
                 info({
                     accountID: this.accountInfo.loginid,
@@ -79,7 +76,7 @@ export default Engine =>
                         });
                     },
                     ['PriceMoved', 'InvalidContractProposal'],
-                    delayIndex++
+                    (this.delayIndex = (this.delayIndex || 0) + 1)
                 ).then(onSuccess);
             }
             const trade_option = tradeOptionToBuy(contract_type, trade_options_override || this.tradeOptions);
@@ -111,11 +108,11 @@ export default Engine =>
                     });
                 },
                 ['PriceMoved', 'InvalidContractProposal'],
-                delayIndex++
+                (this.delayIndex = (this.delayIndex || 0) + 1)
             ).then(onSuccess);
         }
-        getPurchaseReference = () => purchase_reference;
+        getPurchaseReference = () => this.purchaseReference;
         regeneratePurchaseReference = () => {
-            purchase_reference = getUUID();
+            this.purchaseReference = getUUID();
         };
     };
