@@ -1,26 +1,72 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
-import { PREMIUM_BOT_XML } from '../premium-bots/premium-bot-xml';
+import { buildDigitBarrierBotXml } from '../premium-bots/premium-bot-xml';
+import { aiDigitBarrierScanner, AiMarketScanUpdate, DigitBarrierSignal } from '@/services/ai-digit-barrier-scanner';
 
 type TMobileIconGuide = { handleTabChange: (active_number: number) => void };
-
-const CONTRACTS = [
-    { id: 'even-odd', title: 'EVEN / ODD', detail: 'Last-digit parity', xml: 'parity-ai' },
-    { id: 'over-under', title: 'OVER / UNDER', detail: 'Digit barrier contracts', xml: 'over-two-recovery' },
-    { id: 'rise-fall', title: 'RISE / FALL', detail: 'Price direction contracts', xml: 'rise-fall' },
-] as const;
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const { load_modal, dashboard, client } = useStore();
     const [panelOpen, setPanelOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
-    const [status, setStatus] = React.useState('Choose a contract to prepare its strategy in Deriv Bot Builder.');
+    const [scan, setScan] = React.useState<AiMarketScanUpdate>({
+        marketsScanned: 0, marketsReady: 0, signals: [], scanning: false,
+        message: 'Tap Analyze Markets to scan all 13 Volatility Indices.',
+    });
+    const [selected, setSelected] = React.useState<DigitBarrierSignal | null>(null);
+    const [settingsOpen, setSettingsOpen] = React.useState(false);
+    const [stake, setStake] = React.useState('0.35');
+    const [stopLoss, setStopLoss] = React.useState('5');
+    const [targetProfit, setTargetProfit] = React.useState('5');
+    const [martingale, setMartingale] = React.useState(false);
+    const [maximumStake, setMaximumStake] = React.useState('2');
+    const [maximumLosses, setMaximumLosses] = React.useState('3');
+    const [status, setStatus] = React.useState('AI is ready to analyze the Volatility Indices.');
 
-    const chooseContract = async (contract: typeof CONTRACTS[number]) => {
-        if (busy) return;
+    React.useEffect(() => () => { void aiDigitBarrierScanner.stop(); }, []);
+
+    const startAnalysis = async () => {
+        setSelected(null);
+        setSettingsOpen(false);
+        setStatus('Connecting to live market data…');
+        try {
+            await aiDigitBarrierScanner.start(update => {
+                setScan(update);
+                setStatus(update.message);
+            });
+        } catch (error) {
+            setStatus(error instanceof Error ? error.message : 'Market analysis could not start.');
+        }
+    };
+
+    const stopAnalysis = async () => {
+        await aiDigitBarrierScanner.stop();
+        setScan(current => ({ ...current, scanning: false, message: 'Market analysis stopped.' }));
+        setStatus('Market analysis stopped.');
+    };
+
+    const confirmSignal = (signal: DigitBarrierSignal) => {
+        setSelected(signal);
+        setSettingsOpen(true);
+        setStatus(`Signal selected: ${signal.market} · ${signal.contract}. Configure your bot settings before loading XML.`);
+    };
+
+    const loadSelectedXml = async () => {
+        if (!selected || busy) return;
+        const stakeValue = Number(stake);
+        const maxStakeValue = martingale ? Number(maximumStake) : stakeValue;
+        const stopValue = Number(stopLoss);
+        const targetValue = Number(targetProfit);
+        const lossCount = Number(maximumLosses);
+        if (!Number.isFinite(stakeValue) || stakeValue <= 0 || !Number.isFinite(stopValue) || stopValue <= 0 ||
+            !Number.isFinite(targetValue) || targetValue <= 0 || !Number.isFinite(maxStakeValue) ||
+            maxStakeValue < stakeValue || !Number.isInteger(lossCount) || lossCount < 1) {
+            setStatus('Check your settings: all amounts must be positive, maximum stake must be at least the base stake, and maximum losses must be a whole number.');
+            return;
+        }
         setBusy(true);
-        setStatus(`Preparing ${contract.title} strategy…`);
+        setStatus('Building your selected digit-barrier XML…');
         try {
             await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
             let attempts = 0;
@@ -29,12 +75,24 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 attempts += 1;
             }
             if (!window.Blockly?.derivWorkspace) throw new Error('Deriv Bot Builder is not ready. Please try again.');
-            await load_modal.loadPremiumBotStrategy(PREMIUM_BOT_XML[contract.xml], `TradePilot ${contract.title} Strategy`);
-            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: contract.xml, name: `TradePilot ${contract.title} Strategy` }));
+            const xml = buildDigitBarrierBotXml(selected.direction, selected.barrier, {
+                stake: stakeValue,
+                martingale,
+                martingaleMultiplier: 2,
+                maximumStake: maxStakeValue,
+                maximumConsecutiveLosses: lossCount,
+            });
+            await load_modal.loadPremiumBotStrategy(xml, `TradePilot ${selected.contract} · ${selected.market}`);
+            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({
+                id: `digit-${selected.direction.toLowerCase()}-${selected.barrier}`,
+                name: `TradePilot ${selected.contract} · ${selected.market}`,
+                settings: { stake: stakeValue, stopLoss: stopValue, targetProfit: targetValue, martingale, maximumStake: maxStakeValue, maximumConsecutiveLosses: lossCount },
+            }));
             dashboard.setActiveTab(1);
-            setStatus(`${contract.title} strategy loaded in Bot Builder. Review the strategy and account settings before running it.`);
+            setStatus('Matching XML loaded in Deriv Bot Builder. Review it before pressing Run.');
+            await aiDigitBarrierScanner.stop();
         } catch (error) {
-            setStatus(error instanceof Error ? error.message : 'Could not load this strategy.');
+            setStatus(error instanceof Error ? error.message : 'Could not load the selected XML bot.');
         } finally {
             setBusy(false);
         }
@@ -50,40 +108,70 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 <div className='tp-ai-copy'>
                     <span className='tp-ai-kicker'>INTELLIGENT TRADING WORKSPACE</span>
                     <h1>Trade smarter<br/><em>with AI.</em></h1>
-                    <p>Choose a contract and prepare its strategy in your Deriv trading workspace.</p>
+                    <p>Analyze all 13 Volatility Indices and find digit-barrier signals from live market data.</p>
                     <button className='tp-ai-open' onClick={() => setPanelOpen(value => !value)} type='button'>
-                        {panelOpen ? 'CLOSE AI CONTRACTS' : 'OPEN AI CONTRACTS'} <span>↗</span>
+                        {panelOpen ? 'CLOSE AI DASHBOARD' : 'OPEN AI DASHBOARD'} <span>↗</span>
                     </button>
-                    <small className='tp-ai-caption'>Deriv-connected workspace · Strategy review before execution</small>
+                    <small className='tp-ai-caption'>Live Deriv data · 1,000-tick sample · 75% historical threshold</small>
                 </div>
                 <div className='tp-ai-orb-wrap'>
-                    <button className={`tp-ai-orb ${panelOpen ? 'tp-ai-orb--active' : ''}`} onClick={() => setPanelOpen(value => !value)} type='button' aria-label='Open AI contract dashboard'>
+                    <button className={`tp-ai-orb ${panelOpen ? 'tp-ai-orb--active' : ''} ${scan.scanning ? 'tp-ai-orb--scanning' : ''}`} onClick={() => setPanelOpen(value => !value)} type='button' aria-label='Open AI market scanner'>
                         <span className='tp-ai-orb__orbit tp-ai-orb__orbit--one'/><span className='tp-ai-orb__orbit tp-ai-orb__orbit--two'/>
-                        <span className='tp-ai-orb__core'><b>AI</b><small>TRADEPILOT</small></span>
+                        <span className='tp-ai-orb__core'><b>AI</b><small>{scan.scanning ? 'ANALYZING' : 'TRADEPILOT'}</small></span>
                     </button>
-                    <span className='tp-ai-orb-label'>TAP TO SELECT CONTRACT</span>
+                    <span className='tp-ai-orb-label'>{scan.scanning ? 'SCANNING VOLATILITY INDICES' : 'TAP TO ANALYZE MARKET'}</span>
                 </div>
             </section>
             {panelOpen && (
-                <section className='tp-ai-contract-panel' aria-label='AI contract dashboard'>
-                    <div className='tp-ai-panel-heading'><div><span>AI CONTRACT DASHBOARD</span><h2>Select your market contract</h2></div><span className='tp-ai-live-dot'>READY</span></div>
-                    <div className='tp-ai-contract-grid'>
-                        {CONTRACTS.map(contract => (
-                            <button type='button' className='tp-ai-contract' key={contract.id} onClick={() => void chooseContract(contract)} disabled={busy}>
-                                <span className='tp-ai-contract__symbol'>{contract.id === 'even-odd' ? '½' : contract.id === 'over-under' ? '⇧' : '↗'}</span>
-                                <strong>{contract.title}</strong><small>{contract.detail}</small><b>{busy ? 'PREPARING…' : 'SELECT CONTRACT ↗'}</b>
-                            </button>
-                        ))}
+                <section className='tp-ai-contract-panel' aria-label='AI market scanner'>
+                    <div className='tp-ai-panel-heading'><div><span>AI MARKET SCANNER</span><h2>Volatility Indices analysis</h2></div><span className='tp-ai-live-dot'>{scan.scanning ? 'ANALYZING' : 'LIVE SCAN'}</span></div>
+                    <div className='tp-ai-scan-actions'>
+                        <button type='button' onClick={() => void startAnalysis()} disabled={scan.scanning || busy}>ANALYZE MARKETS</button>
+                        {scan.scanning && <button type='button' className='tp-ai-scan-stop' onClick={() => void stopAnalysis()}>STOP SCAN</button>}
+                        <span>{scan.marketsReady}/{scan.marketsScanned || 13} markets ready · 1,000 ticks each</span>
                     </div>
                     <p className='tp-ai-status' role='status' aria-live='polite'>{status}</p>
+                    {scan.signals.length > 0 && !settingsOpen && (
+                        <div className='tp-ai-signal-list'>
+                            <h3>Qualifying digit-barrier signals</h3>
+                            {scan.signals.slice(0, 12).map((signal, index) => (
+                                <article className='tp-ai-signal' key={`${signal.symbol}-${signal.direction}-${signal.barrier}`}>
+                                    <div><strong>{signal.market}</strong><span>{signal.contract}</span></div>
+                                    <small>{signal.favorableCount}/1,000 historical digits · {signal.historicalShare.toFixed(1)}%</small>
+                                    <button type='button' onClick={() => confirmSignal(signal)}>OK</button>
+                                </article>
+                            ))}
+                            <small className='tp-ai-risk-note'>Historical frequency is not a prediction or guarantee of the next digit.</small>
+                        </div>
+                    )}
+                    {settingsOpen && selected && (
+                        <div className='tp-ai-settings'>
+                            <h3>Confirm signal: {selected.market} · {selected.contract}</h3>
+                            <p>{selected.favorableCount}/1,000 historical digits ({selected.historicalShare.toFixed(1)}%).</p>
+                            <label>Stake amount<input type='number' min='0.01' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
+                            <label>Stop loss (account currency)<input type='number' min='0.01' step='0.01' value={stopLoss} onChange={event => setStopLoss(event.target.value)} /></label>
+                            <label>Target profit (account currency)<input type='number' min='0.01' step='0.01' value={targetProfit} onChange={event => setTargetProfit(event.target.value)} /></label>
+                            <label className='tp-ai-check'><input type='checkbox' checked={martingale} onChange={event => setMartingale(event.target.checked)} /> Enable Martingale (higher risk)</label>
+                            {martingale && <>
+                                <label>Maximum stake<input type='number' min={stake} step='0.01' value={maximumStake} onChange={event => setMaximumStake(event.target.value)} /></label>
+                                <label>Maximum consecutive losses<input type='number' min='1' step='1' value={maximumLosses} onChange={event => setMaximumLosses(event.target.value)} /></label>
+                            </>}
+                            <div className='tp-ai-settings-actions'>
+                                <button type='button' onClick={() => void loadSelectedXml()} disabled={busy}>{busy ? 'LOADING XML…' : 'OK · LOAD XML BOT'}</button>
+                                <button type='button' className='tp-ai-scan-stop' onClick={() => { setSettingsOpen(false); setSelected(null); }}>BACK TO SIGNALS</button>
+                            </div>
+                            <small className='tp-ai-risk-note'>Stake and the Martingale cap are written into the XML. Stop loss and target profit are saved as session settings but are not yet automatic stop controls; review and manage them before running the bot.</small>
+                        </div>
+                    )}
+                    {!scan.scanning && scan.marketsReady === 13 && scan.signals.length === 0 && <p className='tp-ai-status'>No signal has met the threshold yet. Start analysis again to continue monitoring.</p>}
                 </section>
             )}
             <section className='tp-ai-footer-grid'>
-                <article><span>01</span><b>SELECT CONTRACT</b><small>Choose Even/Odd, Over/Under or Rise/Fall.</small></article>
-                <article><span>02</span><b>PREPARE STRATEGY</b><small>The matching XML strategy opens in Deriv Bot Builder.</small></article>
-                <article><span>03</span><b>REVIEW & RUN</b><small>Review the loaded bot and use a demo account for testing.</small></article>
+                <article><span>01</span><b>ANALYZE MARKETS</b><small>Scan all 13 Volatility Indices using live ticks.</small></article>
+                <article><span>02</span><b>CONFIRM SIGNAL</b><small>Choose an Over or Under barrier with at least 75% historical frequency.</small></article>
+                <article><span>03</span><b>CONFIGURE & LOAD</b><small>Set your risk preferences and load the matching XML into Bot Builder.</small></article>
             </section>
-            <footer className='tp-ai-disclaimer'>Trading involves risk. A loaded XML strategy is not a verified signal and does not guarantee a profitable trade. <button type='button' onClick={() => handleTabChange(1)}>OPEN BOT BUILDER</button></footer>
+            <footer className='tp-ai-disclaimer'>Trading involves risk. Signals are based on historical frequency and do not predict future outcomes. <button type='button' onClick={() => handleTabChange(1)}>OPEN BOT BUILDER</button></footer>
         </main>
     );
 });
