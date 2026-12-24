@@ -1,4 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { runDigitProbabilityEngine } from '@/services/diamond-digit-engines';
 
 export const AI_SCAN_WINDOW = 30;
 export const AI_SIGNAL_THRESHOLD = 75;
@@ -13,6 +14,8 @@ export type DigitBarrierSignal = {
     favorableCount: number;
     sampleSize: number;
     historicalShare: number;
+    pickedDigit: number | null;
+    pickedDigitCount: number;
 };
 
 export type AiMarketScanUpdate = {
@@ -47,28 +50,20 @@ const withTimeout = <T,>(promise: Promise<T>, label: string): Promise<T> =>
     ]);
 
 export function calculateDigitBarrierSignals(market: Pick<MarketState, 'symbol' | 'name'>, digits: number[]): DigitBarrierSignal[] {
-    const sample = digits.slice(-AI_SCAN_WINDOW);
-    if (sample.length !== AI_SCAN_WINDOW) return [];
-    const signals: DigitBarrierSignal[] = [];
-    for (const barrier of [2]) {
-        for (const direction of ['OVER'] as const) {
-            const favorableCount = sample.filter(digit => direction === 'OVER' ? digit > barrier : digit < barrier).length;
-            const historicalShare = favorableCount / sample.length * 100;
-            if (historicalShare >= AI_SIGNAL_THRESHOLD) {
-                signals.push({
-                    symbol: market.symbol,
-                    market: market.name,
-                    direction,
-                    barrier,
-                    contract: direction === 'OVER' ? `Over ${barrier}` : `Under ${barrier}`,
-                    favorableCount,
-                    sampleSize: sample.length,
-                    historicalShare,
-                });
-            }
-        }
-    }
-    return signals.sort((a, b) => b.historicalShare - a.historicalShare || a.market.localeCompare(b.market));
+    const result = runDigitProbabilityEngine(digits, AI_SIGNAL_THRESHOLD);
+    if (!result.eligible || result.pickedDigit === null) return [];
+    return [{
+        symbol: market.symbol,
+        market: market.name,
+        direction: 'OVER',
+        barrier: 2,
+        contract: 'Over 2',
+        favorableCount: result.favorableCount,
+        sampleSize: result.sampleSize,
+        historicalShare: result.historicalShare,
+        pickedDigit: result.pickedDigit,
+        pickedDigitCount: result.pickedDigitCount,
+    }];
 }
 
 /** Live 13-market scanner. Individual history failures are surfaced instead of blocking the entire scan. */
