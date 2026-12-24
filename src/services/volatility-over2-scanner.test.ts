@@ -1,3 +1,7 @@
+jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
+    api_base: { api: null, active_symbols: [], pip_sizes: {} },
+}));
+
 import {
     calculateOver2Snapshot,
     OVER2_MINIMUM_SHARE,
