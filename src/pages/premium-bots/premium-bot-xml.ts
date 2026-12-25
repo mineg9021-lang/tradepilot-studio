@@ -173,7 +173,7 @@ export const buildDigitBarrierBotXml = (
   let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier, true);
   xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   // Lock both the contract selector and purchase block to Digit Over; barrier 2 means winning digits 3–9.
-  if (!xml.includes('<field name="TYPE_LIST">DIGITOVER</field>') ||
+  if (!xml.includes('<field name="TYPE_LIST">both</field>') ||
       !xml.includes('<field name="PURCHASE_LIST">DIGITOVER</field>') ||
       !xml.includes('<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">2</field></shadow></value>') ||
       xml.includes('<field name="TYPE_LIST">DIGITUNDER</field>') ||
