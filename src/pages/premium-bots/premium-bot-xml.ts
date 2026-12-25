@@ -84,7 +84,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
     ${sharedInit(id, direction)}
     <statement name="SUBMARKET"><block type="trade_definition_tradeoptions" id="${id}-trade-options">
       <mutation has_first_barrier="false" has_second_barrier="false" has_prediction="${prediction !== undefined}"></mutation>
-      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
+      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field><field name="AMOUNT_LIMITS"></field>
       <value name="DURATION"><shadow type="math_number_positive"><field name="NUM">${duration}</field></shadow></value>
       ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`}
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
@@ -92,12 +92,13 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   </block>
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
-  <!-- Native Deriv sell-condition check. The bot checks whether early sale is available;
-       one-tick contracts normally settle at expiry, so no forced early close is issued. -->
+  <!-- Sell only when Deriv confirms that an early sale is available.
+       One-tick contracts normally settle at expiry, so this guard is usually inactive. -->
   <block type="during_purchase" id="${id}-sell" x="0" y="430">
     <statement name="DURING_PURCHASE_STACK">
       <block type="controls_if" id="${id}-sell-availability">
         <value name="IF0"><block type="check_sell" id="${id}-check-sell"></block></value>
+        <statement name="DO0"><block type="sell_at_market" id="${id}-sell-at-market"></block></statement>
       </block>
     </statement>
   </block>
