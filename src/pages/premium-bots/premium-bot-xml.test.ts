@@ -76,7 +76,7 @@ describe('Premium bot contract selector XML', () => {
   ];
 
   it.each(selections)('generates matching contract fields for $code', selection => {
-    const xml = buildPremiumBotXmlForContract('parity-ai', selection.code, 3, 5);
+    const xml = buildPremiumBotXmlForContract('parity-ai', selection.code, selection.prediction ?? 3, selection.prediction ?? 5);
     expect(xml).toContain(`<field name="TRADETYPECAT_LIST">${selection.category}</field>`);
     expect(xml).toContain(`<field name="TRADETYPE_LIST">${selection.tradeType}</field>`);
     expect(xml).toContain(`<field name="PURCHASE_LIST">${selection.code}</field>`);
