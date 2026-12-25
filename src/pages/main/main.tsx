@@ -42,6 +42,7 @@ import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import Diamond from '../diamond';
+import PremiumBots from '../premium-bots/premium-bots';
 import RunStrategy from '../dashboard/run-strategy';
 import './main.scss';
 
@@ -79,7 +80,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'diamond', 'bot_builder', 'chart', 'tutorial'];
+    const hash = ['dashboard', 'diamond', 'bot_builder', 'chart', 'tutorial', 'bots'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -458,6 +459,12 @@ const AppWrapper = observer(() => {
                                         <Tutorial handleTabChange={handleTabChange} />
                                     </Suspense>
                                 </div>
+                            </div>
+                            <div
+                                label={<><span aria-hidden='true'>🤖</span><Localize i18n_default_text='Bots & Templates' /></>}
+                                id='id-bots-templates'
+                            >
+                                <PremiumBots />
                             </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
