@@ -30,8 +30,8 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                     <h1>Build smarter.<br /><span>Trade with clarity.</span></h1>
                     <p>Connect your Deriv account, build or import your own XML bot, view live charts and run it from one organised workspace.</p>
                     <div className='tp-home-cover__actions'>
-                        <button type='button' onClick={() => handleTabChange(1)}>Open Bot Builder <b>↗</b></button>
-                        <button type='button' className='tp-home-cover__secondary' onClick={() => handleTabChange(2)}>View Charts</button>
+                        <button type='button' onClick={() => handleTabChange(2)}>Open Bot Builder <b>↗</b></button>
+                        <button type='button' className='tp-home-cover__secondary' onClick={() => handleTabChange(3)}>View Charts</button>
                     </div>
                     <div className='tp-home-cover__footnote'><i /> Real Deriv API workflow · No simulated order confirmations</div>
                 </div>
