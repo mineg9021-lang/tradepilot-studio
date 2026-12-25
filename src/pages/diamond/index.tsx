@@ -87,7 +87,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
         return active.flatMap((item: any) => {
             const name = String(item.display_name || item.symbol_display_name || item.name || '');
             const code = String(item.underlying_symbol || item.symbol || '');
-            if (!code || !/^Volatility\s+\\d+(?:\\s+\\(\\d+s\\))?\\s+Index$/i.test(name) || seen.has(code)) return [];
+            if (!code || !/^Volatility\\s+\\d+(?:\\s+\\(\\d+s\\))?\\s+Index$/i.test(name) || seen.has(code)) return [];
             if (item.is_trading_suspended === true || item.exchange_is_open === false) return [];
             seen.add(code);
             return [{ symbol: code, name }];
