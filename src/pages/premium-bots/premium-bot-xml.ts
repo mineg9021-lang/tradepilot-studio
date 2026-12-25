@@ -203,3 +203,64 @@ export const buildDigitBarrierBotXml = (
 /** Diamond: one Over 2 contract per confirmed AI signal; the next trade requires a fresh scan. */
 export const buildDiamondOver2BotXml = (settings: DigitBarrierBotSettings, symbol = 'R_100'): string =>
   buildDigitBarrierBotXml('OVER', 2, settings, symbol);
+
+
+/** Contract choices for the shared Premium Bots selector. */
+export type PremiumContractCode =
+  | "DIGITOVER" | "DIGITUNDER" | "DIGITEVEN" | "DIGITODD"
+  | "DIGITMATCH" | "DIGITDIFF" | "CALL" | "PUT";
+
+/**
+ * Rebuild a selected Premium Bot template for a supported Deriv contract.
+ * The bot's existing purchase-condition stack and restart logic are retained;
+ * only the contract family, purchase code and required digit prediction change.
+ * Diamond is intentionally excluded and remains locked to Digit Over 2.
+ */
+export const buildPremiumBotXmlForContract = (
+  botId: string,
+  contractCode: PremiumContractCode,
+  barrier = 2,
+  targetDigit = 7
+): string => {
+  if (botId === "over-two-recovery") {
+    throw new Error("The Over 2 template is fixed to Digit Over 2. Use Diamond for its dedicated Over 2 workflow.");
+  }
+  let xml = PREMIUM_BOT_XML[botId];
+  if (!xml) throw new Error("Unknown Premium Bot template.");
+
+  const config: Record<PremiumContractCode, { category: string; tradeType: string; prediction?: number }> = {
+    DIGITOVER: { category: "digits", tradeType: "overunder", prediction: barrier },
+    DIGITUNDER: { category: "digits", tradeType: "overunder", prediction: barrier },
+    DIGITEVEN: { category: "digits", tradeType: "evenodd" },
+    DIGITODD: { category: "digits", tradeType: "evenodd" },
+    DIGITMATCH: { category: "digits", tradeType: "matchesdiffers", prediction: targetDigit },
+    DIGITDIFF: { category: "digits", tradeType: "matchesdiffers", prediction: targetDigit },
+    CALL: { category: "callput", tradeType: "risefall" },
+    PUT: { category: "callput", tradeType: "risefall" },
+  };
+  const selected = config[contractCode];
+  if (!selected) throw new Error("Unsupported Deriv contract selection.");
+  if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error("Barrier must be a digit from 0 to 9.");
+  if (!Number.isInteger(targetDigit) || targetDigit < 0 || targetDigit > 9) throw new Error("Prediction digit must be from 0 to 9.");
+
+  xml = xml.replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`);
+  xml = xml.replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`);
+  xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
+
+  const prediction = selected.prediction;
+  xml = xml.replace(/has_prediction="(?:true|false)"/, `has_prediction="${prediction !== undefined}"`);
+  const predictionBlock = prediction === undefined
+    ? ""
+    : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`;
+  if (/<value name="PREDICTION">/.test(xml)) {
+    xml = xml.replace(/<value name="PREDICTION">[\s\S]*?<\/value>/, predictionBlock);
+  } else if (predictionBlock) {
+    xml = xml.replace(/(<value name="DURATION">[\s\S]*?<\/value>)/, `$1${predictionBlock}`);
+  }
+  if (!xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
+      !xml.includes(`<field name="TRADETYPECAT_LIST">${selected.category}</field>`) ||
+      !xml.includes(`<field name="TRADETYPE_LIST">${selected.tradeType}</field>`)) {
+    throw new Error("Generated XML did not pass the contract consistency check.");
+  }
+  return xml;
+};

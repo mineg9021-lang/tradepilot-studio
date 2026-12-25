@@ -193,3 +193,45 @@
 .premium-bots__card:hover{transform:translateY(-.35rem);border-color:rgba(204,177,255,.65);box-shadow:0 1.4rem 3rem rgba(4,3,22,.38)}
 .premium-bots__card--selected{border-color:#bca3ff;box-shadow:0 0 0 1px rgba(188,163,255,.25),0 1.2rem 3rem rgba(4,3,22,.35)}
 @media(prefers-reduced-motion:reduce){.premium-bots__card{transition:none}.premium-bots__card:hover{transform:none}}
+
+
+/* Per-bot Deriv contract selector. */
+.premium-bots__contract-selector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1.2rem;
+    margin: 1.6rem 0 1.2rem;
+    padding: 1.4rem;
+    border: 1px solid rgba(172, 150, 255, .2);
+    border-radius: 1rem;
+    background: rgba(12, 11, 37, .55);
+}
+.premium-bots__contract-selector > div { display: grid; gap: .55rem; min-width: 14rem; }
+.premium-bots__contract-selector label { color: #e7ddff; font-size: 1.1rem; font-weight: 700; }
+.premium-bots__contract-selector select {
+    min-height: 3.8rem;
+    padding: .7rem 1rem;
+    border: 1px solid rgba(190, 166, 255, .4);
+    border-radius: .7rem;
+    background: #211b50;
+    color: #fff;
+    font: inherit;
+}
+.premium-bots__contract-selector button {
+    min-height: 3.8rem;
+    padding: .8rem 1.4rem;
+    border: 0;
+    border-radius: .7rem;
+    background: linear-gradient(100deg, #7955d9, #a34eaa);
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+.premium-bots__contract-selector button:disabled { opacity: .55; cursor: wait; }
+.premium-bots__contract-selector p { flex-basis: 100%; margin: 0; color: #c8bee5; font-size: 1.1rem; line-height: 1.5; }
+@media(max-width:650px) {
+    .premium-bots__contract-selector { align-items: stretch; flex-direction: column; }
+    .premium-bots__contract-selector > div { min-width: 0; }
+    .premium-bots__contract-selector button { width: 100%; }
+}
