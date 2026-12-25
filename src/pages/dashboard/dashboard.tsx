@@ -46,14 +46,20 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             <section className='tp-system-tools' aria-label='System tools'>
                 <div className='tp-system-tools__heading'><span>SYSTEM TOOLS</span><h2>Your trading workspace</h2><p>Open a tool to analyse markets, configure strategies or manage your bot.</p></div>
                 <div className='tp-system-tools__grid'>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(2)}>
                         <span className='tp-system-tools__icon'>▦</span><strong>Bot Builder</strong><small>Build and test your own bots</small><b>OPEN TOOL ↗</b>
                     </button>
 
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(2)}>
-                        <span className='tp-system-tools__icon'>▥</span><strong>Charts</strong><small>Market charts and price movement</small><b>OPEN TOOL ↗</b>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
+                        <span className='tp-system-tools__icon'>💎</span><strong>Diamond Over 2</strong><small>Bounded digit analysis and Over 2 XML</small><b>OPEN TOOL ↗</b>
+                    </button>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(5)}>
+                        <span className='tp-system-tools__icon'>🤖</span><strong>Bots &amp; Templates</strong><small>Browse the strategy template library</small><b>VIEW TEMPLATES ↗</b>
                     </button>
                     <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(3)}>
+                        <span className='tp-system-tools__icon'>▥</span><strong>Charts</strong><small>Market charts and price movement</small><b>OPEN TOOL ↗</b>
+                    </button>
+                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(4)}>
                         <span className='tp-system-tools__icon'>▶</span><strong>Tutorials</strong><small>Guides and learning resources</small><b>OPEN TOOL ↗</b>
                     </button>
                 </div>
