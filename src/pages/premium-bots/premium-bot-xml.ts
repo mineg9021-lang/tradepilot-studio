@@ -103,7 +103,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   </block>
   <!-- One-tick contracts are held to expiry. Deriv settles the contract; no early-sell action is configured. -->
   <block type="after_purchase" id="${id}-after" x="0" y="500">
-    <statement name="AFTERPURCHASE_STACK">${id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
+    <statement name="AFTERPURCHASE_STACK">${singleRun ? "" : id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
   </block>
 </xml>`;
 

@@ -72,6 +72,14 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
 
     const loadXml = async () => {
         if (busy) return;
+        if (!client.is_virtual) {
+            setStatus('Diamond XML preparation is available only on a Deriv demo account.');
+            return;
+        }
+        if (!scan || scan.scanning || !selectedSignal || !scan.signals.includes(selectedSignal)) {
+            setStatus('Run a fresh manual scan and wait for a qualifying Over 2 signal before loading XML.');
+            return;
+        }
         const stakeValue = Number(stake);
         const stopValue = Number(stopLoss);
         const targetValue = Number(targetProfit);
@@ -85,7 +93,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             setStatus('Please check your settings. Amounts must be positive and maximum stake cannot be below the base stake.');
             return;
         }
-        const chosenSymbol = selectedSignal?.symbol || symbol;
+        const chosenSymbol = selectedSignal.symbol;
         if (!/^[A-Z0-9_]+$/.test(chosenSymbol)) {
             setStatus('Choose a valid Volatility Index first.');
             return;
@@ -107,6 +115,8 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 maximumConsecutiveLosses: lossesValue,
             }, chosenSymbol);
             await load_modal.loadPremiumBotStrategy(xml, `Diamond Over 2 · ${chosenSymbol}`);
+            setScan(null);
+            setSelectedSignal(null);
             window.localStorage.setItem('tradepilot.sessionProfitTarget', String(targetValue));
             window.localStorage.setItem('tradepilot.sessionStopLoss', String(stopValue));
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({
@@ -159,7 +169,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                         <label>Maximum consecutive losses<input type='number' min='1' step='1' value={maximumLosses} onChange={event => setMaximumLosses(event.target.value)} /></label>
                     </>}
                     <div className='tp-ai-settings-actions'>
-                        <button type='button' onClick={() => void loadXml()} disabled={busy || scanning || (scan !== null && !selectedSignal)}>{busy ? 'BUILDING XML…' : selectedSignal ? 'LOAD QUALIFIED OVER 2 XML' : 'CREATE & LOAD OVER 2 XML'}</button>
+                        <button type='button' onClick={() => void loadXml()} disabled={busy || scanning || !scan || scan.scanning || !selectedSignal || !scan.signals.includes(selectedSignal)}>{busy ? 'BUILDING XML…' : selectedSignal ? 'LOAD QUALIFIED OVER 2 XML' : 'CREATE & LOAD OVER 2 XML'}</button>
                     </div>
                     <p className='tp-ai-risk-note'>The XML currently submits one Over 2 contract only. It does not automatically repeat after settlement, implement Martingale, or enforce session stop-loss/target. Do not treat those settings as active protection. This page deliberately does not auto-purchase. Demo testing is required before any live use.</p>
                 </div>
