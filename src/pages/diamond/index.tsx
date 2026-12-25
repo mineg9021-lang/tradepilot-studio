@@ -5,11 +5,13 @@ import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { buildDiamondOver2BotXml } from '../premium-bots/premium-bot-xml';
 import { AiDigitBarrierScanner, type AiMarketScanUpdate, type DigitBarrierSignal } from '@/services/ai-digit-barrier-scanner';
+import { runDigitProbabilityEngine } from '@/services/diamond-digit-engines';
+import { MessageTypes } from '@/external/bot-skeleton';
 
 type TMobileIconGuide = { handleTabChange: (active_number: number) => void };
 
 const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
-    const { load_modal, dashboard, client } = useStore();
+    const { load_modal, dashboard, client, journal } = useStore();
     const [symbol, setSymbol] = React.useState('R_100');
     const [stake, setStake] = React.useState('0.35');
     const [stopLoss, setStopLoss] = React.useState('5');
@@ -22,9 +24,62 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const [scan, setScan] = React.useState<AiMarketScanUpdate | null>(null);
     const [selectedSignal, setSelectedSignal] = React.useState<DigitBarrierSignal | null>(null);
     const [scanning, setScanning] = React.useState(false);
+    const [liveDigits, setLiveDigits] = React.useState<Array<{ time: string; digit: number; quote: string; score: number; eligible: boolean }>>([]);
     const scanner = React.useMemo(() => new AiDigitBarrierScanner(), []);
 
     React.useEffect(() => () => { void scanner.stop(); }, [scanner]);
+
+    // Keep one real Deriv tick subscription for the selected market and journal every
+    // observed last digit together with its rolling 30-tick historical Over 2 share.
+    React.useEffect(() => {
+        const api = api_base.api as any;
+        if (!client.is_logged_in || !api_base.is_authorized || !api || !symbol) return undefined;
+        const digits: number[] = [];
+        let subscriptionId: string | null = null;
+        let disposed = false;
+        const messageSubscription = api.onMessage().subscribe((message: any) => {
+            let payload = message?.data ?? message;
+            if (typeof payload === 'string') {
+                try { payload = JSON.parse(payload); } catch { return; }
+            }
+            const tick = payload?.tick;
+            if (payload?.msg_type !== 'tick' && !tick) return;
+            if (String(tick?.symbol || '') !== symbol || tick.quote === undefined || tick.quote === null) return;
+            const pipSize = Number(api_base.pip_sizes?.[symbol] ?? 0.01);
+            const decimals = Number.isFinite(pipSize) && pipSize > 0
+                ? Math.max(0, Math.min(10, Math.round(-Math.log10(pipSize)))) : 2;
+            const quote = Number(tick.quote);
+            if (!Number.isFinite(quote)) return;
+            const digit = Number(quote.toFixed(decimals).replace('.', '').slice(-1));
+            if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
+            digits.push(digit);
+            if (digits.length > 30) digits.shift();
+            const analysis = runDigitProbabilityEngine(digits, 80);
+            const time = tick.epoch ? new Date(Number(tick.epoch) * 1000).toISOString() : new Date().toISOString();
+            const entry = { time, digit, quote: String(tick.quote), score: analysis.historicalShare, eligible: analysis.eligible };
+            setLiveDigits(previous => [...previous.slice(-19), entry]);
+            journal.pushMessage(
+                `DIAMOND LIVE TICK · ${symbol} · digit ${digit} · quote ${tick.quote} · rolling Over 2 share ${analysis.historicalShare.toFixed(1)}% (${analysis.sampleSize}/30) · 80% gate: ${analysis.eligible ? 'MET' : 'NOT MET'} · ${time}`,
+                MessageTypes.NOTIFY,
+                'journal__item--content'
+            );
+        });
+        api.send({ ticks: symbol, subscribe: 1 }).then((response: any) => {
+            if (response?.error) {
+                journal.pushMessage(`Diamond live digit feed error: ${response.error.message || 'Deriv subscription failed.'}`, MessageTypes.ERROR);
+                return;
+            }
+            subscriptionId = response?.subscription?.id ?? null;
+            if (disposed && subscriptionId) void api.send({ forget: subscriptionId });
+        }).catch((error: any) => {
+            if (!disposed) journal.pushMessage(`Diamond live digit feed error: ${error?.message || 'Unable to subscribe to Deriv ticks.'}`, MessageTypes.ERROR);
+        });
+        return () => {
+            disposed = true;
+            messageSubscription.unsubscribe();
+            if (subscriptionId) void api.send({ forget: subscriptionId });
+        };
+    }, [client.is_logged_in, journal, symbol]);
 
     const markets = React.useMemo(() => {
         const active = Array.isArray(api_base.active_symbols) ? api_base.active_symbols : [];
@@ -52,7 +107,7 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
         setScanning(true);
         setScan(null);
         setSelectedSignal(null);
-        setStatus('Starting one bounded scan: 13 markets, 30 historical ticks each, 75% threshold. No continuous monitoring.');
+        setStatus('Starting one bounded scan: 13 markets, 30 historical ticks each, 80% historical-share threshold. No continuous monitoring.');
         try {
             await scanner.start(update => {
                 setScan(update);
@@ -149,10 +204,21 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 <div className='tp-ai-settings-actions'><button type='button' onClick={() => void analyzeMarkets()} disabled={scanning || busy}>{scanning ? 'SCANNING 13 MARKETS…' : 'ANALYZE MARKETS · ONE PASS'}</button></div>
                 {scan && <div className='tp-ai-status' role='status' aria-live='polite'>Markets ready: {scan.marketsReady}/13 · Qualifying Over 2 signals: {scan.signals.length} · {scan.marketErrors.length ? `Skipped: ${scan.marketErrors.length}` : 'No market errors reported.'}</div>}
                 {selectedSignal && <div className='tp-ai-status'>Selection engine: {selectedSignal.market} · Contract locked to DIGITOVER barrier 2 · eligible digits 3–9 only. Digit-picker selected {selectedSignal.pickedDigit} ({selectedSignal.pickedDigitCount}/{selectedSignal.sampleSize} occurrences). Historical Over 2 share: {selectedSignal.favorableCount}/{selectedSignal.sampleSize} ({selectedSignal.historicalShare.toFixed(1)}%).</div>}
+                <div className='tp-ai-status' aria-label='Live Deriv digit journal'>
+                    <b>LIVE DERIV DIGITS · {symbol}</b> · Incoming ticks are read from the selected market's Deriv subscription. The rolling score is descriptive history, not a calibrated win probability.
+                    <div className='tp-ai-live-digits'>
+                        {liveDigits.slice(-12).map((tick, index) => (
+                            <span key={`${tick.time}-${index}`} title={`${tick.time} · quote ${tick.quote} · Over 2 historical share ${tick.score.toFixed(1)}%`}>
+                                <b>{tick.digit}</b><small>{tick.score.toFixed(0)}%</small>
+                            </span>
+                        ))}
+                        {!liveDigits.length && <small>Waiting for live Deriv ticks…</small>}
+                    </div>
+                </div>
                 <div className='tp-ai-status' aria-label='Diamond processing engines'>
                     <b>ANALYSIS & EXECUTION TOOLS</b> · Probability/data analysis: 30-tick historical frequency · Data processor and digit recognition: validates digits 0–9 · Repetition-pattern engine: measures repeated pairs and longest runs · Digit processor and picker: ranks digits 3–9 only · Market selection engine: ranks qualifying indices · XML execution contract: DIGITOVER / barrier 2 only · Sell-condition checker: native Deriv check_sell block. Historical patterns are descriptive, not predictive.
                 </div>
-                {scan && scan.signals.length === 0 && !scanning && <div className='tp-ai-status'>No market met the 75% historical threshold. No trade will be prepared. You can choose to run another separate scan.</div>}
+                {scan && scan.signals.length === 0 && !scanning && <div className='tp-ai-status'>No market met the 80% historical-share threshold. No trade will be prepared. You can choose to run another separate scan.</div>}
                 <div className='tp-ai-settings'>
                     <label>Volatility Index
                         <select value={symbol} onChange={event => setSymbol(event.target.value)}>
