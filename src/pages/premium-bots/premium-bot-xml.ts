@@ -197,6 +197,12 @@ export const buildDigitBarrierBotXml = (
     // The native strategy doubles the stake after a loss. A custom multiplier is recorded
     // in the workspace settings, but the XML recovery block remains the platform's 2x mode.
   }
+  // Diamond is intentionally a single-contract strategy. Serialize its stake as a native
+  // numeric shadow instead of a variables_get block: the latter can reach Deriv's proposal
+  // request without a resolved Blockly variable and be rejected as "Invalid input provided".
+  const amountBlock = `<value name="AMOUNT"><shadow type="math_number_positive"><field name="NUM">${settings.stake}</field></shadow></value>`;
+  xml = xml.replace(/<value name="AMOUNT">[\\s\\S]*?<\\/value>/, amountBlock);
+  if (!xml.includes(amountBlock)) throw new Error('Diamond XML amount field could not be serialized.');
   return xml;
 };
 
