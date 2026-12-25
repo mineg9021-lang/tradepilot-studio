@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { observer } from 'mobx-react-lite';
+import { DBOT_TABS } from '@/constants/bot-contents';
 import Text from '@/components/shared_ui/text';
 import { useStore } from '@/hooks/useStore';
 import { buildPremiumBotXmlForContract, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
@@ -100,7 +101,7 @@ const PremiumBots = observer(() => {
                 barrier: contractCode === 'DIGITOVER' || contractCode === 'DIGITUNDER' ? Number(barrier) : undefined,
                 predictionDigit: contractCode === 'DIGITMATCH' || contractCode === 'DIGITDIFF' ? Number(targetDigit) : undefined,
             }));
-            dashboard.setActiveTab(1);
+            dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
             setMessage(`${strategyName} XML loaded into Bot Builder. The selected contract is configured in the XML; review its entry conditions, connect a demo account and click Run manually.`);
         } catch (error) {
             window.localStorage.removeItem('tradepilot.activePremiumBot');
