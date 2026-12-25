@@ -37,7 +37,8 @@ describe('Diamond Over 2 XML', () => {
   it('builds a single Digit Over 2 contract for the selected market', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
-    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
+    expect(xml).toContain('<field name="TYPE_LIST">DIGITOVER</field>');
+    expect(xml).not.toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).toContain('<field name="PURCHASE_LIST">DIGITOVER</field>');
     expect(xml).toContain('<field name="NUM">2</field>');
     expect(xml).toContain('<field name="SYMBOL_LIST">R_100</field>');
