@@ -1,4 +1,29 @@
-import { buildDiamondOver2BotXml } from './premium-bot-xml';
+import { buildDiamondOver2BotXml, PREMIUM_BOT_XML } from './premium-bot-xml';
+
+describe('Premium bot XML templates', () => {
+  it('includes the native trade options amount-limits field and a guarded sell condition', () => {
+    for (const xml of Object.values(PREMIUM_BOT_XML)) {
+      expect(xml).toContain('<field name="AMOUNT_LIMITS"></field>');
+      expect(xml).toContain('<block type="during_purchase"');
+      expect(xml).toContain('<block type="check_sell"');
+      expect(xml).toContain('<block type="sell_at_market"');
+    }
+  });
+
+  it('includes all four Deriv root sections and run-once initialization', () => {
+    for (const xml of Object.values(PREMIUM_BOT_XML)) {
+      expect(xml).toContain('<statement name="TRADE_OPTIONS">');
+      expect(xml).toContain('<statement name="INITIALIZATION">');
+      expect(xml).toContain('<statement name="SUBMARKET">');
+      expect(xml).toContain('<block type="before_purchase"');
+      expect(xml).toContain('<block type="during_purchase"');
+      expect(xml).toContain('<block type="after_purchase"');
+      expect(xml).toContain('<statement name="BEFOREPURCHASE_STACK">');
+      expect(xml).toContain('<statement name="DURING_PURCHASE_STACK">');
+      expect(xml).toContain('<statement name="AFTERPURCHASE_STACK">');
+    }
+  });
+});
 
 describe('Diamond Over 2 XML', () => {
   const settings = {
@@ -23,7 +48,7 @@ describe('Diamond Over 2 XML', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
     const afterPurchase = xml.match(
-      /<statement name="AFTERPURCHASE_STACK">([\s\S]*?)<\/statement>/
+      /<statement name="AFTERPURCHASE_STACK">([\\s\\S]*?)<\\/statement>/
     )?.[1];
 
     expect(afterPurchase).toBe('');
