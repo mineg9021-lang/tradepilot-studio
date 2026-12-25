@@ -170,7 +170,7 @@ export const buildDigitBarrierBotXml = (
   const id = 'tradepilot-diamond-over-2';
   const purchase = '<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>';
   if (!/^[A-Z0-9_]+$/.test(symbol)) throw new Error('Invalid Deriv market symbol.');
-  let xml = botXml(id, 'digits', 'overunder', 'DIGITOVER', 1, purchase, '', barrier, true);
+  let xml = botXml(id, 'digits', 'overunder', 'both', 1, purchase, '', barrier, true);
   xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   // Lock both the contract selector and purchase block to Digit Over; barrier 2 means winning digits 3–9.
   if (!xml.includes('<field name="TYPE_LIST">DIGITOVER</field>') ||
