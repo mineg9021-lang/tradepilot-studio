@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import Text from '@/components/shared_ui/text';
 import { useStore } from '@/hooks/useStore';
-import { PREMIUM_BOT_XML } from './premium-bot-xml';
+import { buildPremiumBotXmlForContract, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
 import './premium-bots.scss';
 
 type BotProfile = {
@@ -59,7 +59,19 @@ const PremiumBots = observer(() => {
     const [selected, setSelected] = useState('over-two-recovery');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
+    const [selectedContracts, setSelectedContracts] = useState<Record<string, PremiumContractCode>>({
+        'parity-ai': 'DIGITODD',
+        'only-up-down': 'CALL',
+        'rise-fall': 'CALL',
+    });
+    const [barrier, setBarrier] = useState('2');
+    const [targetDigit, setTargetDigit] = useState('7');
     const bot = BOTS.find(item => item.id === selected) || BOTS[0];
+    const selectedContract = bot.id === 'over-two-recovery' ? 'DIGITOVER' : (selectedContracts[bot.id] || 'DIGITODD');
+    const contractLabels: Record<PremiumContractCode, string> = {
+        DIGITOVER: 'Digit Over', DIGITUNDER: 'Digit Under', DIGITEVEN: 'Digit Even', DIGITODD: 'Digit Odd',
+        DIGITMATCH: 'Matches', DIGITDIFF: 'Differs', CALL: 'Rise', PUT: 'Fall',
+    };
 
     const handleSelect = async (item: BotProfile) => {
         setSelected(item.id);
@@ -75,10 +87,21 @@ const PremiumBots = observer(() => {
             if (!window.Blockly?.derivWorkspace) {
                 throw new Error('Bot Builder did not finish loading. Please click the bot again.');
             }
-            await load_modal.loadPremiumBotStrategy(PREMIUM_BOT_XML[item.id], item.name);
-            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: item.id, name: item.name }));
+            const contractCode: PremiumContractCode = item.id === 'over-two-recovery'
+                ? 'DIGITOVER'
+                : (selectedContracts[item.id] || (item.category === 'Digits' ? 'DIGITODD' : 'CALL'));
+            const xml = item.id === 'over-two-recovery'
+                ? PREMIUM_BOT_XML[item.id]
+                : buildPremiumBotXmlForContract(item.id, contractCode, Number(barrier), Number(targetDigit));
+            const strategyName = item.id === 'over-two-recovery' ? item.name : `${item.name} · ${contractLabels[contractCode]}`;
+            await load_modal.loadPremiumBotStrategy(xml, strategyName);
+            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({
+                id: item.id, name: strategyName, contract: contractCode,
+                barrier: contractCode === 'DIGITOVER' || contractCode === 'DIGITUNDER' ? Number(barrier) : undefined,
+                predictionDigit: contractCode === 'DIGITMATCH' || contractCode === 'DIGITDIFF' ? Number(targetDigit) : undefined,
+            }));
             dashboard.setActiveTab(1);
-            setMessage(`${item.name} XML loaded into Bot Builder. Set your stake, review the conditions, connect a demo account and click Run.`);
+            setMessage(`${strategyName} XML loaded into Bot Builder. The selected contract is configured in the XML; review its entry conditions, connect a demo account and click Run manually.`);
         } catch (error) {
             window.localStorage.removeItem('tradepilot.activePremiumBot');
             setMessage(error instanceof Error ? error.message : 'Could not load this bot XML.');
@@ -152,9 +175,57 @@ const PremiumBots = observer(() => {
                 <div className='premium-bots__config-heading'>
                     <div>
                         <Text as='h3' color='prominent' weight='bold' size='lg'>{bot.name}</Text>
-                        <Text color='less-prominent' size='xs'>{bot.symbol} · {bot.contract}</Text>
+                        <Text color='less-prominent' size='xs'>{bot.symbol} · {bot.id === 'over-two-recovery' ? 'Digit Over 2 (locked)' : contractLabels[selectedContract]}</Text>
                     </div>
                     <span className='premium-bots__pending'>Template · demo validation needed</span>
+                </div>
+                <div className='premium-bots__contract-selector'>
+                    <div>
+                        <label htmlFor='premium-contract-type'>Deriv contract type</label>
+                        <select
+                            id='premium-contract-type'
+                            value={selectedContract}
+                            disabled={bot.id === 'over-two-recovery' || loadingId !== ''}
+                            onChange={event => setSelectedContracts(current => ({ ...current, [bot.id]: event.target.value as PremiumContractCode }))}
+                        >
+                            <optgroup label='Digits · Over / Under'>
+                                <option value='DIGITOVER'>Digit Over</option>
+                                <option value='DIGITUNDER'>Digit Under</option>
+                            </optgroup>
+                            <optgroup label='Digits · Even / Odd'>
+                                <option value='DIGITEVEN'>Digit Even</option>
+                                <option value='DIGITODD'>Digit Odd</option>
+                            </optgroup>
+                            <optgroup label='Digits · Matches / Differs'>
+                                <option value='DIGITMATCH'>Matches</option>
+                                <option value='DIGITDIFF'>Differs</option>
+                            </optgroup>
+                            <optgroup label='Rise / Fall'>
+                                <option value='CALL'>Rise</option>
+                                <option value='PUT'>Fall</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    {(selectedContract === 'DIGITOVER' || selectedContract === 'DIGITUNDER') && (
+                        <div>
+                            <label htmlFor='premium-contract-barrier'>Barrier digit</label>
+                            <select id='premium-contract-barrier' value={barrier} onChange={event => setBarrier(event.target.value)}>
+                                {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>{digit}</option>)}
+                            </select>
+                        </div>
+                    )}
+                    {(selectedContract === 'DIGITMATCH' || selectedContract === 'DIGITDIFF') && (
+                        <div>
+                            <label htmlFor='premium-contract-prediction'>Prediction digit</label>
+                            <select id='premium-contract-prediction' value={targetDigit} onChange={event => setTargetDigit(event.target.value)}>
+                                {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>{digit}</option>)}
+                            </select>
+                        </div>
+                    )}
+                    {bot.id === 'over-two-recovery' && <p>Fixed strategy: Digit Over 2 only. Diamond remains locked to Over 2.</p>}
+                    <button type='button' onClick={() => void handleSelect(bot)} disabled={loadingId !== ''}>
+                        {loadingId === bot.id ? 'Preparing XML…' : `Apply ${contractLabels[selectedContract]} & load XML`}
+                    </button>
                 </div>
                 <dl>
                     <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
