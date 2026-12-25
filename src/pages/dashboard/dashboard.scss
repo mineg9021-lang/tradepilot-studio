@@ -678,3 +678,8 @@
  .tp-ai-settings { grid-template-columns:1fr; }
  .tp-ai-settings h3,.tp-ai-settings>p,.tp-ai-settings-actions,.tp-ai-settings>.tp-ai-risk-note { grid-column:1; }
 }
+
+.tp-ai-live-digits{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.9rem}
+.tp-ai-live-digits>span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:2.7rem;padding:.45rem .55rem;border:1px solid rgba(97,229,189,.3);border-radius:.7rem;background:rgba(97,229,189,.08)}
+.tp-ai-live-digits>span b{color:#fff;font-size:1.15rem}
+.tp-ai-live-digits>span small,.tp-ai-live-digits>small{color:#9fe9d1;font-size:.68rem}

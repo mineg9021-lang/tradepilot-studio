@@ -2,7 +2,7 @@ import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { runDigitProbabilityEngine } from '@/services/diamond-digit-engines';
 
 export const AI_SCAN_WINDOW = 30;
-export const AI_SIGNAL_THRESHOLD = 75;
+export const AI_SIGNAL_THRESHOLD = 80;
 const REQUEST_TIMEOUT_MS = 9000;
 
 export type DigitBarrierSignal = {
