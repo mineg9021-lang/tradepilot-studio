@@ -37,7 +37,7 @@ type TApiBaseApi = {
         addEventListener: (event: string, callback: () => void) => void;
         removeEventListener: (event: string, callback: () => void) => void;
     };
-    send: (data: unknown) => void;
+    send: (data: unknown) => Promise<any>;
     disconnect: () => void;
     authorize: (token: string) => Promise<{ authorize: TAuthData; error: unknown }>;
 
@@ -53,7 +53,7 @@ class APIBase {
     token: string = '';
     account_id: string = '';
     pip_sizes = {};
-    account_info = {};
+    account_info: { balance?: number; currency?: string; loginid?: string } = {};
     is_running = false;
     subscriptions: CurrentSubscription[] = [];
     time_interval: ReturnType<typeof setInterval> | null = null;

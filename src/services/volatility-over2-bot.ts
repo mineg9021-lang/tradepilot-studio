@@ -217,5 +217,3 @@ export class VolatilityOver2Bot {
         }
     }
 }
-
-export const volatilityOver2Bot = new VolatilityOver2Bot;
