@@ -36,6 +36,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test premium bot XML templates
+        run: npm test -- --runInBand src/pages/premium-bots/premium-bot-xml.test.ts
+
+      - name: Type-check TradePilot Studio
+        run: npm run type-check
+
       - name: Build TradePilot Studio
         run: npm run build
         env:
