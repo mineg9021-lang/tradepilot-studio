@@ -245,7 +245,7 @@ export const buildPremiumBotXmlForContract = (
 
   xml = xml.replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`);
   xml = xml.replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`);
-  xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
+  xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
 
   const prediction = selected.prediction;
   xml = xml.replace(/has_prediction="(?:true|false)"/, `has_prediction="${prediction !== undefined}"`);
@@ -253,9 +253,9 @@ export const buildPremiumBotXmlForContract = (
     ? ""
     : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`;
   if (/<value name="PREDICTION">/.test(xml)) {
-    xml = xml.replace(/<value name="PREDICTION">[\\s\\S]*?<\\/value>/, predictionBlock);
+    xml = xml.replace(/<value name="PREDICTION">[\s\S]*?<\/value>/, predictionBlock);
   } else if (predictionBlock) {
-    xml = xml.replace(/(<value name="DURATION">[\\s\\S]*?<\\/value>)/, `$1${predictionBlock}`);
+    xml = xml.replace(/(<value name="DURATION">[\s\S]*?<\/value>)/, `$1${predictionBlock}`);
   }
   if (!xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
       !xml.includes(`<field name="TRADETYPECAT_LIST">${selected.category}</field>`) ||
