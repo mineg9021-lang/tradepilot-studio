@@ -48,7 +48,7 @@ describe('Diamond Over 2 XML', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
     const afterPurchase = xml.match(
-      /<statement name="AFTERPURCHASE_STACK">([\\s\\S]*?)<\\/statement>/
+      /<statement name="AFTERPURCHASE_STACK">([\s\S]*?)<\/statement>/
     )?.[1];
 
     expect(afterPurchase).toBe('');
