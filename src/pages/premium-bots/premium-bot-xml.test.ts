@@ -70,12 +70,7 @@ describe('Diamond Over 2 XML', () => {
   it('restarts the fixed Over 2 strategy after settlement without switching to Under', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
-    const afterPurchase = xml.match(
-      /<statement name="AFTERPURCHASE_STACK">([\s\S]*?)<\/statement>/
-    )?.[1];
-
-    expect(afterPurchase).toContain('contract_check_result');
-    expect(afterPurchase).toContain('trade_again');
+    expect(xml).toMatch(/<statement name="AFTERPURCHASE_STACK">[\s\S]*?contract_check_result[\s\S]*?trade_again/);
     expect(xml).not.toContain('DIGITUNDER');
   });
 
@@ -103,6 +98,7 @@ describe('Premium bot contract selector XML', () => {
     const xml = buildPremiumBotXmlForContract('parity-ai', selection.code, selection.prediction ?? 3, selection.prediction ?? 5);
     expect(xml).toContain(`<field name="TRADETYPECAT_LIST">${selection.category}</field>`);
     expect(xml).toContain(`<field name="TRADETYPE_LIST">${selection.tradeType}</field>`);
+    expect(xml).toContain(`<field name="TYPE_LIST">${selection.code}</field>`);
     expect(xml).toContain(`<field name="PURCHASE_LIST">${selection.code}</field>`);
     if (selection.prediction !== undefined) {
       expect(xml).toContain(`<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${selection.prediction}</field></shadow></value>`);
