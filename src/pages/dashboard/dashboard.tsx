@@ -1,120 +1,77 @@
 import React from 'react';
-import classNames from 'classnames';
-import { observer } from 'mobx-react-lite';
-import Text from '@/components/shared_ui/text';
-import { useStore } from '@/hooks/useStore';
-import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
-import OnboardTourHandler from '../tutorials/dbot-tours/onboarding-tour';
-import Announcements from './announcements';
-import Cards from './cards';
-import InfoPanel from './info-panel';
+import './dashboard.scss';
 
-
-type TMobileIconGuide = {
+type TWorkspaceProps = {
     handleTabChange: (active_number: number) => void;
 };
 
-const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
-    const { load_modal, dashboard, client, google_drive } = useStore();
-    const { dashboard_strategies } = load_modal;
-    const { is_google_drive_configured } = google_drive;
-    const { active_tab, active_tour } = dashboard;
-    const has_dashboard_strategies = !!dashboard_strategies?.length;
-    const { isDesktop, isTablet } = useDevice();
-    return (
-        <React.Fragment>
-            <section className='tp-home-cover' aria-label='TradePilot Studio homepage'>
-                <div className='tp-home-cover__copy'>
-                    <span className='tp-home-cover__eyebrow'>TRADEPILOT STUDIO · TRADING WORKSPACE</span>
-                    <h1>Build smarter.<br /><span>Trade with clarity.</span></h1>
-                    <p>Connect your Deriv account, build or import your own XML bot, view live charts and run it from one organised workspace.</p>
-                    <div className='tp-home-cover__actions'>
-                        <button type='button' onClick={() => handleTabChange(2)}>Open Bot Builder <b>↗</b></button>
-                        <button type='button' className='tp-home-cover__secondary' onClick={() => handleTabChange(3)}>View Charts</button>
-                    </div>
-                    <div className='tp-home-cover__footnote'><i /> Real Deriv API workflow · No simulated order confirmations</div>
-                </div>
-                <div className='tp-home-cover__emblem' aria-hidden='true'>
-                    <span className='tp-home-cover__ring tp-home-cover__ring--outer' />
-                    <span className='tp-home-cover__ring tp-home-cover__ring--inner' />
-                    <span className='tp-home-cover__core'><b>🛖</b><small>TRADEPILOT</small></span>
-                    <i className='tp-home-cover__spark tp-home-cover__spark--a' />
-                    <i className='tp-home-cover__spark tp-home-cover__spark--b' /><div className='tp-home-cover__chart' aria-hidden='true'><span/><span/><span/><span/><span/><span/><span/></div>
-                </div>
-            </section>
-            <section className='tp-system-tools' aria-label='System tools'>
-                <div className='tp-system-tools__heading'><span>SYSTEM TOOLS</span><h2>Your trading workspace</h2><p>Open a tool to analyse markets, configure strategies or manage your bot.</p></div>
-                <div className='tp-system-tools__grid'>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(2)}>
-                        <span className='tp-system-tools__icon'>▦</span><strong>Bot Builder</strong><small>Build and test your own bots</small><b>OPEN TOOL ↗</b>
-                    </button>
+const DashboardComponent = ({ handleTabChange }: TWorkspaceProps) => (
+    <main className='tp-workspace' aria-label='TradePilot trading workspace'>
+        <header className='tp-workspace__masthead'>
+            <div className='tp-workspace__brand'>
+                <span className='tp-workspace__brand-mark' aria-hidden='true'>T</span>
+                <span>TRADEPILOT <b>STUDIO</b></span>
+            </div>
+            <span className='tp-workspace__edition'>DERIV TRADING DESK <i /></span>
+        </header>
 
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(1)}>
-                        <span className='tp-system-tools__icon'>💎</span><strong>Diamond Over 2</strong><small>Bounded digit analysis and Over 2 XML</small><b>OPEN TOOL ↗</b>
-                    </button>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(5)}>
-                        <span className='tp-system-tools__icon'>🤖</span><strong>Bots &amp; Templates</strong><small>Browse the strategy template library</small><b>VIEW TEMPLATES ↗</b>
-                    </button>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(3)}>
-                        <span className='tp-system-tools__icon'>▥</span><strong>Charts</strong><small>Market charts and price movement</small><b>OPEN TOOL ↗</b>
-                    </button>
-                    <button type='button' className='tp-system-tools__card' onClick={() => handleTabChange(4)}>
-                        <span className='tp-system-tools__icon'>▶</span><strong>Tutorials</strong><small>Guides and learning resources</small><b>OPEN TOOL ↗</b>
-                    </button>
-                </div>
-            </section>
-            <div
-                className={classNames('tab__dashboard', {
-                    'tab__dashboard--tour-active': active_tour,
-                })}
-            >
-                <div className='tab__dashboard__content'>
-                    {client.is_logged_in && (
-                        <Announcements is_mobile={!isDesktop} is_tablet={isTablet} handleTabChange={handleTabChange} />
-                    )}
-                    <div className='quick-panel'>
-                        <div
-                            className={classNames('tab__dashboard__header', {
-                                'tab__dashboard__header--listed': isDesktop && has_dashboard_strategies,
-                            })}
-                        >
-                            {!has_dashboard_strategies && (
-                                <Text
-                                    className='title'
-                                    as='h2'
-                                    color='prominent'
-                                    size={isDesktop ? 'sm' : 's'}
-                                    lineHeight='xxl'
-                                    weight='bold'
-                                >
-                                    {localize('Load or build your bot')}
-                                </Text>
-                            )}
-                            <Text
-                                as='p'
-                                color='prominent'
-                                lineHeight='s'
-                                size={isDesktop ? 's' : 'xxs'}
-                                className={classNames('subtitle', { 'subtitle__has-list': has_dashboard_strategies })}
-                            >
-                                {is_google_drive_configured
-                                    ? localize(
-                                          'Import a bot from your computer or Google Drive, build it from scratch, or start with a quick strategy.'
-                                      )
-                                    : localize(
-                                          'Import a bot from your computer, build it from scratch, or start with a quick strategy.'
-                                      )}
-                            </Text>
-                        </div>
-                        <Cards has_dashboard_strategies={has_dashboard_strategies} is_mobile={!isDesktop} />
-                    </div>
+        <section className='tp-workspace__hero'>
+            <div className='tp-workspace__hero-copy'>
+                <span className='tp-workspace__eyebrow'>ONE WORKSPACE. YOUR STRATEGY.</span>
+                <h1>Read the market.<br /><em>Make your next move.</em></h1>
+                <p>Live Deriv charts, strategy tools and your bot library — brought together in one focused trading desk.</p>
+                <div className='tp-workspace__hero-meta'>
+                    <span><i /> MARKET WORKSPACE</span>
+                    <span>REAL DERIV CONNECTION</span>
                 </div>
             </div>
-            <InfoPanel />
-            {active_tab === 0 && <OnboardTourHandler is_mobile={!isDesktop} />}
-        </React.Fragment>
-    );
-});
+            <div className='tp-workspace__hero-art' aria-hidden='true'>
+                <div className='tp-workspace__orbit tp-workspace__orbit--outer' />
+                <div className='tp-workspace__orbit tp-workspace__orbit--inner' />
+                <div className='tp-workspace__monogram'>T<span>✦</span></div>
+                <div className='tp-workspace__ticker tp-workspace__ticker--one'>VOLATILITY <b>LIVE</b></div>
+                <div className='tp-workspace__ticker tp-workspace__ticker--two'>PRECISION / DISCIPLINE</div>
+            </div>
+        </section>
+
+        <section className='tp-workspace__tools' aria-labelledby='tp-workspace-tools-title'>
+            <div className='tp-workspace__section-heading'>
+                <div><span>YOUR TOOLKIT</span><h2 id='tp-workspace-tools-title'>Choose your workspace</h2></div>
+                <p>Each tool opens inside TradePilot. Charts remains your home base.</p>
+            </div>
+            <div className='tp-workspace__grid'>
+                <button className='tp-workspace__tool tp-workspace__tool--featured' type='button' onClick={() => handleTabChange(1)}>
+                    <span className='tp-workspace__tool-icon'>✧</span>
+                    <span className='tp-workspace__tool-kicker'>MARKET ANALYSIS</span>
+                    <strong>Diamond</strong>
+                    <small>Bounded market scan and Over 2 strategy workspace.</small>
+                    <b>OPEN DIAMOND <span>↗</span></b>
+                </button>
+                <button className='tp-workspace__tool' type='button' onClick={() => handleTabChange(2)}>
+                    <span className='tp-workspace__tool-icon'>⌘</span>
+                    <span className='tp-workspace__tool-kicker'>BUILD</span>
+                    <strong>Bot Builder</strong>
+                    <small>Create, edit and run your Deriv XML bots.</small>
+                    <b>OPEN BUILDER <span>↗</span></b>
+                </button>
+                <button className='tp-workspace__tool' type='button' onClick={() => handleTabChange(5)}>
+                    <span className='tp-workspace__tool-icon'>▤</span>
+                    <span className='tp-workspace__tool-kicker'>LIBRARY</span>
+                    <strong>Bots &amp; Templates</strong>
+                    <small>Browse strategy templates and bot files.</small>
+                    <b>OPEN LIBRARY <span>↗</span></b>
+                </button>
+                <button className='tp-workspace__tool' type='button' onClick={() => handleTabChange(4)}>
+                    <span className='tp-workspace__tool-icon'>◉</span>
+                    <span className='tp-workspace__tool-kicker'>LEARN</span>
+                    <strong>Tutorials</strong>
+                    <small>Learn the platform and understand the workflow.</small>
+                    <b>OPEN GUIDES <span>↗</span></b>
+                </button>
+            </div>
+        </section>
+        <div className='tp-workspace__chart-label'><span>01 / LIVE MARKET</span><b>CHARTS &amp; PRICE ACTION</b></div>
+    </main>
+);
 
 export default DashboardComponent;

@@ -842,3 +842,13 @@
 .main__container .dc-tabs__active-line { background:#c0a5ff !important; }
 
 .tp-home-tab-logo{display:inline-flex;align-items:center;justify-content:center;margin-inline-end:.45rem;font-size:1.7rem;line-height:1;filter:drop-shadow(0 0 .45rem rgba(170,137,255,.65))}
+
+
+/* Single visible top-level destination: Charts. The original panels remain mounted and are opened from the workspace launcher. */
+.main__container .dc-tabs__item:not(#id-charts):not(#id-charts--disabled){display:none!important}
+.main__container .dc-tabs__active-line{display:none!important}
+.main__container .dc-tabs__list{justify-content:flex-start!important;min-height:4.8rem}
+.main__container .dc-tabs__item#id-charts,.main__container .dc-tabs__item#id-charts--disabled{display:flex!important;min-width:12rem!important;min-height:4.8rem!important;justify-content:center;border:1px solid rgba(169,154,255,.28)!important;border-bottom:0!important;border-radius:1rem 1rem 0 0!important;color:#e8e4ff!important;background:linear-gradient(145deg,#302a5b,#171d35)!important;font-weight:800;letter-spacing:.04em}
+.main__container .dc-tabs__item#id-charts svg,.main__container .dc-tabs__item#id-charts--disabled svg{color:#b7aaff!important}
+.main__container .dc-tabs__item#id-charts--disabled{opacity:.85}
+.main__container .tabs-shadow{display:none!important}
