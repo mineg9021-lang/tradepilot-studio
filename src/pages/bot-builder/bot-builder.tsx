@@ -6,6 +6,7 @@ import { observer } from 'mobx-react-lite';
 import { botNotification } from '@/components/bot-notification/bot-notification';
 import { notification_message } from '@/components/bot-notification/bot-notification-utils';
 import { useStore } from '@/hooks/useStore';
+import { MessageTypes } from '@/external/bot-skeleton';
 import { CONNECTION_STATUS, connectionStatus$ } from '@/external/bot-skeleton/services/api/observables/connection-status-stream';
 import { sniperDigitFetchingEngine } from '@/services/sniper-digit-fetching-engine';
 import { localize } from '@deriv-com/translations';
@@ -18,7 +19,7 @@ import QuickStrategy1 from './quick-strategy';
 import WorkspaceWrapper from './workspace-wrapper';
 
 const BotBuilder = observer(() => {
-    const { dashboard, app, run_panel, toolbar, quick_strategy, blockly_store } = useStore();
+    const { dashboard, app, run_panel, toolbar, quick_strategy, blockly_store, journal } = useStore();
     const { active_tab, active_tour, is_preview_on_popup } = dashboard;
     const { is_open } = quick_strategy;
     const { is_running } = run_panel;
@@ -48,7 +49,20 @@ const BotBuilder = observer(() => {
             if (status === CONNECTION_STATUS.OPENED && !startInFlight) {
                 startInFlight = true;
                 void sniperDigitFetchingEngine
-                    .start('R_100', () => undefined)
+                    .start('R_100', signal => {
+                        const digits = signal.lastDigits;
+                        if (!digits.length) return;
+                        const counts = Array.from({ length: 10 }, (_, value) => digits.filter(item => item === value).length);
+                        const distribution = counts.map((count, value) => `${value}:${(count / digits.length * 100).toFixed(0)}%`).join('  ');
+                        const overTwo = digits.filter(value => value >= 3).length;
+                        const overTwoShare = overTwo / digits.length * 100;
+                        const latest = digits[digits.length - 1];
+                        journal.pushMessage(
+                            `LIVE DERIV DIGITS · ${signal.symbol} · latest ${latest} · rolling ${digits.length}/30 ticks · ${distribution} · Over 2 sample share ${overTwoShare.toFixed(1)}% · ${new Date(signal.receivedAt).toISOString()}. Historical frequency only; not a prediction.`,
+                            MessageTypes.NOTIFY,
+                            'journal__item--content'
+                        );
+                    })
                     .catch(error => {
                         if (!disposed) console.warn('[TradePilot] Live digit signal feed unavailable:', error);
                     })

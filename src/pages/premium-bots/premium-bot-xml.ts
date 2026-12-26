@@ -87,7 +87,7 @@ const botXml = (id: string, category: string, tradeType: string, _contract: stri
   <block type="trade_definition" id="${id}-root" x="0" y="0">
     <statement name="TRADE_OPTIONS">
       <block type="trade_definition_market" id="${id}-market">
-        <field name="MARKET_LIST">volidx</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
+        <field name="MARKET_LIST">synthetic_index</field><field name="SUBMARKET_LIST">random_index</field><field name="SYMBOL_LIST">R_100</field>
         <next><block type="trade_definition_tradetype" id="${id}-trade-type">
           <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field>
           <next><block type="trade_definition_contracttype" id="${id}-contract-type">
@@ -103,15 +103,15 @@ const botXml = (id: string, category: string, tradeType: string, _contract: stri
         </block></next>
       </block>
     </statement>
-    ${sharedInit(id, direction)}
     <statement name="SUBMARKET"><block type="trade_definition_tradeoptions" id="${id}-trade-options">
       <mutation has_first_barrier="false" has_second_barrier="false" has_prediction="${prediction !== undefined}"></mutation>
-      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field><field name="AMOUNT_LIMITS"></field>
-      <value name="DURATION"><shadow type="math_number_positive"><field name="NUM">${duration}</field></shadow></value>
-      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`}
+      <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
+      <value name="DURATION"><shadow type="math_number"><field name="NUM">${duration}</field></shadow></value>
+      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number"><field name="NUM">${prediction}</field></shadow></value>`}
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
+  ${sharedInit(id, direction)}
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
   <!-- Sell only when Deriv confirms that an early sale is available.
@@ -204,7 +204,7 @@ export const buildDigitBarrierBotXml = (
   // Lock both the contract selector and purchase block to Digit Over; barrier 2 means winning digits 3–9.
   if (!xml.includes('<field name="TYPE_LIST">both</field>') ||
       !xml.includes('<field name="PURCHASE_LIST">DIGITOVER</field>') ||
-      !xml.includes('<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">2</field></shadow></value>') ||
+      !xml.includes('<value name="PREDICTION"><shadow type="math_number"><field name="NUM">2</field></shadow></value>') ||
       xml.includes('<field name="TYPE_LIST">DIGITUNDER</field>') ||
       xml.includes('<field name="PURCHASE_LIST">DIGITUNDER</field>')) {
     throw new Error('Diamond XML safety check failed: only Digit Over 2 is permitted.');
@@ -229,7 +229,7 @@ export const buildDigitBarrierBotXml = (
   // Diamond is intentionally a single-contract strategy. Serialize its stake as a native
   // numeric shadow instead of a variables_get block: the latter can reach Deriv's proposal
   // request without a resolved Blockly variable and be rejected as "Invalid input provided".
-  const amountBlock = `<value name="AMOUNT"><shadow type="math_number_positive"><field name="NUM">${settings.stake}</field></shadow></value>`;
+  const amountBlock = `<value name="AMOUNT"><shadow type="math_number"><field name="NUM">${settings.stake}</field></shadow></value>`;
   xml = xml.replace(/<value name="AMOUNT">[\s\S]*?<\/value>/, amountBlock);
   if (!xml.includes(amountBlock)) throw new Error('Diamond XML amount field could not be serialized.');
   return xml;
