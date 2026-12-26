@@ -21,6 +21,8 @@ describe('Premium bot XML templates', () => {
       expect(xml).toContain('<statement name="BEFOREPURCHASE_STACK">');
       expect(xml).toContain('<statement name="DURING_PURCHASE_STACK">');
       expect(xml).toContain('<statement name="AFTERPURCHASE_STACK">');
+      expect(xml).toContain('<variable type="" id="tp-premium-current-stake" islocal="false" iscloud="false">Premium Current Stake</variable>');
+      expect(xml).toContain('<field name="VAR" id="tp-premium-current-stake" variabletype="">Premium Current Stake</field>');
     }
   });
 });
