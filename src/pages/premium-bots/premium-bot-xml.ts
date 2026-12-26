@@ -36,7 +36,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean, singleRun = 
     <statement name="ELSE">${set("Premium Current Stake", get("Premium Maximum Stake"))}</statement></block>`;
   const lossUpdate = `<block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA">${number(1)}</value>
     <next><block type="controls_if"><mutation else="1"/><value name="IF0">${compare("GTE", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value>
-      <statement name="DO0">${reset}</statement><statement name="ELSE">${cappedIncrease}</statement>
+      <statement name="DO0">${set("Premium Current Stake", get("Premium Base Stake"))}</statement><statement name="ELSE">${cappedIncrease}</statement>
     </block></next></block>`;
   const restart = singleRun ? "" : `<next><block type="controls_if" id="${name}-restart-guard"><value name="IF0">${compare("LT", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value><statement name="DO0"><block type="trade_again"/></statement></block></next>`;
   return `<block type="controls_if" id="${name}-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
