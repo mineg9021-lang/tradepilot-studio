@@ -27,7 +27,7 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean, singleRun = 
   const number = (n: number) => `<block type="math_number"><field name="NUM">${n}</field></block>`;
   const compare = (op: string, a: string, b: string) =>
     `<block type="logic_compare"><field name="OP">${op}</field><value name="A">${a}</value><value name="B">${b}</value></block>`;
-  const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
+  const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
   // Increase by 1.5x only when the next stake remains below the configured cap.
   const belowCap = compare("LT", get("Premium Current Stake"),
     `<block type="math_arithmetic"><field name="OP">DIVIDE</field><value name="A">${get("Premium Maximum Stake")}</value><value name="B">${number(1.5)}</value></block>`);
@@ -192,7 +192,7 @@ export const buildDigitBarrierBotXml = (
     throw new Error('Diamond XML safety check failed: only Digit Over 2 is permitted.');
   }
   const setNumber = (variable: string, value: number) => {
-    const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = variable.replace(/[.*+?^${}()|[\]\]/g, '\$&');
     const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
     xml = xml.replace(pattern, '$1' + String(value));
   };
@@ -276,13 +276,13 @@ export const buildPremiumBotXmlForContract = (
   // CALL and PUT branches into the same purchase: rebuild the stack for the chosen side.
   if (selected.category === "callput") {
     const purchase = `<statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${contractCode}</field></block></statement>`;
-    xml = xml.replace(/<statement name="BEFOREPURCHASE_STACK">[\\s\\S]*?<\\/statement>/, purchase);
+    xml = xml.replace(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/, purchase);
   } else {
-    xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
+    xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
     // Buy the selected parity after observing the opposite parity as the entry trigger.
     const triggerParity = contractCode === "DIGITEVEN" ? 1 : 0;
     xml = xml.replace(
-      /(<value name="B"><block type="math_number"><field name="NUM">)0(<\\/field><\\/block><\\/value>)/,
+      /(<value name="B"><block type="math_number"><field name="NUM">)0(<\/field><\/block><\/value>)/,
       `$1${triggerParity}$2`
     );
   }
@@ -293,9 +293,9 @@ export const buildPremiumBotXmlForContract = (
     ? ""
     : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`;
   if (/<value name="PREDICTION">/.test(xml)) {
-    xml = xml.replace(/<value name="PREDICTION">[\\s\\S]*?<\\/value>/, predictionBlock);
+    xml = xml.replace(/<value name="PREDICTION">[\s\S]*?<\/value>/, predictionBlock);
   } else if (predictionBlock) {
-    xml = xml.replace(/(<value name="DURATION">[\\s\\S]*?<\\/value>)/, `$1${predictionBlock}`);
+    xml = xml.replace(/(<value name="DURATION">[\s\S]*?<\/value>)/, `$1${predictionBlock}`);
   }
   if (!xml.includes(`<field name="TYPE_LIST">${contractCode}</field>`) ||
       !xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
@@ -303,8 +303,8 @@ export const buildPremiumBotXmlForContract = (
       !xml.includes(`<field name="TRADETYPE_LIST">${selected.tradeType}</field>`)) {
     throw new Error("Generated XML did not pass the contract consistency check.");
   }
-  if (selected.category === "callput" && /<field name="PURCHASE_LIST">(?:CALL|PUT)<\\/field>/.test(
-    xml.match(/<statement name="BEFOREPURCHASE_STACK">[\\s\\S]*?<\\/statement>/)?.[0] || ""
+  if (selected.category === "callput" && /<field name="PURCHASE_LIST">(?:CALL|PUT)<\/field>/.test(
+    xml.match(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/)?.[0] || ""
   ) && !xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`)) {
     throw new Error("Generated Rise/Fall purchase does not match the selected direction.");
   }
