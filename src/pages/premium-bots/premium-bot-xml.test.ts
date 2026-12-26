@@ -65,7 +65,7 @@ describe('Diamond Over 2 XML', () => {
     expect(xml).toContain('<field name="PURCHASE_LIST">DIGITOVER</field>');
     expect(xml).toContain('<field name="NUM">2</field>');
     expect(xml).toContain('<field name="SYMBOL_LIST">R_100</field>');
-    expect(xml).toContain('<value name="AMOUNT"><shadow type="math_number_positive"><field name="NUM">0.35</field></shadow></value>');
+    expect(xml).toContain('<value name="AMOUNT"><shadow type="math_number"><field name="NUM">0.35</field></shadow></value>');
     expect(xml).not.toMatch(/<value name="AMOUNT"><block type="variables_get"/);
     expect(xml).not.toContain('DIGITUNDER');
   });
