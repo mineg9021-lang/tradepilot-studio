@@ -400,6 +400,7 @@ const AppWrapper = observer(() => {
                                 label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
                                 id='id-diamond'
                             >
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
                                 <Diamond handleTabChange={handleTabChange} />
                             </div>
                             <div
@@ -414,7 +415,9 @@ const AppWrapper = observer(() => {
                                     </>
                                 }
                                 id='id-bot-builder'
-                            />
+                            >
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
+                            </div>
                             <div
                                 label={
                                     <>
@@ -453,6 +456,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-tutorials'
                             >
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
                                 <div className='tutorials-wrapper'>
                                     <Suspense
                                         fallback={
@@ -467,6 +471,7 @@ const AppWrapper = observer(() => {
                                 label={<><span aria-hidden='true'>🤖</span><Localize i18n_default_text='Bots & Templates' /></>}
                                 id='id-bots-templates'
                             >
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
                                 <PremiumBots />
                             </div>
                         </Tabs>
