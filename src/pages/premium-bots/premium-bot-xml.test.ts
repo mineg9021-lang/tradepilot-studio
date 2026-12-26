@@ -1,7 +1,7 @@
 import { buildDiamondOver2BotXml, buildPremiumBotXmlForContract, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
 
 describe('Premium bot XML templates', () => {
-  it('includes the native trade options amount-limits field and a guarded sell condition', () => {
+  it('uses registered Deriv fields and includes a guarded sell condition', () => {
     for (const xml of Object.values(PREMIUM_BOT_XML)) {
       expect(xml).not.toContain('AMOUNT_LIMITS');
       expect(xml).toContain('<block type="during_purchase"');
@@ -13,7 +13,7 @@ describe('Premium bot XML templates', () => {
   it('includes all four Deriv root sections and run-once initialization', () => {
     for (const xml of Object.values(PREMIUM_BOT_XML)) {
       expect(xml).toContain('<statement name="TRADE_OPTIONS">');
-      expect(xml).toMatch(/<block type="trade_definition_restartonerror"[\\s\\S]*?<statement name="INITIALIZATION">[\\s\\S]*?<\\/statement>[\\s\\S]*?<\\/block>/);
+      expect(xml).toMatch(/<\\/statement>\\s*<\\/block>\\s*<statement name="INITIALIZATION">[\\s\\S]*?<\\/statement>/);
       expect(xml).toContain('<statement name="SUBMARKET">');
       expect(xml).toContain('<block type="before_purchase"');
       expect(xml).toContain('<block type="during_purchase"');
@@ -23,6 +23,7 @@ describe('Premium bot XML templates', () => {
       expect(xml).toContain('<statement name="AFTERPURCHASE_STACK">');
       expect(xml).toContain('<variable type="" id="tp-premium-current-stake" islocal="false" iscloud="false">Premium Current Stake</variable>');
       expect(xml).toContain('<field name="VAR" id="tp-premium-current-stake" variabletype="">Premium Current Stake</field>');
+      expect(xml).not.toContain('math_number_positive');
     }
   });
 });
