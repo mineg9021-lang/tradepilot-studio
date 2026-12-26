@@ -23,17 +23,17 @@ type BotProfile = {
 const BOTS: BotProfile[] = [
     {
         id: 'over-two-recovery', name: 'Over 2 · Fixed Strategy', symbol: 'R_100', category: 'Digits', contract: 'Digit Over 2 only', duration: '1 tick',
-        entry: 'Use the configured Over 2 entry condition only. Do not switch contract type or barrier after a loss.',
+        entry: 'Submit the configured one-tick Digit Over 2 contract. A win is based on the final digit being 3–9; no predictive filter is claimed.',
         purchase: 'Submit Digit Over 2 only (winning digits 3–9). Under 7 is not part of this strategy and must never be purchased as a recovery trade.',
-        sell: 'Hold each one-tick Digit Over 2 contract to expiry and use Deriv’s official settlement result. No unsupported early-sell rule is added.',
-        restart: 'After settlement, only a new Over 2 entry is permitted. No Under 7 recovery, contract switching, or automatic loss-chasing is configured.',
+        sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
+        restart: 'Record each loss and reset the loss counter after a win. Restart Over 2 only while fewer than 3 consecutive losses have occurred; stop after 3. Never switch to Under.',
         detail: 'A historical digit-frequency filter is descriptive only; it does not predict or guarantee the next tick result.',
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
         entry: 'Analyze the latest tick digit. An EVEN digit (0, 2, 4, 6 or 8) is the entry trigger; an ODD digit means wait.',
         purchase: 'ODD ONLY: when the latest observed digit is EVEN, submit a DIGITODD one-tick contract. Never submit DIGITEVEN. If the latest digit is ODD, do not purchase; continue waiting for an EVEN entry signal.',
-        sell: 'Hold each one-tick DIGITODD contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
+        sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
         restart: 'After settlement, update the capped stake and loss counter, then resume monitoring. Every new purchase still requires an EVEN entry digit and is always DIGITODD.',
         detail: 'Even digits are entry signals only, not contracts to buy. The strategy trades ODD exclusively and does not guarantee the next tick result.',
     },
@@ -41,7 +41,7 @@ const BOTS: BotProfile[] = [
         id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
         entry: 'The current template alternates Call and Put direction for a two-tick contract.',
         purchase: 'XML purchase stack selects CALL or PUT using Contract Direction and submits one two-tick contract.',
-        sell: 'Hold the two-tick contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
+        sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
         restart: 'After the contract closes, update the result and stake state, then prepare the next direction. A second concurrent contract must not be submitted.',
         detail: 'The current version is a single-contract direction switcher. It does not place both sides simultaneously.',
     },
@@ -49,7 +49,7 @@ const BOTS: BotProfile[] = [
         id: 'rise-fall', name: 'Rise / Fall Auto', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '1 tick',
         entry: 'The current template alternates Call and Put direction after settlement.',
         purchase: 'XML purchase stack selects CALL or PUT using Contract Direction and submits one one-tick contract.',
-        sell: 'Hold the one-tick contract to expiry and use Deriv’s official settlement result. No early sale is attempted.',
+        sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
         restart: 'Record settlement, reset stake after a win, apply capped loss progression after a loss, and continue only while the bot remains running and risk limits permit.',
         detail: 'Market ranking and statistical signal confidence remain future engine work; the current template does not claim predictive accuracy.',
     },
@@ -225,10 +225,10 @@ const PremiumBots = observer(() => {
                     </button>
                 </div>
                 <dl>
-                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses. Confirm the account currency and stake limits before running.</dd></div>
+                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. {bot.id === 'over-two-recovery' ? 'The XML starts at 1 USD fixed stake and stops after 3 consecutive losses; it does not increase stake.' : 'The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses.'} Confirm the account currency and stake limits before running.</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
-                    <div><dt>3. Sell conditions</dt><dd>{bot.sell} The current one-tick Digit contracts settle automatically at expiry; the template does not issue an early-sell request.</dd></div>
-                    <div><dt>4. Restart trading conditions</dt><dd>{bot.restart} The XML uses Deriv's settlement result and only reaches the next trade through its configured trade-again block.</dd></div>
+                    <div><dt>3. Sell conditions</dt><dd>{bot.sell} The XML checks Deriv’s check-sell result and sends sell_at_market only when an early sale is available; otherwise the contract settles at expiry.</dd></div>
+                    <div><dt>4. Restart trading conditions</dt><dd>{bot.restart} The XML uses Deriv's settlement result and reaches the next trade only through its configured, loss-limited trade-again block.</dd></div>
                     <div><dt>5. Run once at start</dt><dd>Initialize the strategy variables once when the bot starts. This setup does not place an immediate purchase; the bot waits for its configured purchase condition.</dd></div>
                 </dl>
                 <p className='premium-bots__note'>{bot.detail}</p>
