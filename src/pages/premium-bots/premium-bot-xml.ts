@@ -62,7 +62,13 @@ const overTwoAfterPurchase = () => `
       <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field>
         <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
       </block></statement>
-      <next><block type="trade_again" id="premium-over-two-restart"/></next>
+      <next><block type="controls_if" id="premium-over-two-restart-guard">
+        <value name="IF0"><block type="logic_compare"><field name="OP">LT</field>
+          <value name="A"><block type="variables_get"><field name="VAR">Premium Consecutive Losses</field></block></value>
+          <value name="B"><block type="variables_get"><field name="VAR">Premium Maximum Consecutive Losses</field></block></value>
+        </block></value>
+        <statement name="DO0"><block type="trade_again" id="premium-over-two-restart"/></statement>
+      </block></next>
     </block></next>
   </block>`;
 
