@@ -107,6 +107,7 @@ class SniperDigitFetchingEngine {
         const even = digits.filter(digit => digit % 2 === 0).length;
         const odd = digits.length - even;
         const recent = digits.slice(-20);
+        const journalWindow = digits.slice(-30);
         const recentOver = recent.filter(digit => digit >= 4).length;
         const recentOver2 = recent.filter(digit => digit >= 3).length;
         const recentEven = recent.filter(digit => digit % 2 === 0).length;
@@ -132,7 +133,7 @@ class SniperDigitFetchingEngine {
             target: parityLead === 'tie'
                 ? (over === underOrEqual ? { leadingGroup: 'tie', margin: 0 } : { leadingGroup: over > underOrEqual ? 'over3' : 'under3', margin: Math.abs(over - underOrEqual) })
                 : { leadingGroup: parityLead, margin: Math.abs(even - odd) },
-            lastDigits: recent,
+            lastDigits: journalWindow,
             receivedAt: Date.now(),
         };
         (window as Window & { TradePilotSniperSignal?: SniperBotSignal }).TradePilotSniperSignal = signal;
