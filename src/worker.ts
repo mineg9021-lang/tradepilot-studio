@@ -6,7 +6,7 @@ interface Env {
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
-type Strategy = "over-two" | "over-three" | "loss-under-seven" | "parity-ai" | "only-up-down" | "rise-fall" | "unsupported";
+type Strategy = "over-two-recovery" | "parity-ai" | "only-up-down" | "rise-fall" | "unsupported";
 type Plan = { strategy: Strategy; symbol: string; baseStake: number; maxStake: number; duration: number; explanation: string };
 
 const SYMBOLS = new Set(["R_10", "R_25", "R_50", "R_75", "R_100", "1HZ10V", "1HZ25V", "1HZ50V", "1HZ75V", "1HZ100V"]);
@@ -18,7 +18,7 @@ function parsePlan(raw: string): Plan {
   const end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("The AI strategy planner did not return structured settings. Please try a clearer strategy description.");
   const data = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
-  const allowed: Strategy[] = ["over-two", "over-three", "loss-under-seven", "parity-ai", "only-up-down", "rise-fall", "unsupported"];
+  const allowed: Strategy[] = ["over-two-recovery", "parity-ai", "only-up-down", "rise-fall", "unsupported"];
   const strategy = allowed.includes(data.strategy as Strategy) ? data.strategy as Strategy : "unsupported";
   const symbol = typeof data.symbol === "string" && SYMBOLS.has(data.symbol) ? data.symbol : "R_100";
   const baseStake = clamp(data.baseStake, 0.35, 1000, 1);
@@ -29,14 +29,12 @@ function parsePlan(raw: string): Plan {
 
 function compile(plan: Plan): string {
   const ids: Record<Exclude<Strategy, "unsupported">, string> = {
-    "over-two": "over-two",
-    "over-three": "over-three",
-    "loss-under-seven": "loss-under-seven",
+    "over-two-recovery": "over-two-recovery",
     "parity-ai": "parity-ai",
     "only-up-down": "only-up-down",
     "rise-fall": "rise-fall",
   };
-  if (plan.strategy === "unsupported") throw new Error("This request does not match a verified built-in Deriv strategy yet. The generator will not invent Blockly blocks. Try Digit Over 2, Digit Over 3, Under 7, Even-trigger-to-ODD, or Rise/Fall.");
+  if (plan.strategy === "unsupported") throw new Error("This request does not match a verified built-in Deriv strategy yet. The generator will not invent Blockly blocks. Try Digit Over 2, Even-trigger-to-ODD, Even/Odd, Only Up/Down, or Rise/Fall.");
   let xml = PREMIUM_BOT_XML[ids[plan.strategy]];
   if (!xml) throw new Error("No verified XML template is available for the selected strategy.");
   xml = xml.replace(/<field name="SYMBOL_LIST">[^<]+<\/field>/, `<field name="SYMBOL_LIST">${plan.symbol}</field>`);
@@ -46,18 +44,49 @@ function compile(plan: Plan): string {
   return xml;
 }
 
-function validateCompiledXml(xml: string): void {
-  const required = ["trade_definition", "before_purchase", "after_purchase", "trade_definition_market", "trade_definition_tradetype", "trade_definition_contracttype", "trade_definition_restartbuysell", "trade_definition_restartonerror", "trade_definition_tradeoptions", "trade_again"];
-  if (!xml.startsWith("<xml") || !xml.includes("</xml>")) throw new Error("The XML compiler did not produce a complete document.");
-  for (const type of required) {
-    if (!new RegExp(`<block\\s+[^>]*type=["']${type}["']`).test(xml)) throw new Error(`Verified XML template is missing required block: ${type}`);
+function validateCompiledXml(xml: string, strategy: Strategy): void {
+  const singleRun = strategy === "over-two-recovery";
+  const required = [
+    "trade_definition",
+    "before_purchase",
+    "after_purchase",
+    "trade_definition_market",
+    "trade_definition_tradetype",
+    "trade_definition_contracttype",
+    "trade_definition_restartbuysell",
+    "trade_definition_restartonerror",
+    "trade_definition_tradeoptions",
+  ];
+
+  if (!xml.startsWith("<xml") || !xml.includes("</xml>")) {
+    throw new Error("The XML compiler did not produce a complete document.");
   }
+
+  for (const type of required) {
+    if (!new RegExp(`<block\\s+[^>]*type=["']${type}["']`).test(xml)) {
+      throw new Error(`Verified XML template is missing required block: ${type}`);
+    }
+  }
+
+  if (!singleRun && !/<block\s+[^>]*type=["']trade_again["']/.test(xml)) {
+    throw new Error("Verified repeating template is missing trade_again.");
+  }
+
   for (const statement of ["TRADE_OPTIONS", "INITIALIZATION", "SUBMARKET", "BEFOREPURCHASE_STACK", "AFTERPURCHASE_STACK"]) {
-    if (!new RegExp(`<statement\\s+name=["']${statement}["']>\\s*<block`).test(xml)) throw new Error(`Verified XML template has an empty ${statement} section.`);
+    const pattern = new RegExp(`<statement\\s+name=["']${statement}["']>`);
+    if (!pattern.test(xml)) {
+      throw new Error(`Verified XML template is missing ${statement}.`);
+    }
+
+    if (!(singleRun && statement === "AFTERPURCHASE_STACK")) {
+      const content = xml.split(pattern)[1];
+      if (!content || !/^\s*<block/.test(content)) {
+        throw new Error(`Verified XML template has an empty ${statement} section.`);
+      }
+    }
   }
 }
-
-const PLANNER = `You are a strategy-to-configuration parser for a Deriv DBot compiler. You do NOT write XML or Blockly code. Return only one JSON object with keys strategy, symbol, baseStake, maxStake, duration, explanation. strategy must be exactly one of: over-two, over-three, loss-under-seven, parity-ai, only-up-down, rise-fall, unsupported. Choose unsupported if the requested entry/exit logic cannot be represented by those exact templates. Map "odd only after an even last digit" to parity-ai. Map a request for rising/falling or call/put direction selection to rise-fall or only-up-down as appropriate. Supported symbols: R_10, R_25, R_50, R_75, R_100, 1HZ10V, 1HZ25V, 1HZ50V, 1HZ75V, 1HZ100V. Use R_100 if no market is specified. Stake defaults: baseStake 1 USD, maxStake 8 USD. Duration is ticks, default 1 (only-up-down defaults 2). Keep baseStake between 0.35 and 1000, maxStake >= baseStake and <=1000, duration 1-10. Do not claim a strategy is profitable. Never invent additional strategies or custom Blockly logic. User request follows:`;
+const PLANNER = `You are a strategy-to-configuration parser for a Deriv DBot compiler. You do NOT write XML or Blockly code. Return only one JSON object with keys strategy, symbol, baseStake, maxStake, duration, explanation. strategy must be exactly one of: over-two-recovery, parity-ai, only-up-down, rise-fall, unsupported. Map Digit Over 2 to over-two-recovery. Choose unsupported if the requested entry/exit logic cannot be represented by those exact templates. Map "odd only after an even last digit" to parity-ai. Map a request for rising/falling or call/put direction selection to rise-fall or only-up-down as appropriate. Supported symbols: R_10, R_25, R_50, R_75, R_100, 1HZ10V, 1HZ25V, 1HZ50V, 1HZ75V, 1HZ100V. Use R_100 if no market is specified. Stake defaults: baseStake 1 USD, maxStake 8 USD. Duration is ticks, default 1 (only-up-down defaults 2). Keep baseStake between 0.35 and 1000, maxStake >= baseStake and <=1000, duration 1-10. Do not claim a strategy is profitable. Never invent additional strategies or custom Blockly logic. User request follows:`;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -74,7 +103,7 @@ export default {
         });
         const plan = parsePlan(String(result.response || ""));
         const xml = compile(plan);
-        validateCompiledXml(xml);
+        validateCompiledXml(xml, plan.strategy);
         return Response.json({ xml, strategy: plan.strategy, symbol: plan.symbol, settings: { baseStake: plan.baseStake, maxStake: plan.maxStake, duration: plan.duration }, explanation: plan.explanation, model: MODEL, validation: "compiled-from-verified-template" });
       } catch (error) {
         return Response.json({ error: error instanceof Error ? error.message : "AI XML generation failed. Please try again." }, { status: 422 });
