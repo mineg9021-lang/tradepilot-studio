@@ -96,9 +96,7 @@ const botXml = (id: string, category: string, tradeType: string, _contract: stri
               <field name="CANDLEINTERVAL_LIST">60</field>
               <next><block type="trade_definition_restartbuysell" id="${id}-restart-buy-sell">
                 <field name="TIME_MACHINE_ENABLED">FALSE</field>
-                <next><block type="trade_definition_restartonerror" id="${id}-restart-error"><field name="RESTARTONERROR">FALSE</field>
-                  ${sharedInit(id, direction)}
-                </block></next>
+                <next><block type="trade_definition_restartonerror" id="${id}-restart-error"><field name="RESTARTONERROR">FALSE</field></block></next>
               </block></next>
             </block></next>
           </block></next>
@@ -109,10 +107,11 @@ const botXml = (id: string, category: string, tradeType: string, _contract: stri
       <mutation has_first_barrier="false" has_second_barrier="false" has_prediction="${prediction !== undefined}"></mutation>
       <field name="DURATIONTYPE_LIST">t</field><field name="CURRENCY_LIST">USD</field>
       <value name="DURATION"><shadow type="math_number"><field name="NUM">${duration}</field></shadow></value>
-      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${prediction}</field></shadow></value>`}
+      ${prediction === undefined ? "" : `<value name="PREDICTION"><shadow type="math_number"><field name="NUM">${prediction}</field></shadow></value>`}
       <value name="AMOUNT"><block type="variables_get"><field name="VAR">Premium Current Stake</field></block></value>
     </block></statement>
   </block>
+  ${sharedInit(id, direction)}
   <!-- Purchase conditions execute before each proposal purchase. Keep strategy-specific gates in this stack. -->
   <block type="before_purchase" id="${id}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK">${purchase}</statement></block>
   <!-- Sell only when Deriv confirms that an early sale is available.
