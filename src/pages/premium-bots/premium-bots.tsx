@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import Text from '@/components/shared_ui/text';
 import { useStore } from '@/hooks/useStore';
+import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { MessageTypes } from '@/external/bot-skeleton';
 import { buildPremiumBotXmlForContract, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
 import './premium-bots.scss';
 
@@ -31,32 +33,79 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'parity-ai', name: 'Even / Odd Sniper', symbol: 'R_100', category: 'Digits', contract: 'Even / Odd', duration: '1 tick',
-        entry: 'Analyze the latest tick digit. An EVEN digit (0, 2, 4, 6 or 8) is the entry trigger; an ODD digit means wait.',
-        purchase: 'ODD ONLY: when the latest observed digit is EVEN, submit a DIGITODD one-tick contract. Never submit DIGITEVEN. If the latest digit is ODD, do not purchase; continue waiting for an EVEN entry signal.',
+        entry: 'Analyze the latest tick digit and wait for the parity opposite to the selected Even or Odd contract.',
+        purchase: 'Use the opposite parity as the entry trigger, then submit only the selected DIGITEVEN or DIGITODD one-tick contract. Never purchase both sides.',
         sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
-        restart: 'After settlement, update the capped stake and loss counter, then resume monitoring. Every new purchase still requires an EVEN entry digit and is always DIGITODD.',
-        detail: 'Even digits are entry signals only, not contracts to buy. The strategy trades ODD exclusively and does not guarantee the next tick result.',
+        restart: 'After settlement, update the capped stake and loss counter, then resume monitoring. Every new purchase must pass the opposite-parity entry condition and uses only the selected contract.',
+        detail: 'The selected Even or Odd contract is traded only after the opposite parity appears; this is a rule-based trigger, not a prediction guarantee.',
     },
     {
         id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '2 ticks',
-        entry: 'The current template alternates Call and Put direction for a two-tick contract.',
-        purchase: 'XML purchase stack selects CALL or PUT using Contract Direction and submits one two-tick contract.',
+        entry: 'Choose Rise (Call) or Fall (Put); the loaded XML submits only that selected two-tick contract.',
+        purchase: 'XML purchase stack submits only the selected CALL or PUT two-tick contract.',
         sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
-        restart: 'After the contract closes, update the result and stake state, then prepare the next direction. A second concurrent contract must not be submitted.',
-        detail: 'The current version is a single-contract direction switcher. It does not place both sides simultaneously.',
+        restart: 'After settlement, update the capped stake and loss counter. A new contract is submitted only on the same selected direction and within the loss limit.',
+        detail: 'The strategy is fixed to one selected direction per run; it never submits both CALL and PUT.',
     },
     {
         id: 'rise-fall', name: 'Rise / Fall Auto', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '1 tick',
-        entry: 'The current template alternates Call and Put direction after settlement.',
-        purchase: 'XML purchase stack selects CALL or PUT using Contract Direction and submits one one-tick contract.',
+        entry: 'Choose Rise (Call) or Fall (Put); the loaded XML submits only that selected one-tick contract.',
+        purchase: 'XML purchase stack submits only the selected CALL or PUT one-tick contract.',
         sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
-        restart: 'Record settlement, reset stake after a win, apply capped loss progression after a loss, and continue only while the bot remains running and risk limits permit.',
-        detail: 'Market ranking and statistical signal confidence remain future engine work; the current template does not claim predictive accuracy.',
+        restart: 'Record settlement, reset stake after a win, apply capped 1.5x progression after a loss, and continue only while fewer than 3 consecutive losses have occurred.',
+        detail: 'This is a fixed-direction Rise/Fall contract template. It does not claim a predictive market edge or guaranteed accuracy.',
     },
 ];
 
 const PremiumBots = observer(() => {
-    const { dashboard, load_modal } = useStore();
+    const { dashboard, load_modal, client, journal } = useStore();
+
+    // Stream real Deriv ticks into Journal as a rolling per-digit distribution.
+    // Percentages are sample frequencies, not forecasts or win probabilities.
+    useEffect(() => {
+        const api = api_base.api as any;
+        if (dashboard.active_tab !== DBOT_TABS.DASHBOARD || !client.is_logged_in || !api_base.is_authorized || !api) return undefined;
+        const symbol = 'R_100';
+        const digits: number[] = [];
+        let subscriptionId: string | null = null;
+        let disposed = false;
+        const listener = api.onMessage().subscribe((message: any) => {
+            let payload = message?.data ?? message;
+            if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { return; } }
+            const tick = payload?.tick;
+            if ((payload?.msg_type !== 'tick' && !tick) || String(tick?.symbol || '') !== symbol || tick.quote == null) return;
+            const pip = Number(api_base.pip_sizes?.[symbol] ?? 0.01);
+            const decimals = Number.isFinite(pip) && pip > 0 ? Math.max(0, Math.min(10, Math.round(-Math.log10(pip)))) : 2;
+            const quote = Number(tick.quote);
+            if (!Number.isFinite(quote)) return;
+            const digit = Number(quote.toFixed(decimals).replace('.', '').slice(-1));
+            if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
+            digits.push(digit);
+            if (digits.length > 30) digits.shift();
+            const counts = Array.from({ length: 10 }, (_, value) => digits.filter(item => item === value).length);
+            const distribution = counts.map((count, value) => `${value}:${digits.length ? (count / digits.length * 100).toFixed(0) : '0'}%`).join('  ');
+            const overTwo = digits.filter(value => value >= 3).length;
+            const overTwoShare = digits.length ? overTwo / digits.length * 100 : 0;
+            const time = tick.epoch ? new Date(Number(tick.epoch) * 1000).toISOString() : new Date().toISOString();
+            journal.pushMessage(
+                `LIVE DERIV DIGITS · ${symbol} · latest ${digit} · rolling ${digits.length}/30 ticks · ${distribution} · Over 2 sample share ${overTwoShare.toFixed(1)}% · ${time}. Historical frequency only; not a prediction.`,
+                MessageTypes.NOTIFY,
+                'journal__item--content'
+            );
+        });
+        api.send({ ticks: symbol, subscribe: 1 }).then((response: any) => {
+            if (response?.error) { if (!disposed) journal.pushMessage(`Live digit feed error: ${response.error.message || 'Deriv subscription failed.'}`, MessageTypes.ERROR); return; }
+            subscriptionId = response?.subscription?.id ?? null;
+            if (disposed && subscriptionId) void api.send({ forget: subscriptionId });
+        }).catch((error: any) => {
+            if (!disposed) journal.pushMessage(`Live digit feed error: ${error?.message || 'Unable to subscribe to Deriv ticks.'}`, MessageTypes.ERROR);
+        });
+        return () => {
+            disposed = true;
+            listener.unsubscribe();
+            if (subscriptionId) void api.send({ forget: subscriptionId });
+        };
+    }, [dashboard.active_tab, client.is_logged_in, journal]);
     const [selected, setSelected] = useState('over-two-recovery');
     const [loadingId, setLoadingId] = useState('');
     const [message, setMessage] = useState('');
@@ -185,22 +234,14 @@ const PremiumBots = observer(() => {
                             disabled={bot.id === 'over-two-recovery' || loadingId !== ''}
                             onChange={event => setSelectedContracts(current => ({ ...current, [bot.id]: event.target.value as PremiumContractCode }))}
                         >
-                            <optgroup label='Digits · Over / Under'>
-                                <option value='DIGITOVER'>Digit Over</option>
-                                
-                            </optgroup>
-                            <optgroup label='Digits · Even / Odd'>
+                            {bot.id === 'parity-ai' && <optgroup label='Digits · Even / Odd'>
                                 <option value='DIGITEVEN'>Digit Even</option>
                                 <option value='DIGITODD'>Digit Odd</option>
-                            </optgroup>
-                            <optgroup label='Digits · Matches / Differs'>
-                                <option value='DIGITMATCH'>Matches</option>
-                                <option value='DIGITDIFF'>Differs</option>
-                            </optgroup>
-                            <optgroup label='Rise / Fall'>
-                                <option value='CALL'>Rise</option>
-                                <option value='PUT'>Fall</option>
-                            </optgroup>
+                            </optgroup>}
+                            {(bot.id === 'only-up-down' || bot.id === 'rise-fall') && <optgroup label='Rise / Fall'>
+                                <option value='CALL'>Rise (Call)</option>
+                                <option value='PUT'>Fall (Put)</option>
+                            </optgroup>}
                         </select>
                     </div>
                     {(selectedContract === 'DIGITOVER' || selectedContract === 'DIGITUNDER') && (
@@ -225,7 +266,7 @@ const PremiumBots = observer(() => {
                     </button>
                 </div>
                 <dl>
-                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. {bot.id === 'over-two-recovery' ? 'The XML starts at 1 USD fixed stake and stops after 3 consecutive losses; it does not increase stake.' : 'The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses.'} Confirm the account currency and stake limits before running.</dd></div>
+                    <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. {bot.id === 'over-two-recovery' ? 'The XML starts at 1 USD fixed stake and stops after 3 consecutive losses; it does not increase stake.' : 'The XML initializes a 1 USD base stake, applies a 1.5x progression capped at 8 USD, resets after a win, and stops after 3 consecutive losses.'} Confirm the account currency and stake limits before running.</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
                     <div><dt>3. Sell conditions</dt><dd>{bot.sell} The XML checks Deriv’s check-sell result and sends sell_at_market only when an early sale is available; otherwise the contract settles at expiry.</dd></div>
                     <div><dt>4. Restart trading conditions</dt><dd>{bot.restart} The XML uses Deriv's settlement result and reaches the next trade only through its configured, loss-limited trade-again block.</dd></div>

@@ -21,6 +21,8 @@ describe('Premium bot XML templates', () => {
       expect(xml).toContain('<statement name="BEFOREPURCHASE_STACK">');
       expect(xml).toContain('<statement name="DURING_PURCHASE_STACK">');
       expect(xml).toContain('<statement name="AFTERPURCHASE_STACK">');
+      expect(xml).toContain('<variable type="" id="tp-premium-current-stake" islocal="false" iscloud="false">Premium Current Stake</variable>');
+      expect(xml).toContain('<field name="VAR" id="tp-premium-current-stake" variabletype="">Premium Current Stake</field>');
     }
   });
 });
@@ -28,10 +30,10 @@ describe('Premium bot XML templates', () => {
 
   it('sets a real contract type and completes purchase, sell, restart and run-once sections for every bot', () => {
     const expectedTypes: Record<string, string> = {
-      'over-two-recovery': 'DIGITOVER',
-      'parity-ai': 'DIGITODD',
-      'only-up-down': 'CALL',
-      'rise-fall': 'CALL',
+      'over-two-recovery': 'both',
+      'parity-ai': 'both',
+      'only-up-down': 'both',
+      'rise-fall': 'both',
     };
     for (const [botId, xml] of Object.entries(PREMIUM_BOT_XML)) {
       expect(xml).toContain(`<field name="TYPE_LIST">${expectedTypes[botId]}</field>`);
@@ -57,8 +59,8 @@ describe('Diamond Over 2 XML', () => {
   it('builds a single Digit Over 2 contract for the selected market', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
-    expect(xml).toContain('<field name="TYPE_LIST">DIGITOVER</field>');
-    expect(xml).not.toContain('<field name="TYPE_LIST">both</field>');
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
+    expect(xml).not.toContain('<field name="PURCHASE_LIST">DIGITUNDER</field>');
     expect(xml).toContain('<field name="PURCHASE_LIST">DIGITOVER</field>');
     expect(xml).toContain('<field name="NUM">2</field>');
     expect(xml).toContain('<field name="SYMBOL_LIST">R_100</field>');
@@ -84,38 +86,52 @@ describe('Diamond Over 2 XML', () => {
 
 
 describe('Premium bot contract selector XML', () => {
-  const selections: Array<{ code: PremiumContractCode; category: string; tradeType: string; prediction?: number }> = [
-    { code: 'DIGITOVER', category: 'digits', tradeType: 'overunder', prediction: 3 },
-    { code: 'DIGITUNDER', category: 'digits', tradeType: 'overunder', prediction: 6 },
-    { code: 'DIGITEVEN', category: 'digits', tradeType: 'evenodd' },
-    { code: 'DIGITODD', category: 'digits', tradeType: 'evenodd' },
-    { code: 'DIGITMATCH', category: 'digits', tradeType: 'matchesdiffers', prediction: 5 },
-    { code: 'DIGITDIFF', category: 'digits', tradeType: 'matchesdiffers', prediction: 5 },
-    { code: 'CALL', category: 'callput', tradeType: 'risefall' },
-    { code: 'PUT', category: 'callput', tradeType: 'risefall' },
+  const selections: Array<{ bot: string; code: PremiumContractCode; category: string; tradeType: string }> = [
+    { bot: 'parity-ai', code: 'DIGITEVEN', category: 'digits', tradeType: 'evenodd' },
+    { bot: 'parity-ai', code: 'DIGITODD', category: 'digits', tradeType: 'evenodd' },
+    { bot: 'only-up-down', code: 'CALL', category: 'callput', tradeType: 'risefall' },
+    { bot: 'only-up-down', code: 'PUT', category: 'callput', tradeType: 'risefall' },
+    { bot: 'rise-fall', code: 'CALL', category: 'callput', tradeType: 'risefall' },
+    { bot: 'rise-fall', code: 'PUT', category: 'callput', tradeType: 'risefall' },
   ];
 
-  it.each(selections)('generates matching contract fields for $code', selection => {
-    const xml = buildPremiumBotXmlForContract('parity-ai', selection.code, selection.prediction ?? 3, selection.prediction ?? 5);
+  it.each(selections)('generates matching contract fields for $bot / $code', selection => {
+    const xml = buildPremiumBotXmlForContract(selection.bot, selection.code);
     expect(xml).toContain(`<field name="TRADETYPECAT_LIST">${selection.category}</field>`);
     expect(xml).toContain(`<field name="TRADETYPE_LIST">${selection.tradeType}</field>`);
-    expect(xml).toContain(`<field name="TYPE_LIST">${selection.code}</field>`);
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).toContain(`<field name="PURCHASE_LIST">${selection.code}</field>`);
-    if (selection.prediction !== undefined) {
-      expect(xml).toContain(`<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">${selection.prediction}</field></shadow></value>`);
-      expect(xml).toContain('has_prediction="true"');
-    } else {
-      expect(xml).toContain('has_prediction="false"');
-      expect(xml).not.toContain('<value name="PREDICTION">');
+    expect(xml).toContain('has_prediction="false"');
+    expect(xml).not.toContain('<value name="PREDICTION">');
+    if (selection.category === 'callput') {
+      const beforePurchase = xml.match(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/)?.[0] || '';
+      expect(beforePurchase).toBe(`<statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${selection.code}</field></block></statement>`);
+      expect(beforePurchase).not.toContain(selection.code === 'CALL' ? 'PURCHASE_LIST">PUT' : 'PURCHASE_LIST">CALL');
     }
   });
 
-  it('retains the selected bot purchase and settlement sections when switching contracts', () => {
-    const xml = buildPremiumBotXmlForContract('rise-fall', 'DIGITUNDER', 7, 4);
+  it('uses the opposite parity as the entry trigger and buys only the selected parity', () => {
+    const oddXml = buildPremiumBotXmlForContract('parity-ai', 'DIGITODD');
+    const evenXml = buildPremiumBotXmlForContract('parity-ai', 'DIGITEVEN');
+    expect(oddXml).toContain('<field name="NUM">0</field>');
+    expect(evenXml).toContain('<field name="NUM">1</field>');
+    expect(oddXml).toContain('<field name="PURCHASE_LIST">DIGITODD</field>');
+    expect(evenXml).toContain('<field name="PURCHASE_LIST">DIGITEVEN</field>');
+  });
+
+  it('rejects contract families that do not belong to the selected strategy', () => {
+    expect(() => buildPremiumBotXmlForContract('parity-ai', 'CALL')).toThrow('This bot only supports its own contract family.');
+    expect(() => buildPremiumBotXmlForContract('rise-fall', 'DIGITUNDER')).toThrow('This bot only supports its own contract family.');
+  });
+
+  it('keeps purchase, sell and settlement sections when selecting a Rise/Fall direction', () => {
+    const xml = buildPremiumBotXmlForContract('rise-fall', 'PUT');
     expect(xml).toContain('<block type="before_purchase"');
     expect(xml).toContain('<block type="during_purchase"');
     expect(xml).toContain('<block type="after_purchase"');
-    expect(xml).toContain('<field name="NUM">7</field>');
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
+    expect(xml).toContain('<field name="PURCHASE_LIST">PUT</field>');
+    expect(xml).not.toContain('<field name="PURCHASE_LIST">CALL</field>');
   });
 
   it('keeps the Over 2 template locked and rejects changing it', () => {

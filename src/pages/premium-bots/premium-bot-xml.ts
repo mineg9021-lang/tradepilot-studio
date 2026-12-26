@@ -28,24 +28,22 @@ const martingaleAfterPurchase = (name: string, _alternate: boolean, singleRun = 
   const compare = (op: string, a: string, b: string) =>
     `<block type="logic_compare"><field name="OP">${op}</field><value name="A">${a}</value><value name="B">${b}</value></block>`;
   const reset = set("Premium Current Stake", get("Premium Base Stake")).replace(/<\/block>$/, `<next>${set("Premium Consecutive Losses", number(0))}</next></block>`);
-  const cappedDouble = `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("LT", get("Premium Current Stake"), get("Premium Maximum Stake"))}</value>
-    <statement name="DO0">${set("Premium Current Stake", `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${get("Premium Current Stake")}</value><value name="B">${number(2)}</value></block>`)}</statement>
+  // Increase by 1.5x only when the next stake remains below the configured cap.
+  const belowCap = compare("LT", get("Premium Current Stake"),
+    `<block type="math_arithmetic"><field name="OP">DIVIDE</field><value name="A">${get("Premium Maximum Stake")}</value><value name="B">${number(1.5)}</value></block>`);
+  const cappedIncrease = `<block type="controls_if"><mutation else="1"/><value name="IF0">${belowCap}</value>
+    <statement name="DO0">${set("Premium Current Stake", `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${get("Premium Current Stake")}</value><value name="B">${number(1.5)}</value></block>`)}</statement>
     <statement name="ELSE">${set("Premium Current Stake", get("Premium Maximum Stake"))}</statement></block>`;
-  const directionSwitch = _alternate
-    ? `<block type="controls_if"><mutation else="1"/><value name="IF0">${compare("EQ", get("Contract Direction"), `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</value>
-        <statement name="DO0">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Odd" : "Put"}</field></block>`)}</statement>
-        <statement name="ELSE">${set("Contract Direction", `<block type="text"><field name="TEXT">${name.indexOf("parity") >= 0 ? "Even" : "Call"}</field></block>`)}</statement></block>`
-    : "";
   const lossUpdate = `<block type="math_change"><field name="VAR">Premium Consecutive Losses</field><value name="DELTA">${number(1)}</value>
     <next><block type="controls_if"><mutation else="1"/><value name="IF0">${compare("GTE", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value>
-      <statement name="DO0">${reset}</statement><statement name="ELSE">${cappedDouble}</statement>
-      ${directionSwitch ? `<next>${directionSwitch}</next>` : ""}
+      <statement name="DO0">${set("Premium Current Stake", get("Premium Base Stake"))}</statement><statement name="ELSE">${cappedIncrease}</statement>
     </block></next></block>`;
+  const restart = singleRun ? "" : `<next><block type="controls_if" id="${name}-restart-guard"><value name="IF0">${compare("LT", get("Premium Consecutive Losses"), get("Premium Maximum Consecutive Losses"))}</value><statement name="DO0"><block type="trade_again"/></statement></block></next>`;
   return `<block type="controls_if" id="${name}-loss"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">loss</field></block></value>
     <statement name="DO0">${lossUpdate}</statement>
     <next><block type="controls_if"><value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
       <statement name="DO0">${reset}</statement>
-      ${singleRun ? "" : "<next><block type=\"trade_again\"/></next>"}
+      ${restart}
     </block></next>
   </block>`;
 };
@@ -72,7 +70,18 @@ const overTwoAfterPurchase = () => `
     </block></next>
   </block>`;
 
-const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
+const PREMIUM_VARIABLE_IDS: Record<string, string> = {
+  "Premium Base Stake": "tp-premium-base-stake",
+  "Premium Current Stake": "tp-premium-current-stake",
+  "Premium Maximum Stake": "tp-premium-maximum-stake",
+  "Premium Maximum Consecutive Losses": "tp-premium-maximum-losses",
+  "Premium Consecutive Losses": "tp-premium-losses",
+  "Contract Direction": "tp-premium-contract-direction",
+};
+const premiumVariableDeclarations = Object.entries(PREMIUM_VARIABLE_IDS)
+  .map(([name, id]) => `<variable type="" id="${id}" islocal="false" iscloud="false">${name}</variable>`)
+  .join("");
+const botXml = (id: string, category: string, tradeType: string, _contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
   <block type="trade_definition" id="${id}-root" x="0" y="0">
@@ -82,7 +91,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
         <next><block type="trade_definition_tradetype" id="${id}-trade-type">
           <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field>
           <next><block type="trade_definition_contracttype" id="${id}-contract-type">
-            <field name="TYPE_LIST">${contract}</field>
+            <field name="TYPE_LIST">both</field>
             <next><block type="trade_definition_candleinterval" id="${id}-candle">
               <field name="CANDLEINTERVAL_LIST">60</field>
               <next><block type="trade_definition_restartbuysell" id="${id}-restart-buy-sell">
@@ -119,7 +128,14 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${singleRun ? "" : id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
   </block>
-</xml>`;
+</xml>`
+  .replace("<variables></variables>", `<variables>${premiumVariableDeclarations}</variables>`)
+  .replace(/<field name="VAR">([^<]+)<\/field>/g, (field, variable: string) => {
+    const variableId = PREMIUM_VARIABLE_IDS[variable];
+    return variableId
+      ? `<field name="VAR" id="${variableId}" variabletype="">${variable}</field>`
+      : field;
+  });
 
 const choose = (variable: string, first: string, second: string, firstPurchase: string, secondPurchase: string) => `
 <block type="controls_if"><mutation else="1"/>
@@ -186,7 +202,7 @@ export const buildDigitBarrierBotXml = (
   let xml = botXml(id, 'digits', 'overunder', 'DIGITOVER', 1, purchase, '', barrier, true);
   xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   // Lock both the contract selector and purchase block to Digit Over; barrier 2 means winning digits 3–9.
-  if (!xml.includes('<field name="TYPE_LIST">DIGITOVER</field>') ||
+  if (!xml.includes('<field name="TYPE_LIST">both</field>') ||
       !xml.includes('<field name="PURCHASE_LIST">DIGITOVER</field>') ||
       !xml.includes('<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">2</field></shadow></value>') ||
       xml.includes('<field name="TYPE_LIST">DIGITUNDER</field>') ||
@@ -195,7 +211,7 @@ export const buildDigitBarrierBotXml = (
   }
   const setNumber = (variable: string, value: number) => {
     const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
+    const pattern = new RegExp('(<field name="VAR"[^>]*>' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
     xml = xml.replace(pattern, '$1' + String(value));
   };
   setNumber('Premium Base Stake', settings.stake);
@@ -244,9 +260,17 @@ export const buildPremiumBotXmlForContract = (
   if (botId === "over-two-recovery") {
     throw new Error("The Over 2 template is fixed to Digit Over 2. Use Diamond for its dedicated Over 2 workflow.");
   }
-  let xml = PREMIUM_BOT_XML[botId];
-  if (!xml) throw new Error("Unknown Premium Bot template.");
+  const template = PREMIUM_BOT_XML[botId];
+  if (!template) throw new Error("Unknown Premium Bot template.");
 
+  const allowed: Record<string, PremiumContractCode[]> = {
+    "parity-ai": ["DIGITEVEN", "DIGITODD"],
+    "only-up-down": ["CALL", "PUT"],
+    "rise-fall": ["CALL", "PUT"],
+  };
+  if (!allowed[botId]?.includes(contractCode)) {
+    throw new Error("This bot only supports its own contract family. Choose a contract listed for this strategy.");
+  }
   const config: Record<PremiumContractCode, { category: string; tradeType: string; prediction?: number }> = {
     DIGITOVER: { category: "digits", tradeType: "overunder", prediction: barrier },
     DIGITUNDER: { category: "digits", tradeType: "overunder", prediction: barrier },
@@ -258,14 +282,30 @@ export const buildPremiumBotXmlForContract = (
     PUT: { category: "callput", tradeType: "risefall" },
   };
   const selected = config[contractCode];
-  if (!selected) throw new Error("Unsupported Deriv contract selection.");
   if (!Number.isInteger(barrier) || barrier < 0 || barrier > 9) throw new Error("Barrier must be a digit from 0 to 9.");
   if (!Number.isInteger(targetDigit) || targetDigit < 0 || targetDigit > 9) throw new Error("Prediction digit must be from 0 to 9.");
 
-  xml = xml.replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`);
-  xml = xml.replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`);
-  xml = xml.replace(/(<field name="TYPE_LIST">)[^<]+/, `$1${contractCode}`);
-  xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
+  let xml = template
+    .replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`)
+    .replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`)
+    .replace(/(<field name="TYPE_LIST">)[^<]+/, `$1both`);
+
+  // Rise/Fall templates are explicit single-direction contracts. Do not mutate both
+  // CALL and PUT branches into the same purchase: rebuild the stack for the chosen side.
+  if (selected.category === "callput") {
+    const purchaseBlock = `<block type="before_purchase" id="${botId}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${contractCode}</field></block></statement></block>`;
+    xml = xml.replace(/<!-- Purchase conditions[\s\S]*?<!-- Sell only/, `<!-- Purchase conditions execute before each proposal purchase. The chosen direction is fixed for this bot run. -->
+  ${purchaseBlock}
+  <!-- Sell only`);
+  } else {
+    xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
+    // Buy the selected parity after observing the opposite parity as the entry trigger.
+    const triggerParity = contractCode === "DIGITEVEN" ? 1 : 0;
+    xml = xml.replace(
+      /(<value name="B"><block type="math_number"><field name="NUM">)0(<\/field><\/block><\/value>)/,
+      `$1${triggerParity}$2`
+    );
+  }
 
   const prediction = selected.prediction;
   xml = xml.replace(/has_prediction="(?:true|false)"/, `has_prediction="${prediction !== undefined}"`);
@@ -277,10 +317,16 @@ export const buildPremiumBotXmlForContract = (
   } else if (predictionBlock) {
     xml = xml.replace(/(<value name="DURATION">[\s\S]*?<\/value>)/, `$1${predictionBlock}`);
   }
-  if (!xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
+  if (!xml.includes(`<field name="TYPE_LIST">both</field>`) ||
+      !xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
       !xml.includes(`<field name="TRADETYPECAT_LIST">${selected.category}</field>`) ||
       !xml.includes(`<field name="TRADETYPE_LIST">${selected.tradeType}</field>`)) {
     throw new Error("Generated XML did not pass the contract consistency check.");
+  }
+  if (selected.category === "callput" && /<field name="PURCHASE_LIST">(?:CALL|PUT)<\/field>/.test(
+    xml.match(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/)?.[0] || ""
+  ) && !xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`)) {
+    throw new Error("Generated Rise/Fall purchase does not match the selected direction.");
   }
   return xml;
 };
