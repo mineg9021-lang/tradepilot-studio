@@ -70,6 +70,17 @@ const overTwoAfterPurchase = () => `
     </block></next>
   </block>`;
 
+const PREMIUM_VARIABLE_IDS: Record<string, string> = {
+  "Premium Base Stake": "tp-premium-base-stake",
+  "Premium Current Stake": "tp-premium-current-stake",
+  "Premium Maximum Stake": "tp-premium-maximum-stake",
+  "Premium Maximum Consecutive Losses": "tp-premium-maximum-losses",
+  "Premium Consecutive Losses": "tp-premium-losses",
+  "Contract Direction": "tp-premium-contract-direction",
+};
+const premiumVariableDeclarations = Object.entries(PREMIUM_VARIABLE_IDS)
+  .map(([name, id]) => `<variable type="" id="${id}" islocal="false" iscloud="false">${name}</variable>`)
+  .join("");
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
@@ -117,7 +128,14 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
   <block type="after_purchase" id="${id}-after" x="0" y="500">
     <statement name="AFTERPURCHASE_STACK">${singleRun ? "" : id === "premium-over-two" ? overTwoAfterPurchase() : martingaleAfterPurchase(id, direction === "Call" || direction === "Even", singleRun)}</statement>
   </block>
-</xml>`;
+</xml>`
+  .replace("<variables></variables>", `<variables>${premiumVariableDeclarations}</variables>`)
+  .replace(/<field name="VAR">([^<]+)<\/field>/g, (field, variable: string) => {
+    const variableId = PREMIUM_VARIABLE_IDS[variable];
+    return variableId
+      ? `<field name="VAR" id="${variableId}" variabletype="">${variable}</field>`
+      : field;
+  });
 
 const choose = (variable: string, first: string, second: string, firstPurchase: string, secondPurchase: string) => `
 <block type="controls_if"><mutation else="1"/>
