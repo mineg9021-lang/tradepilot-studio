@@ -57,6 +57,13 @@ const overTwoAfterPurchase = () => `
         <value name="DELTA"><block type="math_number"><field name="NUM">1</field></block></value>
       </block>
     </statement>
+    <next><block type="controls_if" id="premium-over-two-win">
+      <value name="IF0"><block type="contract_check_result"><field name="CHECK_RESULT">win</field></block></value>
+      <statement name="DO0"><block type="variables_set"><field name="VAR">Premium Consecutive Losses</field>
+        <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
+      </block></statement>
+      <next><block type="trade_again" id="premium-over-two-restart"/></next>
+    </block></next>
   </block>`;
 
 const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
@@ -117,7 +124,7 @@ const choose = (variable: string, first: string, second: string, firstPurchase: 
 
 // Legacy Over 2 template: it never switches to Under after a loss.
 const overTwoPurchase = `<block type="purchase"><field name="PURCHASE_LIST">DIGITOVER</field></block>`;
-const overTwo = botXml("premium-over-two", "digits", "overunder", "both", 1, overTwoPurchase, "", 2, true);
+const overTwo = botXml("premium-over-two", "digits", "overunder", "DIGITOVER", 1, overTwoPurchase, "", 2, false);
 // Even/Odd Sniper: an EVEN observed last digit is only the entry trigger.
 // The bot submits ODD contracts exclusively; odd trigger digits are ignored.
 const parityPurchase = `<block type="controls_if">
@@ -130,10 +137,10 @@ const parityPurchase = `<block type="controls_if">
   </block></value>
   <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
 </block>`;
-const parity = botXml("premium-parity", "digits", "evenodd", "both", 1, parityPurchase, "");
-const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "both", 2,
+const parity = botXml("premium-parity", "digits", "evenodd", "DIGITODD", 1, parityPurchase, "");
+const onlyUpDown = botXml("premium-only-up-down", "callput", "risefall", "CALL", 2,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
-const riseFall = botXml("premium-rise-fall", "callput", "risefall", "both", 1,
+const riseFall = botXml("premium-rise-fall", "callput", "risefall", "CALL", 1,
   choose("Contract Direction", "Call", "Put", "CALL", "PUT"), "Call");
 
 export const PREMIUM_BOT_XML: Record<string, string> = {
@@ -251,6 +258,7 @@ export const buildPremiumBotXmlForContract = (
 
   xml = xml.replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`);
   xml = xml.replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`);
+  xml = xml.replace(/(<field name="TYPE_LIST">)[^<]+/, `$1${contractCode}`);
   xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
 
   const prediction = selected.prediction;
