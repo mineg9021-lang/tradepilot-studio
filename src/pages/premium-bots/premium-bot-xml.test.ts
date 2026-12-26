@@ -13,7 +13,7 @@ describe('Premium bot XML templates', () => {
   it('includes all four Deriv root sections and run-once initialization', () => {
     for (const xml of Object.values(PREMIUM_BOT_XML)) {
       expect(xml).toContain('<statement name="TRADE_OPTIONS">');
-      expect(xml).toMatch(/<\\/statement>\\s*<\\/block>\\s*<statement name="INITIALIZATION">[\\s\\S]*?<\\/statement>/);
+      expect(xml).toMatch(/<\/statement>\s*<\/block>\s*<statement name="INITIALIZATION">[\s\S]*?<\/statement>/);
       expect(xml).toContain('<statement name="SUBMARKET">');
       expect(xml).toContain('<block type="before_purchase"');
       expect(xml).toContain('<block type="during_purchase"');
