@@ -211,7 +211,7 @@ export const buildDigitBarrierBotXml = (
   }
   const setNumber = (variable: string, value: number) => {
     const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
+    const pattern = new RegExp('(<field name="VAR"[^>]*>' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
     xml = xml.replace(pattern, '$1' + String(value));
   };
   setNumber('Premium Base Stake', settings.stake);
