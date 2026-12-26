@@ -25,6 +25,26 @@ describe('Premium bot XML templates', () => {
   });
 });
 
+
+  it('sets a real contract type and completes purchase, sell, restart and run-once sections for every bot', () => {
+    const expectedTypes: Record<string, string> = {
+      'over-two-recovery': 'DIGITOVER',
+      'parity-ai': 'DIGITODD',
+      'only-up-down': 'CALL',
+      'rise-fall': 'CALL',
+    };
+    for (const [botId, xml] of Object.entries(PREMIUM_BOT_XML)) {
+      expect(xml).toContain(`<field name="TYPE_LIST">${expectedTypes[botId]}</field>`);
+      expect(xml).toMatch(/<statement name="INITIALIZATION">[\s\S]*?<block type="variables_set"/);
+      expect(xml).toMatch(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<block/);
+      expect(xml).toMatch(/<statement name="DURING_PURCHASE_STACK">[\s\S]*?<block type="controls_if"/);
+      expect(xml).toMatch(/<statement name="AFTERPURCHASE_STACK">[\s\S]*?<block/);
+      expect(xml).toContain('<block type="trade_definition_restartbuysell"');
+      expect(xml).toContain('<block type="trade_definition_restartonerror"');
+      expect(xml).toContain('<block type="trade_again"');
+    }
+  });
+
 describe('Diamond Over 2 XML', () => {
   const settings = {
     stake: 0.35,
@@ -47,15 +67,16 @@ describe('Diamond Over 2 XML', () => {
     expect(xml).not.toContain('DIGITUNDER');
   });
 
-  it('does not add automatic recovery or repeat trading', () => {
+  it('restarts the fixed Over 2 strategy after settlement without switching to Under', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
     const afterPurchase = xml.match(
       /<statement name="AFTERPURCHASE_STACK">([\s\S]*?)<\/statement>/
     )?.[1];
 
-    expect(afterPurchase).toBe('');
-    expect(xml).not.toContain('trade_again');
+    expect(afterPurchase).toContain('contract_check_result');
+    expect(afterPurchase).toContain('trade_again');
+    expect(xml).not.toContain('DIGITUNDER');
   });
 
   it('rejects invalid market symbols', () => {
