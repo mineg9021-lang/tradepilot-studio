@@ -128,7 +128,9 @@ const AppWrapper = observer(() => {
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.split('#')[1];
         if (!tab_value) return is_preview_mode ? BOT_BUILDER : DBOT_TABS.CHART;
-        return Number(hash.indexOf(String(tab_value)));
+        const requested_tab = hash.indexOf(String(tab_value));
+        if (requested_tab < 0 || requested_tab === DBOT_TABS.DASHBOARD) return DBOT_TABS.CHART;
+        return requested_tab;
     };
     const active_hash_tab = GetHashedValue(active_tab);
 
