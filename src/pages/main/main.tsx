@@ -127,7 +127,7 @@ const AppWrapper = observer(() => {
     let tab_value: number | string = active_tab;
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.split('#')[1];
-        if (!tab_value) return is_preview_mode ? BOT_BUILDER : tab;
+        if (!tab_value) return is_preview_mode ? BOT_BUILDER : DBOT_TABS.CHART;
         return Number(hash.indexOf(String(tab_value)));
     };
     const active_hash_tab = GetHashedValue(active_tab);
@@ -433,6 +433,7 @@ const AppWrapper = observer(() => {
                                 <Suspense
                                     fallback={<ChunkLoader message={localize('Please wait, loading chart...')} />}
                                 >
+                                    <Dashboard handleTabChange={handleTabChange} />
                                     <ChartWrapper show_digits_stats={false} />
                                 </Suspense>
                             </div>
