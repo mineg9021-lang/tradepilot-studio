@@ -67,10 +67,11 @@ describe('Diamond Over 2 XML', () => {
     expect(xml).not.toContain('DIGITUNDER');
   });
 
-  it('restarts the fixed Over 2 strategy after settlement without switching to Under', () => {
+  it('keeps Diamond as a single-run Over 2 signal execution with no automatic repeat', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
-    expect(xml).toMatch(/<statement name="AFTERPURCHASE_STACK">[\s\S]*?contract_check_result[\s\S]*?trade_again/);
+    expect(xml).toContain('<statement name="AFTERPURCHASE_STACK"></statement>');
+    expect(xml).not.toContain('trade_again');
     expect(xml).not.toContain('DIGITUNDER');
   });
 
