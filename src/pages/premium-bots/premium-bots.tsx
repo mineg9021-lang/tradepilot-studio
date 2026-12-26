@@ -227,7 +227,7 @@ const PremiumBots = observer(() => {
                 <dl>
                     <div><dt>1. Trade parameters</dt><dd>{bot.duration} · {bot.symbol} · stake comes from the Blockly trade parameters. {bot.id === 'over-two-recovery' ? 'The XML starts at 1 USD fixed stake and stops after 3 consecutive losses; it does not increase stake.' : 'The XML initializes a 1 USD base stake, caps progression at 8 USD and resets the stake after a win or 3 consecutive losses.'} Confirm the account currency and stake limits before running.</dd></div>
                     <div><dt>2. Purchase conditions</dt><dd>{bot.purchase}</dd></div>
-                    <div><dt>3. Sell conditions</dt><dd>{bot.sell} The current one-tick Digit contracts settle automatically at expiry; the template does not issue an early-sell request.</dd></div>
+                    <div><dt>3. Sell conditions</dt><dd>{bot.sell} The XML checks Deriv’s check-sell result and sends sell_at_market only when an early sale is available; otherwise the contract settles at expiry.</dd></div>
                     <div><dt>4. Restart trading conditions</dt><dd>{bot.restart} The XML uses Deriv's settlement result and reaches the next trade only through its configured, loss-limited trade-again block.</dd></div>
                     <div><dt>5. Run once at start</dt><dd>Initialize the strategy variables once when the bot starts. This setup does not place an immediate purchase; the bot waits for its configured purchase condition.</dd></div>
                 </dl>
