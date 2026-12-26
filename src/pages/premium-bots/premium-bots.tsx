@@ -113,26 +113,6 @@ const PremiumBots = observer(() => {
 
     return (
         <section className='premium-bots'>
-            <section className='premium-bots__cover' aria-label='TradePilot Studio platform introduction'>
-                <div className='premium-bots__cover-copy'>
-                    <span className='premium-bots__eyebrow'>INTELLIGENT TRADING WORKSPACE</span>
-                    <h1>TradePilot <span>Studio</span></h1>
-                    <p>One workspace for live market data, carefully configured strategies and real Deriv trade execution.</p>
-                    <div className='premium-bots__cover-actions'>
-                        <span className='premium-bots__cover-pill'><i /> Live market connection</span>
-                        <span className='premium-bots__cover-pill'>4 strategy templates</span>
-                        <span className='premium-bots__cover-pill'>Deriv Bot Builder</span>
-                    </div>
-                </div>
-                <div className='premium-bots__brand-orbit' aria-hidden='true'>
-                    <span className='premium-bots__orbit premium-bots__orbit--outer' />
-                    <span className='premium-bots__orbit premium-bots__orbit--inner' />
-                    <span className='premium-bots__brand-core'><b>🛖</b><small>TRADEPILOT</small></span>
-                    <span className='premium-bots__orbit-dot premium-bots__orbit-dot--one' />
-                    <span className='premium-bots__orbit-dot premium-bots__orbit-dot--two' />
-                </div>
-                <div className='premium-bots__cover-glow' />
-            </section>
             <header className='premium-bots__header'>
                 <div>
                     <Text as='h2' color='prominent' weight='bold' size='xl'>Premium Bots</Text>
@@ -146,21 +126,37 @@ const PremiumBots = observer(() => {
             </div>
             <div className='premium-bots__grid'>
                 {BOTS.map((item, index) => (
-                    <button
-                        type='button'
+                    <article
                         key={item.id}
                         className={`premium-bots__card premium-bots__card--${item.id} ${selected === item.id ? 'premium-bots__card--selected' : ''}`}
-                        onClick={() => void handleSelect(item)}
-                        disabled={loadingId !== ''}
-                        aria-label={`Load ${item.name} into Deriv Bot Builder`}
                     >
-                        <span className='premium-bots__card-top'><span className='premium-bots__card-number'>0{index + 1}</span><span className='premium-bots__card-market'>{item.symbol}</span></span>
-                        <span className='premium-bots__art' aria-hidden='true'><span className='premium-bots__robot'>🤖</span><b className='premium-bots__strategy-mark'>{['↓','◐','⇅','↗'][index]}</b><i /></span>
-                        <span className='premium-bots__card-title'>{item.name}</span>
-                        <span className='premium-bots__card-meta'>{item.category} <i /> {item.duration}</span>
-                        <span className='premium-bots__card-description'>{item.entry}</span>
-                        <span className='premium-bots__card-open'>{loadingId === item.id ? 'Preparing real XML…' : 'Open in Bot Builder'} <b>↗</b></span>
-                    </button>
+                        <span className='premium-bots__card-top'>
+                            <span className='premium-bots__card-number'>0{index + 1}</span>
+                            <span className='premium-bots__card-market'>{item.category.toUpperCase()} · {item.duration.toUpperCase()}</span>
+                        </span>
+                        <span className='premium-bots__art' aria-hidden='true'>
+                            <span className='premium-bots__robot'>{['💎','◉','⇅','↗'][index]}</span>
+                            <b className='premium-bots__strategy-mark'>{['OVER 2','EVEN / ODD','RISE / FALL','AUTO'][index]}</b><i />
+                        </span>
+                        <span className='premium-bots__card-copy'>
+                            <span className='premium-bots__card-kicker'>LIVE DERIV · {item.contract.toUpperCase()}</span>
+                            <strong className='premium-bots__card-title'>{item.name}</strong>
+                            <span className='premium-bots__card-description'>{item.entry}</span>
+                            <span className='premium-bots__feature-list'>
+                                <span><b>✓</b>{item.purchase}</span>
+                                <span><b>✓</b>{item.sell}</span>
+                                <span><b>✓</b>{item.restart}</span>
+                            </span>
+                        </span>
+                        <span className='premium-bots__card-actions'>
+                            <button type='button' className='premium-bots__open-button' onClick={() => void handleSelect(item)} disabled={loadingId !== ''}>
+                                {loadingId === item.id ? 'Preparing XML…' : 'Open'} <b>↗</b>
+                            </button>
+                            <button type='button' className='premium-bots__guide-button' onClick={() => { setSelected(item.id); document.getElementById('premium-bot-config')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+                                Guide
+                            </button>
+                        </span>
+                    </article>
                 ))}
             </div>
             {loadingId && <div className='premium-bots__loading-layer' role='status' aria-live='polite'>
@@ -172,7 +168,7 @@ const PremiumBots = observer(() => {
                     <small>Waiting for the real workspace to become ready. No trade is placed by selecting a card.</small>
                 </div>
             </div>}
-            <article className='premium-bots__config'>
+            <article id='premium-bot-config' className='premium-bots__config'>
                 <div className='premium-bots__config-heading'>
                     <div>
                         <Text as='h3' color='prominent' weight='bold' size='lg'>{bot.name}</Text>
@@ -191,7 +187,7 @@ const PremiumBots = observer(() => {
                         >
                             <optgroup label='Digits · Over / Under'>
                                 <option value='DIGITOVER'>Digit Over</option>
-                                <option value='DIGITUNDER'>Digit Under</option>
+                                
                             </optgroup>
                             <optgroup label='Digits · Even / Odd'>
                                 <option value='DIGITEVEN'>Digit Even</option>

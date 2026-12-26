@@ -235,3 +235,57 @@
     .premium-bots__contract-selector > div { min-width: 0; }
     .premium-bots__contract-selector button { width: 100%; }
 }
+
+
+/* Marketplace catalogue layout: stacked, image-led bot cards inspired by the supplied reference. */
+.premium-bots { padding: 1.8rem 2.4rem 3rem; }
+.premium-bots__cover { display: none !important; }
+.premium-bots__header { margin: 0 auto 1.5rem; max-width: 110rem; }
+.premium-bots__section-intro { max-width: 110rem; margin: 1.4rem auto 1.8rem; }
+.premium-bots__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; max-width: 110rem; margin: 1.6rem auto 2.5rem; }
+.premium-bots__card {
+    display: grid;
+    grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: stretch;
+    column-gap: 1.8rem;
+    row-gap: 1rem;
+    min-height: 22rem;
+    padding: 1.7rem 2rem 1.8rem;
+    border: 1px solid rgba(164, 157, 255, .24);
+    border-top: 4px solid transparent;
+    border-image: linear-gradient(90deg,#27d1bd,#7757e9,#eea04b) 1;
+    border-radius: 1.7rem;
+    background: linear-gradient(145deg,rgba(17,48,72,.98),rgba(23,28,64,.99) 68%,rgba(39,25,72,.99));
+}
+.premium-bots__card-top { grid-column: 1 / -1; display:flex; align-items:center; justify-content:space-between; }
+.premium-bots__card-number { color:#aeb7bf; font-weight:800; letter-spacing:.1em; }
+.premium-bots__card-market { color:#42d1b4; font-size:1rem; font-weight:850; letter-spacing:.1em; }
+.premium-bots__art { grid-column:1; grid-row:2; min-height:15rem; height:auto; border-radius:1.4rem; background:linear-gradient(145deg,#d8fff2,#b8f4e6 55%,#e4f8f5); }
+.premium-bots__art::before,.premium-bots__art::after { border-color:rgba(16,155,132,.2); }
+.premium-bots__robot { display:grid; place-items:center; width:9rem; height:9rem; border-radius:2rem; color:#fff; background:linear-gradient(145deg,#14b99a,#087f79); font-size:4rem; }
+.premium-bots__strategy-mark { top:auto; right:1rem; bottom:1rem; left:auto; width:auto; height:auto; padding:.55rem .8rem; border:1px solid rgba(255,255,255,.5); border-radius:.7rem; color:#087e70; background:rgba(255,255,255,.8); font-size:.85rem; }
+.premium-bots__card-copy { grid-column:2; grid-row:2; display:flex; flex-direction:column; gap:.7rem; min-width:0; }
+.premium-bots__card-kicker { color:#37d0ac; font-size:.95rem; font-weight:850; letter-spacing:.11em; }
+.premium-bots__card-title { color:#f8fbff; font-size:1.9rem; font-weight:850; line-height:1.15; }
+.premium-bots__card-description { color:#aebdca; font-size:1.15rem; line-height:1.5; }
+.premium-bots__feature-list { display:grid; gap:.55rem; margin-top:.25rem; }
+.premium-bots__feature-list span { display:flex; align-items:flex-start; gap:.7rem; color:#aebdca; font-size:1rem; line-height:1.4; }
+.premium-bots__feature-list b { flex:0 0 1.6rem; display:grid; place-items:center; width:1.6rem; height:1.6rem; border-radius:50%; color:#087e70; background:#c9fff0; font-size:1rem; }
+.premium-bots__card-actions { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.premium-bots__card-actions button { min-height:4.5rem; border:0; border-radius:1rem; color:#fff; font-size:1.1rem; font-weight:850; cursor:pointer; }
+.premium-bots__open-button { background:linear-gradient(110deg,#079d4b,#0dbb57); }
+.premium-bots__guide-button { background:linear-gradient(110deg,#e21d37,#ef3946); }
+.premium-bots__card-actions button:disabled { opacity:.55; cursor:wait; }
+.premium-bots__card:hover { transform:translateY(-2px); }
+.premium-bots__config { max-width:110rem; margin:2rem auto; }
+.premium-bots__disclaimer { max-width:110rem; margin:1rem auto; }
+@media(max-width:650px) {
+    .premium-bots { padding:1.2rem 1rem 2rem; }
+    .premium-bots__card { grid-template-columns:9rem minmax(0,1fr); column-gap:1rem; min-height:0; padding:1.1rem; }
+    .premium-bots__art { min-height:12rem; }
+    .premium-bots__robot { width:6rem; height:6rem; font-size:2.8rem; }
+    .premium-bots__card-title { font-size:1.45rem; }
+    .premium-bots__card-description,.premium-bots__feature-list span { font-size:.95rem; }
+    .premium-bots__card-actions { grid-template-columns:1fr 1fr; }
+}
