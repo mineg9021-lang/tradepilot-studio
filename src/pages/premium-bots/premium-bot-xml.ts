@@ -192,7 +192,7 @@ export const buildDigitBarrierBotXml = (
     throw new Error('Diamond XML safety check failed: only Digit Over 2 is permitted.');
   }
   const setNumber = (variable: string, value: number) => {
-    const escaped = variable.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+    const escaped = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp('(<field name="VAR">' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
     xml = xml.replace(pattern, '$1' + String(value));
   };
