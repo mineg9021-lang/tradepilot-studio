@@ -275,8 +275,10 @@ export const buildPremiumBotXmlForContract = (
   // Rise/Fall templates are explicit single-direction contracts. Do not mutate both
   // CALL and PUT branches into the same purchase: rebuild the stack for the chosen side.
   if (selected.category === "callput") {
-    const purchase = `<statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${contractCode}</field></block></statement>`;
-    xml = xml.replace(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/, purchase);
+    const purchaseBlock = `<block type="before_purchase" id="${botId}-before" x="0" y="330"><statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${contractCode}</field></block></statement></block>`;
+    xml = xml.replace(/<!-- Purchase conditions[\s\S]*?<!-- Sell only/, `<!-- Purchase conditions execute before each proposal purchase. The chosen direction is fixed for this bot run. -->
+  ${purchaseBlock}
+  <!-- Sell only`);
   } else {
     xml = xml.replace(/<field name="PURCHASE_LIST">[A-Z]+<\/field>/g, `<field name="PURCHASE_LIST">${contractCode}</field>`);
     // Buy the selected parity after observing the opposite parity as the entry trigger.
