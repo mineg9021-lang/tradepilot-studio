@@ -844,17 +844,16 @@
 .tp-home-tab-logo{display:inline-flex;align-items:center;justify-content:center;margin-inline-end:.45rem;font-size:1.7rem;line-height:1;filter:drop-shadow(0 0 .45rem rgba(170,137,255,.65))}
 
 
-/* Single visible top-level destination: Charts. The original panels remain mounted and are opened from the workspace launcher. */
-.main__container .dc-tabs__item:not(#id-charts):not(#id-charts--disabled){display:none!important}
+/* Home is the opening destination and the only visible top-level tab. Other tools remain accessible from the Home bot library. */
+.main__container .dc-tabs__item:not(#id-dbot-dashboard){display:none!important}
 .main__container .dc-tabs__active-line{display:none!important}
 .main__container .dc-tabs__list{justify-content:flex-start!important;min-height:4.8rem}
-.main__container .dc-tabs__item#id-charts,.main__container .dc-tabs__item#id-charts--disabled{display:flex!important;min-width:12rem!important;min-height:4.8rem!important;justify-content:center;border:1px solid rgba(169,154,255,.28)!important;border-bottom:0!important;border-radius:1rem 1rem 0 0!important;color:#e8e4ff!important;background:linear-gradient(145deg,#302a5b,#171d35)!important;font-weight:800;letter-spacing:.04em}
-.main__container .dc-tabs__item#id-charts svg,.main__container .dc-tabs__item#id-charts--disabled svg{color:#b7aaff!important}
-.main__container .dc-tabs__item#id-charts--disabled{opacity:.85}
+.main__container .dc-tabs__item#id-dbot-dashboard{display:flex!important;min-width:12rem!important;min-height:4.8rem!important;justify-content:center;border:1px solid rgba(169,154,255,.28)!important;border-bottom:0!important;border-radius:1rem 1rem 0 0!important;color:#fff!important;background:linear-gradient(145deg,#4d3a91,#30246b)!important;font-weight:800;letter-spacing:.04em}
+.main__container .dc-tabs__item#id-dbot-dashboard svg{color:#d4c8ff!important}
 .main__container .tabs-shadow{display:none!important}
 
 
-/* Return path from secondary tools to the single Charts workspace. */
+/* Return path from secondary tools to the Home bot library. */
 .tp-workspace-returnbar{display:flex;align-items:center;padding:.85rem 1.2rem;background:linear-gradient(90deg,#17152f,#202044);border-bottom:1px solid rgba(169,154,255,.2)}
 .tp-workspace-returnbar button{display:inline-flex;align-items:center;gap:.5rem;padding:.65rem 1rem;border:1px solid rgba(169,154,255,.42);border-radius:.65rem;color:#e7e2ff;background:rgba(116,95,210,.16);font-size:.82rem;font-weight:800;cursor:pointer;transition:background .18s,border-color .18s}
 .tp-workspace-returnbar button:hover{background:rgba(116,95,210,.32);border-color:#a99aff}

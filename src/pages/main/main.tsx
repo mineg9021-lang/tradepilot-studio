@@ -127,9 +127,9 @@ const AppWrapper = observer(() => {
     let tab_value: number | string = active_tab;
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.split('#')[1];
-        if (!tab_value) return is_preview_mode ? BOT_BUILDER : DBOT_TABS.CHART;
+        if (!tab_value) return is_preview_mode ? BOT_BUILDER : DASHBOARD;
         const requested_tab = hash.indexOf(String(tab_value));
-        if (requested_tab < 0 || requested_tab === DBOT_TABS.DASHBOARD) return DBOT_TABS.CHART;
+        if (requested_tab < 0) return DASHBOARD;
         return requested_tab;
     };
     const active_hash_tab = GetHashedValue(active_tab);
@@ -400,7 +400,7 @@ const AppWrapper = observer(() => {
                                 label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
                                 id='id-diamond'
                             >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
                                 <Diamond handleTabChange={handleTabChange} />
                             </div>
                             <div
@@ -416,7 +416,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bot-builder'
                             >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
                             </div>
                             <div
                                 label={
@@ -456,7 +456,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-tutorials'
                             >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
                                 <div className='tutorials-wrapper'>
                                     <Suspense
                                         fallback={
@@ -471,7 +471,7 @@ const AppWrapper = observer(() => {
                                 label={<><span aria-hidden='true'>🤖</span><Localize i18n_default_text='Bots & Templates' /></>}
                                 id='id-bots-templates'
                             >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.CHART)}>← Back to Charts workspace</button></div>
+                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
                                 <PremiumBots />
                             </div>
                         </Tabs>
