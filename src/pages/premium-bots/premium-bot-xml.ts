@@ -81,7 +81,7 @@ const PREMIUM_VARIABLE_IDS: Record<string, string> = {
 const premiumVariableDeclarations = Object.entries(PREMIUM_VARIABLE_IDS)
   .map(([name, id]) => `<variable type="" id="${id}" islocal="false" iscloud="false">${name}</variable>`)
   .join("");
-const botXml = (id: string, category: string, tradeType: string, contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
+const botXml = (id: string, category: string, tradeType: string, _contract: string, duration: number, purchase: string, direction = "", prediction?: number, singleRun = false) => `
 <xml xmlns="http://www.w3.org/1999/xhtml" collection="false" is_dbot="true">
   <variables></variables>
   <block type="trade_definition" id="${id}-root" x="0" y="0">
@@ -91,7 +91,7 @@ const botXml = (id: string, category: string, tradeType: string, contract: strin
         <next><block type="trade_definition_tradetype" id="${id}-trade-type">
           <field name="TRADETYPECAT_LIST">${category}</field><field name="TRADETYPE_LIST">${tradeType}</field>
           <next><block type="trade_definition_contracttype" id="${id}-contract-type">
-            <field name="TYPE_LIST">${contract}</field>
+            <field name="TYPE_LIST">both</field>
             <next><block type="trade_definition_candleinterval" id="${id}-candle">
               <field name="CANDLEINTERVAL_LIST">60</field>
               <next><block type="trade_definition_restartbuysell" id="${id}-restart-buy-sell">
@@ -202,7 +202,7 @@ export const buildDigitBarrierBotXml = (
   let xml = botXml(id, 'digits', 'overunder', 'DIGITOVER', 1, purchase, '', barrier, true);
   xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${symbol}</field>`);
   // Lock both the contract selector and purchase block to Digit Over; barrier 2 means winning digits 3–9.
-  if (!xml.includes('<field name="TYPE_LIST">DIGITOVER</field>') ||
+  if (!xml.includes('<field name="TYPE_LIST">both</field>') ||
       !xml.includes('<field name="PURCHASE_LIST">DIGITOVER</field>') ||
       !xml.includes('<value name="PREDICTION"><shadow type="math_number_positive"><field name="NUM">2</field></shadow></value>') ||
       xml.includes('<field name="TYPE_LIST">DIGITUNDER</field>') ||
@@ -288,7 +288,7 @@ export const buildPremiumBotXmlForContract = (
   let xml = template
     .replace(/(<field name="TRADETYPECAT_LIST">)[^<]+/, `$1${selected.category}`)
     .replace(/(<field name="TRADETYPE_LIST">)[^<]+/, `$1${selected.tradeType}`)
-    .replace(/(<field name="TYPE_LIST">)[^<]+/, `$1${contractCode}`);
+    .replace(/(<field name="TYPE_LIST">)[^<]+/, `$1both`);
 
   // Rise/Fall templates are explicit single-direction contracts. Do not mutate both
   // CALL and PUT branches into the same purchase: rebuild the stack for the chosen side.
@@ -317,7 +317,7 @@ export const buildPremiumBotXmlForContract = (
   } else if (predictionBlock) {
     xml = xml.replace(/(<value name="DURATION">[\s\S]*?<\/value>)/, `$1${predictionBlock}`);
   }
-  if (!xml.includes(`<field name="TYPE_LIST">${contractCode}</field>`) ||
+  if (!xml.includes(`<field name="TYPE_LIST">both</field>`) ||
       !xml.includes(`<field name="PURCHASE_LIST">${contractCode}</field>`) ||
       !xml.includes(`<field name="TRADETYPECAT_LIST">${selected.category}</field>`) ||
       !xml.includes(`<field name="TRADETYPE_LIST">${selected.tradeType}</field>`)) {
