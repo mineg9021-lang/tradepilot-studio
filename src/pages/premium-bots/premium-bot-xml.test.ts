@@ -102,7 +102,7 @@ describe('Premium bot contract selector XML', () => {
     expect(xml).toContain('has_prediction="false"');
     expect(xml).not.toContain('<value name="PREDICTION">');
     if (selection.category === 'callput') {
-      const beforePurchase = xml.match(/<statement name="BEFOREPURCHASE_STACK">[\\s\\S]*?<\\/statement>/)?.[0] || '';
+      const beforePurchase = xml.match(/<statement name="BEFOREPURCHASE_STACK">[\s\S]*?<\/statement>/)?.[0] || '';
       expect(beforePurchase).toBe(`<statement name="BEFOREPURCHASE_STACK"><block type="purchase"><field name="PURCHASE_LIST">${selection.code}</field></block></statement>`);
       expect(beforePurchase).not.toContain(selection.code === 'CALL' ? 'PURCHASE_LIST">PUT' : 'PURCHASE_LIST">CALL');
     }
