@@ -1,4 +1,5 @@
 import React from 'react';
+import './dashboard.scss';
 
 type TWorkspaceProps = {
     handleTabChange: (active_number: number) => void;
