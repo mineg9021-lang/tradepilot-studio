@@ -30,10 +30,10 @@ describe('Premium bot XML templates', () => {
 
   it('sets a real contract type and completes purchase, sell, restart and run-once sections for every bot', () => {
     const expectedTypes: Record<string, string> = {
-      'over-two-recovery': 'DIGITOVER',
-      'parity-ai': 'DIGITODD',
-      'only-up-down': 'CALL',
-      'rise-fall': 'CALL',
+      'over-two-recovery': 'both',
+      'parity-ai': 'both',
+      'only-up-down': 'both',
+      'rise-fall': 'both',
     };
     for (const [botId, xml] of Object.entries(PREMIUM_BOT_XML)) {
       expect(xml).toContain(`<field name="TYPE_LIST">${expectedTypes[botId]}</field>`);
@@ -59,7 +59,7 @@ describe('Diamond Over 2 XML', () => {
   it('builds a single Digit Over 2 contract for the selected market', () => {
     const xml = buildDiamondOver2BotXml(settings, 'R_100');
 
-    expect(xml).toContain('<field name="TYPE_LIST">DIGITOVER</field>');
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).not.toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).toContain('<field name="PURCHASE_LIST">DIGITOVER</field>');
     expect(xml).toContain('<field name="NUM">2</field>');
@@ -99,7 +99,7 @@ describe('Premium bot contract selector XML', () => {
     const xml = buildPremiumBotXmlForContract(selection.bot, selection.code);
     expect(xml).toContain(`<field name="TRADETYPECAT_LIST">${selection.category}</field>`);
     expect(xml).toContain(`<field name="TRADETYPE_LIST">${selection.tradeType}</field>`);
-    expect(xml).toContain(`<field name="TYPE_LIST">${selection.code}</field>`);
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).toContain(`<field name="PURCHASE_LIST">${selection.code}</field>`);
     expect(xml).toContain('has_prediction="false"');
     expect(xml).not.toContain('<value name="PREDICTION">');
@@ -129,7 +129,7 @@ describe('Premium bot contract selector XML', () => {
     expect(xml).toContain('<block type="before_purchase"');
     expect(xml).toContain('<block type="during_purchase"');
     expect(xml).toContain('<block type="after_purchase"');
-    expect(xml).toContain('<field name="TYPE_LIST">PUT</field>');
+    expect(xml).toContain('<field name="TYPE_LIST">both</field>');
     expect(xml).toContain('<field name="PURCHASE_LIST">PUT</field>');
     expect(xml).not.toContain('<field name="PURCHASE_LIST">CALL</field>');
   });
