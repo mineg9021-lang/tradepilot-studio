@@ -612,8 +612,8 @@ export default class LoadModalStore {
         const preview_workspace = this.local_workspace;
         window.requestAnimationFrame(() => {
             if (preview_workspace) {
-                window.Blockly?.svgResize?.(preview_workspace);
-                preview_workspace.zoomToFit?.();
+                (window.Blockly as any)?.svgResize?.(preview_workspace);
+                (preview_workspace as any).zoomToFit?.();
             }
         });
 
