@@ -266,3 +266,106 @@
         z-index: 3;
     }
 }
+
+
+/* The mobile load modal must establish a real flex height chain before Blockly
+   measures its SVG. Without this, the preview can collapse to the width of its
+   contents (as seen on narrow phone screens). */
+#modal_root {
+    .dc-mobile-full-page-modal--flex {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex > .dc-mobile-full-page-modal__body {
+        display: flex;
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex .dc-tabs {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+    }
+
+    .dc-mobile-full-page-modal--flex .dc-tabs__content {
+        display: flex;
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex .dc-tabs__content > div {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .dc-mobile-full-page-modal--flex .load-strategy__container--has-footer {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex .load-strategy__local-preview,
+    .dc-mobile-full-page-modal--flex .load-strategy__preview-workspace {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        margin: 0;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex #load-strategy__blockly-container {
+        position: relative;
+        flex: 1 1 auto;
+        width: 100% !important;
+        min-width: 0;
+        min-height: 0;
+        height: 100% !important;
+        overflow: hidden;
+    }
+
+    .dc-mobile-full-page-modal--flex #load-strategy__blockly-container .injectionDiv {
+        position: absolute !important;
+        inset: 0;
+        width: 100% !important;
+        height: 100% !important;
+        min-width: 0;
+    }
+
+    .dc-mobile-full-page-modal--flex #load-strategy__blockly-container .blocklySvg {
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    .dc-mobile-full-page-modal--flex .load-strategy__local-footer {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+}
