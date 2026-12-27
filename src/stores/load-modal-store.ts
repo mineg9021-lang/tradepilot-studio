@@ -605,6 +605,18 @@ export default class LoadModalStore {
             return false;
         }
         this.imported_strategy_type = result?.strategy_type || 'new';
+
+        // Mobile browsers can create the preview workspace before its final flex
+        // dimensions are available. Resize it after the preview has painted, then
+        // fit the uploaded blocks to the available phone viewport.
+        const preview_workspace = this.local_workspace;
+        window.requestAnimationFrame(() => {
+            if (preview_workspace) {
+                window.Blockly?.svgResize?.(preview_workspace);
+                preview_workspace.zoomToFit?.();
+            }
+        });
+
         /* [AI] - Analytics event tracking removed - see migrate-docs/MONITORING_PACKAGES.md for re-implementation guide */
         /* [/AI] */
         return result;
