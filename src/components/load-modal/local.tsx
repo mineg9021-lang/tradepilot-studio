@@ -83,7 +83,7 @@ const LocalComponent = observer(() => {
                 <input
                     type='file'
                     ref={file_input_ref}
-                    accept='application/xml, text/xml'
+                    accept='.xml,application/xml,text/xml'
                     style={{ display: 'none' }}
                     onChange={e => {
                         const is_supported = handleFileChange(e, false);
