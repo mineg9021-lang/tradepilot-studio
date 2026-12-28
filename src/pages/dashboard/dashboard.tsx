@@ -189,7 +189,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
     );
 });
 
-const DashboardComponent = observer(({ handleTabChange }: Props) => {
+const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client, load_modal, run_panel } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
@@ -201,7 +201,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [stake, setStake] = useState('0.35');
     const [durationTicks, setDurationTicks] = useState('5');
-    const [lossMultiplier, setLossMultiplier] = useState('1.5');
+    const [lossMultiplier, setLossMultiplier] = useState('3.5');
     const [takeProfit, setTakeProfit] = useState('10');
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('25');
@@ -218,7 +218,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
             setStake(String(saved.stake ?? 0.35));
             setDurationTicks(String(saved.durationTicks ?? 5));
-            setLossMultiplier(String(saved.lossMultiplier ?? 1.5));
+            setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
             setSessionStopLoss(String(saved.sessionStopLoss ?? 5));
@@ -290,18 +290,21 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
             const baseStake = Number(stake);
             const lossFactor = Number(lossMultiplier);
             const maxLosses = Number(maxConsecutiveLosses);
+            const maximumStake = Math.min(1000, baseStake * Math.pow(lossFactor, maxLosses));
             const durationValue = Number(durationTicks);
             const targetValue = Number(takeProfit);
             const stopLossValue = Number(sessionStopLoss);
             if (!Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000) throw new Error('Enter a valid stake between 0.01 and 1,000.');
             if (!Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10) throw new Error('Loss multiplier must be between 1 and 10.');
             if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');
+            if (!Number.isFinite(maximumStake) || maximumStake < baseStake) throw new Error('The configured progression exceeds the supported stake cap.');
             if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) throw new Error('Duration must be 1–10 ticks.');
             if (!Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000) throw new Error('Take profit must be greater than zero.');
             if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) throw new Error('Stop loss must be greater than zero.');
             xml = xml.replace(/(<block type="variables_set" id="[^"]*-base">[\s\S]*?<value name="VALUE"><block type="math_number"><field name="NUM">)1(<\/field><\/block><\/value>)/, `$1${baseStake}$2`);
             xml = xml.replace(/(<field name="NUM">)1\.5(<\/field>)/g, `$1${lossFactor}$2`);
             xml = xml.replace(/(<value name="DURATION"><shadow type="math_number"><field name="NUM">)\d+(<\/field><\/shadow><\/value>)/, `$1${durationValue}$2`);
+            xml = xml.replace(/(<block type="variables_set" id="[^"]*-max-stake">[\s\S]*?<field name="NUM">)8(<\/field>)/, `$1${maximumStake}$2`);
             xml = xml.replace(/(<block type="variables_set" id="[^"]*-max-losses">[\s\S]*?<field name="NUM">)3(<\/field>)/, `$1${maxLosses}$2`);
             await load_modal.loadPremiumBotStrategy(xml, bot.name);
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: active.template, name: bot.name, contract: active.contract, symbol: selectedMarket, stake: baseStake, lossMultiplier: lossFactor, maxConsecutiveLosses: maxLosses }));
