@@ -289,3 +289,7 @@
  .tp-bot-row__meta small { font-size:1rem; }
  .tp-settings__grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+.tp-run-button { width:100%;min-height:5.8rem;margin-top:1rem;border:0;border-radius:1.3rem;background:#7540ef;color:#fff;font-size:1.55rem;font-weight:900;cursor:pointer; }
+.tp-run-button:disabled { opacity:.55;cursor:not-allowed; }
+.tp-run-button:hover:not(:disabled) { filter:brightness(1.1); }
