@@ -270,7 +270,7 @@ export class NativeDerivBotEngine {
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
                 publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
-                publish('stopped', 'One-trade run completed. No further market scans or purchases will run. Press Start again for a new bounded decision.');
+                publish('stopped', 'One-trade run completed. No further market scans or purchases will run. Press Start again for a new bounded decision.', settled);
                 break;
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
