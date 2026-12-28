@@ -62,8 +62,6 @@ const getNativeDerivErrorMessage = (error: unknown) => {
     return 'The native Deriv engine failed without a readable error response. Check the Deriv connection and try again.';
 };
 
-const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
-
 const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
     // One finite snapshot per trade decision; never poll or scan indefinitely.
     const response = await api.send({ ticks_history: config.symbol, count: 80, end: 'latest', style: 'ticks' });
