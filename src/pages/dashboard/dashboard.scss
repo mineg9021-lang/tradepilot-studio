@@ -658,3 +658,97 @@ body.tp-dashboard-active .app-header{display:none!important}
  .tp-overview__market-foot { align-items:flex-start; flex-direction:column; padding:1.2rem 1.4rem; }
  .tp-overview__connect { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Target-profit celebration: a clear, branded stop-session confirmation. */
+.tp-target-modal {
+    position: fixed;
+    z-index: 100000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1.6rem;
+    background: rgba(4, 7, 17, .78);
+    backdrop-filter: blur(10px);
+    animation: tp-target-fade-in .22s ease-out;
+}
+.tp-target-modal__card {
+    position: relative;
+    width: min(100%, 48rem);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 2.4rem 2.2rem;
+    border: 1px solid rgba(164, 143, 255, .42);
+    border-radius: 2.2rem;
+    color: #f8f7ff;
+    text-align: center;
+    background:
+        radial-gradient(ellipse at 50% -8%, rgba(145, 95, 255, .36), transparent 55%),
+        linear-gradient(155deg, #202345 0%, #111a30 58%, #102b36 100%);
+    box-shadow: 0 2.5rem 8rem rgba(0,0,0,.55), 0 0 4rem rgba(118,82,226,.22);
+    animation: tp-target-pop-in .32s cubic-bezier(.2,.8,.2,1);
+}
+.tp-target-modal__confetti {
+    position: absolute;
+    top: .8rem;
+    left: 0;
+    right: 0;
+    color: #f6c95d;
+    font-size: 2.2rem;
+    letter-spacing: 1.2rem;
+    opacity: .9;
+}
+.tp-target-modal__logo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 6.4rem;
+    height: 6.4rem;
+    margin: .8rem 0 1.5rem;
+    border: 2px solid rgba(255,255,255,.28);
+    border-radius: 1.8rem;
+    background: linear-gradient(145deg,#9b6cff,#5144d8 58%,#12a7b8);
+    box-shadow: 0 0 2.8rem rgba(126,95,255,.42);
+}
+.tp-target-modal__logo span { color: white; font-size: 2.3rem; font-weight: 1000; letter-spacing: -.1em; }
+.tp-target-modal__logo i {
+    position: absolute;
+    right: -.7rem;
+    bottom: -.5rem;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 3px solid #172039;
+    border-radius: 50%;
+    color: #082b20;
+    background: #55e0a4;
+    font-size: 1.35rem;
+    font-style: normal;
+    font-weight: 1000;
+}
+.tp-target-modal__eyebrow { color: #b9a8ff; font-size: 1rem; font-weight: 950; letter-spacing: .18em; }
+.tp-target-modal__card h2 { margin: 1.2rem 0 .4rem; color: #fff; font-size: clamp(1.8rem,5vw,2.6rem); font-weight: 1000; letter-spacing: -.045em; }
+.tp-target-modal__headline { margin: .2rem 0 .5rem; color: #77e6b5; font-size: 1.45rem; font-weight: 950; letter-spacing: .1em; }
+.tp-target-modal__profit { margin: .5rem 0 1rem; color: #55e5a2; font-size: clamp(3.8rem,12vw,5.8rem); font-weight: 1000; line-height: 1; letter-spacing: -.06em; text-shadow: 0 0 2.5rem rgba(66,225,158,.2); font-variant-numeric: tabular-nums; }
+.tp-target-modal__profit small { color: #a9d9c5; font-size: 1.4rem; letter-spacing: 0; }
+.tp-target-modal__message { margin: .5rem 0 1.6rem; color: #ffe19a; font-size: 1.35rem; font-weight: 950; letter-spacing: .045em; }
+.tp-target-modal__summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; width: 100%; margin: 0 0 1.5rem; }
+.tp-target-modal__summary span { display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border: 1px solid rgba(160,174,215,.2); border-radius: 1rem; color: #aebbd2; background: rgba(7,13,28,.34); font-size: 1rem; }
+.tp-target-modal__summary b { color: #fff; font-size: 1.3rem; }
+.tp-target-modal__ok { width: 100%; min-height: 5.4rem; border: 0; border-radius: 1.2rem; color: #10162a; background: linear-gradient(100deg,#ffe18a,#ffc44d 52%,#6be1b1); box-shadow: 0 .8rem 2rem rgba(255,196,77,.2); font-size: 1.5rem; font-weight: 1000; letter-spacing: .1em; cursor: pointer; }
+.tp-target-modal__ok:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.tp-target-modal__foot { margin-top: 1rem; color: #9eabc3; font-size: 1rem; line-height: 1.45; }
+@keyframes tp-target-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tp-target-pop-in { from { opacity: 0; transform: translateY(1.2rem) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media(max-width:480px) {
+    .tp-target-modal__card { padding: 2.7rem 1.5rem 1.8rem; border-radius: 1.7rem; }
+    .tp-target-modal__logo { width: 5.6rem; height: 5.6rem; }
+    .tp-target-modal__message { font-size: 1.15rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .tp-target-modal,.tp-target-modal__card { animation: none; }
+    .tp-target-modal__ok:hover { transform: none; }
+}
