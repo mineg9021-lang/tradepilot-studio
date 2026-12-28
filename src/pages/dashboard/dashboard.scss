@@ -504,3 +504,9 @@ body.tp-dashboard-active .app-header{display:none!important}
         letter-spacing: .04em;
     }
 }
+
+
+/* Clear, outcome-based colors for settled Deriv results. */
+.tp-pnl.is-profit,.tp-native-status__last.is-profit { color:#35d58a !important; }
+.tp-pnl.is-loss,.tp-native-status__last.is-loss { color:#ff625f !important; }
+.tp-native-status__last { font-weight:850; }
