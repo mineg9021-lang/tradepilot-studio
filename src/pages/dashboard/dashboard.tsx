@@ -194,7 +194,11 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const { client, load_modal, run_panel } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
-        return () => document.body.classList.remove('tp-dashboard-active');
+        const introTimer = window.setTimeout(() => setShowIntroAnimation(false), 2400);
+        return () => {
+            window.clearTimeout(introTimer);
+            document.body.classList.remove('tp-dashboard-active');
+        };
     }, []);
 
     const [screen, setScreen] = useState<Screen>('bots');
@@ -212,6 +216,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
@@ -344,6 +349,13 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     return (
         <main className='tp-app'>
+            {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
+                <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
+                <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
+                <div className='tp-intro__core'><b>TP</b></div>
+                <strong>TradePilot<span>.STUDIO</span></strong>
+                <small>CONNECTING YOUR TRADING WORKSPACE</small>
+            </div>}
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
