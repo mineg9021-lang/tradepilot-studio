@@ -189,7 +189,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 });
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
-    const { client, journal, chart_store } = useStore();
+    const { client, chart_store } = useStore();
 
     // Keep the displayed account balance synchronized with Deriv's live balance stream.
     useEffect(() => {
@@ -232,7 +232,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             listener?.unsubscribe?.();
             if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
         };
-    }, [client, client?.is_logged_in]);
+    }, [client, client?.is_logged_in, client?.loginid]);
     const [screen, setScreen] = useState<Screen>('bots');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
