@@ -74,6 +74,24 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
     return { analysis, underSevenAnalysis };
 };
 
+const waitForNextTick = (api: Api, symbol: string, registerCancel: (cancel: () => void) => void) => new Promise<void>(resolve => {
+    let finished = false;
+    const subscription = api.onMessage().subscribe(message => {
+        const data = message?.data ?? message;
+        if (data?.msg_type !== 'tick' || data?.tick?.symbol !== symbol) return;
+        finish();
+    });
+    const timeout = window.setTimeout(finish, 30000);
+    const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timeout);
+        subscription.unsubscribe();
+        resolve();
+    };
+    registerCancel(finish);
+});
+
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
     let subscriptionId: string | undefined;
     let messageSubscription: { unsubscribe: () => void } | undefined;
@@ -122,9 +140,12 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
 export class NativeDerivBotEngine {
     private stopped = false;
     private running = false;
+    private cancelTickWait?: () => void;
 
     stop() {
         this.stopped = true;
+        this.cancelTickWait?.();
+        this.cancelTickWait = undefined;
     }
 
     async run(config: NativeBotConfig, onUpdate: (update: NativeBotUpdate) => void) {
@@ -154,14 +175,15 @@ export class NativeDerivBotEngine {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
         };
 
-        // A Start click performs one bounded scan and can purchase at most one contract.
-        const maximumTradesPerSession = 1;
+        // Each decision uses one finite 80-tick snapshot. A session can continue
+        // through settled trades, but remains bounded by risk limits and 20 contracts.
+        const maximumTradesPerSession = 20;
 
         try {
-            publish('connecting', 'Connected to Deriv. Preparing the first trade.');
+            publish('connecting', 'Connected to Deriv. Starting the continuous, risk-limited trading session.');
             while (!this.stopped) {
                 if (trades >= maximumTradesPerSession) {
-                    publish('stopped', `Session trade cap of ${maximumTradesPerSession} reached. No further analysis or purchases will run.`);
+                    publish('stopped', `Session limit of ${maximumTradesPerSession} settled trades reached.`);
                     break;
                 }
                 if (sessionProfit >= config.takeProfit) {
@@ -179,21 +201,28 @@ export class NativeDerivBotEngine {
 
                 let contractType = config.contractType;
                 let barrier = config.barrier;
-                publish('analyzing', 'Reading one finite 80-tick sample. This run will not rescan after the decision.');
+                publish('analyzing', 'Analyzing one fresh 80-tick sample, including recent price direction and digit timing.');
                 const snapshot = await getMarketAnalysis(api, config);
                 let analysis = snapshot.analysis;
                 if (analysis.decision !== 'ready') {
-                    publish('stopped', `${analysis.reason} This run will not scan again.`);
-                    break;
+                    publish('error', analysis.reason);
+                    throw new Error(analysis.reason);
                 }
-                // Over 2 uses the latest digit as a deterministic route selector:
-                // 8 or 9 selects Under 7; all other digits keep Digit Over 2.
-                // The 80-tick snapshot is read once, with no percentage gate.
-                if (config.botId === 'over-two' && [8, 9].includes(analysis.latestDigit)) {
-                    analysis = snapshot.underSevenAnalysis;
-                    contractType = 'DIGITUNDER';
-                    barrier = 7;
-                    publish('analyzing', 'Latest digit is 8 or 9. Routing this single decision to Digit Under 7; no percentage filter or rescan is used.');
+                // Digit Over 2 enters only when the newest observed digit is 3–9.
+                // If it is 0–2, wait for the next real tick instead of rescanning.
+                if (config.botId === 'over-two' && !(analysis.latestDigit >= 3 && analysis.latestDigit <= 9)) {
+                    publish('analyzing', `Latest digit is ${analysis.latestDigit}. Waiting for the next market tick; Digit Over 2 enters only on digits 3–9.`);
+                    await waitForNextTick(api, config.symbol, cancel => { this.cancelTickWait = cancel; });
+                    this.cancelTickWait = undefined;
+                    continue;
+                }
+                // Directional Rise/Fall strategies require the sampled price trend
+                // to agree with the selected contract before requesting a proposal.
+                if ((contractType === 'CALL' && analysis.trendDirection !== 'up') || (contractType === 'PUT' && analysis.trendDirection !== 'down')) {
+                    publish('analyzing', `Market direction is ${analysis.trendDirection}. Waiting for a tick before checking the directional entry again.`);
+                    await waitForNextTick(api, config.symbol, cancel => { this.cancelTickWait = cancel; });
+                    this.cancelTickWait = undefined;
+                    continue;
                 }
                 if (config.botId === 'even-odd-reversal') {
                     contractType = analysis.latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
@@ -201,7 +230,6 @@ export class NativeDerivBotEngine {
                 // Digit picker, repetition-pattern analysis, digit recognition/processing,
                 // data analysis/processing, sniper timing/target analysis and decision gate
                 // all finish in this one finite pass. No endless scan is started.
-                if (this.stopped) break;
                 if (this.stopped) break;
 
                 publish('proposing', 'Requesting a live contract proposal from Deriv.');
@@ -263,9 +291,18 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
-                publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
-                publish('stopped', 'One-trade run completed. No further market scans or purchases will run. Press Start again for a new bounded decision.', settled);
-                break;
+                publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}. Preparing the next bounded market decision.`, settled);
+                if (trades >= maximumTradesPerSession) {
+                    publish('stopped', `Session trade cap of ${maximumTradesPerSession} settled contracts reached.`, settled);
+                    break;
+                }
+                if (sessionProfit >= config.takeProfit || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
+                    publish('stopped', 'A session risk limit was reached. No further contracts will be purchased.', settled);
+                    break;
+                }
+                if (this.stopped) break;
+                await waitForNextTick(api, config.symbol, cancel => { this.cancelTickWait = cancel; });
+                this.cancelTickWait = undefined;
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
