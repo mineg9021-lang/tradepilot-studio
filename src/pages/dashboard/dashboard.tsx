@@ -73,8 +73,8 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             return undefined;
         }
 
-        const onMessage = (message: any) => {
-            let data = message?.data ?? message;
+        const seenTicks = new Set<string>();
+        const handleTick = (data: any) => {
             if (typeof data === 'string') {
                 try { data = JSON.parse(data); } catch { return; }
             }
@@ -83,6 +83,9 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             const quote = Number(tick.quote);
             if (!Number.isFinite(quote)) return;
             const epoch = Number(tick.epoch) || Math.floor(Date.now() / 1000);
+            const tickKey = `${symbol}:${epoch}:${quote}`;
+            if (seenTicks.has(tickKey)) return;
+            seenTicks.add(tickKey);
             setPrice(quote);
             setDigits(current => [...current, getLastDigit(quote, symbol)].slice(-12));
             setPoints(current => {
@@ -102,7 +105,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             });
         };
 
-        messageSubscription = api.onMessage?.()?.subscribe?.(onMessage);
+        messageSubscription = api.onMessage?.()?.subscribe?.((message: any) => handleTick(message?.data ?? message));
         const load = async () => {
             try {
                 const historyRequest: any = {
@@ -131,6 +134,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 }
                 if (tickResponse?.error) throw new Error(tickResponse.error.message || 'Deriv tick subscription failed.');
                 subscriptionId = tickResponse?.subscription?.id ?? null;
+                handleTick(tickResponse);
                 setLive(true);
             } catch (e) {
                 if (!disposed) setError(e instanceof Error ? e.message : 'Unable to load live Deriv prices.');
@@ -195,7 +199,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
+        const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && item.id === 'over-two-recovery') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
 
