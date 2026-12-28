@@ -418,3 +418,9 @@ body.tp-dashboard-active .app-header{display:none!important}
 @keyframes tp-intro-core{50%{transform:scale(1.08);box-shadow:0 0 5rem #8757ffbb,0 0 8rem #1d9ed088}}
 @keyframes tp-intro-exit{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.tp-intro__orbit,.tp-intro__core{animation:none}.tp-intro{animation-duration:.2s;animation-delay:1.2s}}
+
+
+/* Keep the execution timeline and settled-result overlay visible without a duplicate Run button. */
+.tp-detail__execution-status .run__button_wrapper,.tp-detail__execution-status>button{display:none!important}
+.tp-detail__execution-status .animation__container{margin-top:1.2rem;border:1px solid var(--tp-border);border-radius:1.2rem;background:var(--tp-panel);min-height:8rem}
+.tp-detail__execution-status .animation__text{color:var(--tp-text)}
