@@ -8,7 +8,7 @@ type TContractStageText = {
 
 export const text_contract_stages = Object.freeze({
     NOT_RUNNING: 'Bot is not running',
-    STARTING: 'Bot is starting',
+    STARTING: 'TradePilot.STUDIO — Please hold on as we connect you to Deriv…',
     RUNNING: 'Bot running',
     PURCHASE_SENT: 'Buying contract',
     PURCHASE_RECEIVED: 'Contract bought',
