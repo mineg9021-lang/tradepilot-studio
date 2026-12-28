@@ -186,6 +186,16 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client, journal } = useStore();
+    const [authMode, setAuthMode] = useState<null | 'register' | 'login'>(null);
+    const [authEmail, setAuthEmail] = useState('');
+    const [authPassword, setAuthPassword] = useState('');
+    const [authBusy, setAuthBusy] = useState(false);
+    const [authError, setAuthError] = useState('');
+    const [authUser, setAuthUser] = useState<null | { id: string; email: string; emailVerified: boolean }>(null);
+    const [authNotice, setAuthNotice] = useState('');
+    useEffect(() => { let active = true; fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).then(data => { if (active) setAuthUser(data.user || null); }).catch(() => undefined); return () => { active = false; }; }, []);
+    const submitAuth = async (event: React.FormEvent) => { event.preventDefault(); if (!authMode || authBusy) return; setAuthBusy(true); setAuthError(''); setAuthNotice(''); try { const response = await fetch('/api/auth/' + authMode, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: authEmail, password: authPassword }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unable to authenticate.'); setAuthUser(data.user || null); setAuthPassword(''); setAuthMode(null); if (data.emailVerification === 'not_configured') setAuthNotice('Signed in. Email verification and password recovery require an email delivery provider.'); } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to authenticate.'); } finally { setAuthBusy(false); } };
+    const logoutTradePilot = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined); setAuthUser(null); setAuthNotice('Signed out of TradePilot. Your Deriv connection is separate.'); };
 
     // Keep the displayed account balance synchronized with Deriv's live balance stream.
     useEffect(() => {
