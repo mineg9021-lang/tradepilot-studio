@@ -253,7 +253,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         if (!Number.isInteger(lossesValue) || lossesValue < 1 || lossesValue > 20) return setSettingsMessage('Maximum consecutive losses must be 1–20.');
         if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) return setSettingsMessage('Session stop-loss must be greater than 0.');
         window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
-        setSettingsMessage('Settings saved for this strategy on this device.');
+        setSettingsMessage('');
     };
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
@@ -320,7 +320,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 currency: client.currency || 'USD',
             }, update => {
                 setNativeUpdate(update);
-                setRunMessage(update.message);
+                setRunMessage(update.status === 'stopped' ? '' : update.message);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
         } catch (error) {
@@ -380,13 +380,13 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
                 <section className='tp-native-status' aria-live='polite'>
                     <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{isBotRunning ? 'BOT RUNNING' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'READY'}</b></div>
-                    <p>{runMessage || 'Configure this strategy, then start it. All proposals, purchases and settlement results are received from Deriv.'}</p>
+                    {runMessage && <p>{runMessage}</p>}
                     <div className='tp-native-status__stats'>
-                        <span>Realized P/L <b>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></span>
+                        <span>Realized P/L <b className={(nativeUpdate?.profit ?? 0) > 0 ? 'tp-pnl is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'tp-pnl is-loss' : 'tp-pnl'}>{(nativeUpdate?.profit ?? 0) > 0 ? '🏆 +' : ''}{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></span>
                         <span>Settled trades <b>{nativeUpdate?.trades ?? 0}</b></span>
                         <span>Next stake <b>{(nativeUpdate?.nextStake ?? Number(stake)).toFixed(2)} {client?.currency || 'USD'}</b></span>
                     </div>
-                    {nativeUpdate?.lastTrade && <p className='tp-native-status__last'>Last contract #{nativeUpdate.lastTrade.contractId} · {nativeUpdate.lastTrade.status} · P/L {nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
+                    {nativeUpdate?.lastTrade && <p className={`tp-native-status__last ${nativeUpdate.lastTrade.profit > 0 ? 'is-profit' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}`}> {nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'SETTLED'} · Contract #{nativeUpdate.lastTrade.contractId} · P/L {nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
                 </section>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
@@ -404,7 +404,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
                     {!client?.is_logged_in && <button type='button' className='tp-settings__save tp-settings__connect' onClick={() => void connectDeriv()}>Connect Deriv account</button>}
-                    <p className='tp-settings__note'>Live prices, account balances, proposals and contract purchases use the authenticated Deriv API. The native TradePilot engine requests each contract proposal and purchase directly from Deriv. Loss progression is capped by the configured loss count and stake limit. Session take-profit and stop-loss limits are monitored by TradePilot between settled contracts; they do not forcibly close an already-open contract. Real-account runs require an additional confirmation.</p>
                 </section>
             </section>}
 
