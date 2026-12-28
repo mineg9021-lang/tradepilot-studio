@@ -86,6 +86,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             const tickKey = `${symbol}:${epoch}:${quote}`;
             if (seenTicks.has(tickKey)) return;
             seenTicks.add(tickKey);
+            if (seenTicks.size > 300) seenTicks.clear();
             setPrice(quote);
             setDigits(current => [...current, getLastDigit(quote, symbol)].slice(-12));
             setPoints(current => {
@@ -234,6 +235,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
                 ? PREMIUM_BOT_XML[bot.id]
                 : buildPremiumBotXmlForContract(bot.id, bot.contract as any);
             xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${selectedMarket}</field>`);
+            xml = xml.replace('<field name="CURRENCY_LIST">USD</field>', `<field name="CURRENCY_LIST">${client?.currency || 'USD'}</field>`);
             const setVariable = (name: string, value: number) => {
                 const escaped = name;
                 const pattern = new RegExp('(<field name="VAR"[^>]*>' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
@@ -241,7 +243,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
             };
             setVariable('Premium Base Stake', amount);
             setVariable('Premium Current Stake', amount);
-            if (bot.id === 'over-two-recovery') setVariable('Premium Maximum Stake', amount);
+            setVariable('Premium Maximum Stake', bot.id === 'over-two-recovery' ? amount : amount * 8);
             await load_modal.loadPremiumBotStrategy(xml, bot.name);
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: bot.id, name: bot.name, contract: bot.contract, symbol: selectedMarket, stake: amount }));
             dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
