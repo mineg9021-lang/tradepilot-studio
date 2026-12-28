@@ -52,7 +52,8 @@ const getLastDigit = (quote: number, symbol: string) => {
 const getLatestQuote = async (api: Api, symbol: string) => {
     const response = await api.send({ ticks_history: symbol, count: 1, end: 'latest', style: 'ticks' });
     if (response?.error) throw new Error(response.error.message || 'Unable to read the latest market tick.');
-    const quote = Number(response?.history?.prices?.at?.(-1));
+    const prices = response?.history?.prices || [];
+    const quote = Number(prices[prices.length - 1]);
     if (!Number.isFinite(quote)) throw new Error('Deriv did not return a valid market quote.');
     return quote;
 };
@@ -63,6 +64,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
     let settled = false;
     let resolveResult: (value: any) => void = () => {};
     let rejectResult: (reason: Error) => void = () => {};
+    let timeoutId: number | undefined;
     const resultPromise = new Promise<any>((resolve, reject) => {
         resolveResult = resolve;
         rejectResult = reject;
@@ -81,6 +83,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
     };
 
     messageSubscription = api.onMessage().subscribe(message => handle(message?.data ?? message));
+    timeoutId = window.setTimeout(() => rejectResult(new Error('Timed out waiting for Deriv to settle the open contract. No additional contract will be purchased.')), 120000);
     try {
         const response = await api.send({ proposal_open_contract: 1, contract_id: contractId, subscribe: 1 });
         if (response?.error) throw new Error(response.error.message || 'Unable to monitor the open contract.');
@@ -92,6 +95,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
         rejectResult(error instanceof Error ? error : new Error('Contract monitoring failed.'));
         throw error;
     } finally {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
         messageSubscription?.unsubscribe();
         if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
     }
