@@ -241,6 +241,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('5');
     const [settingsMessage, setSettingsMessage] = useState('');
+    const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
@@ -273,12 +274,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
-    const connectDeriv = async () => {
+    const connectDeriv = async (prompt?: 'registration') => {
+        setDerivAuthMessage('');
         try {
-            const url = await generateOAuthURL();
-            if (url) window.location.assign(url);
+            const url = await generateOAuthURL(prompt);
+            if (url) {
+                window.location.assign(url);
+                return;
+            }
+            setDerivAuthMessage('Deriv sign-in is not configured. Check the Deriv application ID and redirect URL settings.');
         } catch (error) {
-            console.error('[TradePilot] Unable to open Deriv login:', error);
+            console.error('[TradePilot] Unable to open Deriv authorization:', error);
+            setDerivAuthMessage('Unable to open Deriv right now. Please try again.');
         }
     };
     const openMarketView = (item: Bot) => {
@@ -300,11 +307,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-app__brand'><span className='tp-app__logo'>TP</span><span><b>TradePilot</b><small>POWERED BY <em>DERIV</em></small></span></div>
                 <div className='tp-app__account'>
                     {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>DERIV ACCOUNT · {client.loginid}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : <>
-                        <button className='tp-app__login' onClick={connectDeriv}>Log in with Deriv</button>
-                        <button className='tp-app__signup' onClick={() => window.open('https://deriv.com/signup/', '_blank', 'noopener,noreferrer')}>Sign up on Deriv</button>
+                        <button className='tp-app__login' onClick={() => void connectDeriv()}>Log in with Deriv</button>
+                        <button className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up with Deriv</button>
                     </>}
                 </div>
             </header>
+            {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-catalog'>
                 <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and strategy details.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
