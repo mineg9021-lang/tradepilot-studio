@@ -95,7 +95,7 @@ const encoder = new TextEncoder();
 const toBase64Url = (bytes: Uint8Array) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 };
 const fromBase64Url = (value: string) => {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -107,7 +107,9 @@ const randomToken = () => toBase64Url(crypto.getRandomValues(new Uint8Array(32))
 const sha256 = async (value: string) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 const derivePasswordHash = async (password: string, salt: Uint8Array) => {
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256);
+  const saltBuffer = new ArrayBuffer(salt.byteLength);
+  new Uint8Array(saltBuffer).set(salt);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: saltBuffer, iterations: 310000 }, key, 256);
   return toBase64Url(new Uint8Array(bits));
 };
 const constantTimeEqual = (left: string, right: string) => {
