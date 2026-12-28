@@ -290,11 +290,13 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
             if (!Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10) throw new Error('Loss multiplier must be between 1 and 10.');
             if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');
             xml = xml.replace(/(<block type="variables_set" id="[^"]*-base">[\s\S]*?<value name="VALUE"><block type="math_number"><field name="NUM">)1(<\/field><\/block><\/value>)/, `$1${baseStake}$2`);
-            xml = xml.replace(/(<field name="NUM">)1\.5(<\/field>)/g, `$1${lossFactor}$2`);\n            xml = xml.replace(/(<value name="DURATION"><shadow type="math_number"><field name="NUM">)\\d+(<\\/field><\\/shadow><\\/value>)/, `$1${Number(durationTicks)}$2`);
+            xml = xml.replace(/(<field name="NUM">)1\.5(<\/field>)/g, `$1${lossFactor}$2`);
+            xml = xml.replace(/(<value name="DURATION"><shadow type="math_number"><field name="NUM">)\d+(<\/field><\/shadow><\/value>)/, `$1${Number(durationTicks)}$2`);
             xml = xml.replace(/(<block type="variables_set" id="[^"]*-max-losses">[\s\S]*?<field name="NUM">)3(<\/field>)/, `$1${maxLosses}$2`);
             await load_modal.loadPremiumBotStrategy(xml, bot.name);
             window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: active.template, name: bot.name, contract: active.contract, symbol: selectedMarket, stake: baseStake, lossMultiplier: lossFactor, maxConsecutiveLosses: maxLosses }));
-            window.localStorage.setItem('tradepilot.sessionProfitTarget', String(Number(takeProfit)));\n            window.localStorage.setItem('tradepilot.sessionStopLoss', String(Number(sessionStopLoss)));
+            window.localStorage.setItem('tradepilot.sessionProfitTarget', String(Number(takeProfit)));
+            window.localStorage.setItem('tradepilot.sessionStopLoss', String(Number(sessionStopLoss)));
             window.localStorage.setItem('tradepilot.aiAutoRun', 'true');
             setXmlReady(true);
             setRunMessage('Strategy loaded. Starting through TradePilot’s native execution engine…');
@@ -318,6 +320,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
         <main className='tp-app'>
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
+                {client?.is_logged_in && <div className='tp-app__balance'><small>DERIV BALANCE</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)}</b></div>}
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-catalog'>
