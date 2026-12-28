@@ -3,7 +3,6 @@ import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton';
 import { generateOAuthURL } from '@/components/shared';
-import TradeAnimation from '@/components/trade-animation';
 import { PREMIUM_BOT_XML, buildPremiumBotXmlForContract, buildEvenOddReversalBotXml } from '@/pages/premium-bots/premium-bot-xml';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
@@ -282,6 +281,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             void connectDeriv();
             return;
         }
+        if (!client.is_virtual && !window.confirm(`You selected REAL Deriv account ${client.loginid}. This strategy will submit real-money contracts through Deriv. Continue?`)) return;
         if (bot.id === 'over-three') {
             setRunMessage('This strategy does not yet have a validated XML template. It cannot be started from this screen.');
             return;
@@ -394,9 +394,13 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label>Stop loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
                     </div>
                     <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save settings</button>
+                    <button type='button' className='tp-settings__run' disabled={!client?.is_logged_in || (!run_panel?.is_stop_button_visible && runMessage.startsWith('Preparing'))} onClick={() => run_panel?.is_stop_button_visible ? run_panel.onStopBotClick() : void prepareAndRunBot()}>
+                        {run_panel?.is_stop_button_visible ? 'Stop this bot' : 'Run this bot'}
+                    </button>
+                    {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
                     {!client?.is_logged_in && <button type='button' className='tp-settings__save tp-settings__connect' onClick={() => void connectDeriv()}>Connect Deriv account</button>}
-                    <p className='tp-settings__note'>Live prices and last digits come from Deriv. Stake, multiplier and loss-count values are applied to the loaded XML. Take profit is passed to the session-profit prompt. The stop-loss value is saved here but is not yet enforced by the execution engine, so automatic trading is disabled until that protection is implemented.</p>
+                    <p className='tp-settings__note'>Live prices, account balances, proposals and contract purchases use the authenticated Deriv API. The selected stake, duration and loss progression are applied to the loaded Blockly strategy. Session take-profit and stop-loss limits are monitored by TradePilot between settled contracts; they do not forcibly close an already-open contract. Real-account runs require an additional confirmation.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices to view their own live price history and tick updates. The chart is rendered in the TradePilot workspace.</p></section>
             </section>}
