@@ -424,3 +424,83 @@ body.tp-dashboard-active .app-header{display:none!important}
 .tp-detail__execution-status .run__button_wrapper,.tp-detail__execution-status>button{display:none!important}
 .tp-detail__execution-status .animation__container{margin-top:1.2rem;border:1px solid var(--tp-border);border-radius:1.2rem;background:var(--tp-panel);min-height:8rem}
 .tp-detail__execution-status .animation__text{color:var(--tp-text)}
+
+
+.tp-native-status {
+    margin: 1.6rem 0;
+    padding: 1.6rem;
+    border: 1px solid var(--border-normal, #34343d);
+    border-radius: 1.2rem;
+    background: var(--general-section-1, #17171d);
+    color: var(--text-general, #f5f5f7);
+
+    > div:first-child {
+        display: flex;
+        align-items: center;
+        gap: .8rem;
+        letter-spacing: .08em;
+        font-size: 1.2rem;
+    }
+
+    > p {
+        margin: 1rem 0 0;
+        color: var(--text-prominent, #dedee5);
+        line-height: 1.5;
+    }
+
+    &__dot {
+        width: .8rem;
+        height: .8rem;
+        border-radius: 50%;
+        background: #8a8a94;
+
+        &.is-live {
+            background: #22c58b;
+            box-shadow: 0 0 1rem rgb(34 197 139 / 65%);
+        }
+    }
+
+    &__stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        margin-top: 1.4rem;
+
+        span {
+            display: flex;
+            flex-direction: column;
+            gap: .4rem;
+            color: var(--text-less-prominent, #a3a3ad);
+            font-size: 1.1rem;
+        }
+
+        b {
+            color: var(--text-general, #fff);
+            font-size: 1.4rem;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    &__last {
+        font-size: 1.2rem;
+    }
+
+    @media (max-width: 600px) {
+        &__stats {
+            grid-template-columns: 1fr;
+        }
+    }
+}
+
+.tp-intro {
+    z-index: 99999;
+
+    small {
+        max-width: 28rem;
+        padding: 0 1.6rem;
+        text-align: center;
+        line-height: 1.5;
+        text-transform: none;
+        letter-spacing: .04em;
+    }
+}
