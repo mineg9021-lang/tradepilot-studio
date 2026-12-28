@@ -64,12 +64,6 @@ const getNativeDerivErrorMessage = (error: unknown) => {
 
 const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-const getLastDigit = (quote: number, symbol: string) => {
-    const pip = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-    const fixed = Number(quote).toFixed(Math.max(0, Math.min(8, pip)));
-    return Number(fixed.replace('.', '').slice(-1));
-};
-
 const getMarketAnalysis = async (api: Api, symbol: string) => {
     // One finite snapshot per trade decision; never poll or scan indefinitely.
     const response = await api.send({ ticks_history: symbol, count: 80, end: 'latest', style: 'ticks' });
@@ -158,9 +152,15 @@ export class NativeDerivBotEngine {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
         };
 
+        const maximumTradesPerSession = 20;
+
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
             while (!this.stopped) {
+                if (trades >= maximumTradesPerSession) {
+                    publish('stopped', `Session trade cap of ${maximumTradesPerSession} reached. No further analysis or purchases will run.`);
+                    break;
+                }
                 if (sessionProfit >= config.takeProfit) {
                     publish('stopped', 'Session take-profit reached. No further contracts will be purchased.');
                     break;
