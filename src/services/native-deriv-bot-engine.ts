@@ -62,6 +62,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
     let subscriptionId: string | undefined;
     let messageSubscription: { unsubscribe: () => void } | undefined;
     let settled = false;
+    let settledContract: any = null;
     let resolveResult: (value: any) => void = () => {};
     let rejectResult: (reason: Error) => void = () => {};
     let timeoutId: number | undefined;
@@ -78,6 +79,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
         onOpen();
         if (contract?.is_sold || ['won', 'lost', 'sold'].includes(String(contract?.status))) {
             settled = true;
+            settledContract = contract;
             resolveResult(contract);
         }
     };
@@ -90,7 +92,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
         if (response?.subscription?.id) subscriptionId = response.subscription.id;
         handle(response);
         if (!settled) return await resultPromise;
-        return response.proposal_open_contract;
+        return settledContract;
     } catch (error) {
         rejectResult(error instanceof Error ? error : new Error('Contract monitoring failed.'));
         throw error;
