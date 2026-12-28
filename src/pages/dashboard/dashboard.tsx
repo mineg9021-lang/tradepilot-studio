@@ -462,15 +462,27 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
 
             {showTargetProfitModal && <div className='tp-target-modal' role='presentation'>
                 <section className='tp-target-modal__card' role='dialog' aria-modal='true' aria-labelledby='tp-target-modal-title' aria-describedby='tp-target-modal-message'>
-                    <div className='tp-target-modal__confetti' aria-hidden='true'>✦　✧　✦</div>
-                    <div className='tp-target-modal__logo' aria-label='TradePilot logo'><span>TP</span><i>✓</i></div>
-                    <span className='tp-target-modal__eyebrow'>TRADEPILOT · SESSION COMPLETE</span>
-                    <h2 id='tp-target-modal-title'>CONGRATULATIONS 🎊</h2>
-                    <p className='tp-target-modal__headline'>TARGET PROFIT REACHED</p>
-                    <strong className='tp-target-modal__profit'>+{nativeUpdate?.profit.toFixed(2) ?? '0.00'} <small>{client?.currency || 'USD'}</small></strong>
-                    <p id='tp-target-modal-message' className='tp-target-modal__message'>TAKE YOUR PROFIT. DON'T OVERTRADE.</p>
-                    <div className='tp-target-modal__summary'><span>Settled trades <b>{nativeUpdate?.trades ?? 0}</b></span><span>Target <b>{takeProfit} {client?.currency || 'USD'}</b></span></div>
-                    <button type='button' className='tp-target-modal__ok' autoFocus onClick={() => setShowTargetProfitModal(false)}>OK · CLOSE</button>
+                    <button type='button' className='tp-target-modal__dismiss' aria-label='Close target profit message' onClick={() => setShowTargetProfitModal(false)}>×</button>
+                    <div className='tp-target-modal__ribbons' aria-hidden='true'><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span></div>
+                    <div className='tp-target-modal__brand'>
+                        <span className='tp-target-modal__brand-mark'>TP<i>↗</i></span>
+                        <span><b>TradePilot</b><small>STUDIO</small></span>
+                    </div>
+                    <div className='tp-target-modal__hero'>
+                        <div className='tp-target-modal__trophy' aria-hidden='true'>🏆<span>TP</span></div>
+                        <div className='tp-target-modal__diamond' aria-hidden='true'>💎</div>
+                        <div className='tp-target-modal__celebrate'>CONGRATULATIONS 🎊</div>
+                        <h2 id='tp-target-modal-title'>TARGET PROFIT REACHED</h2>
+                    </div>
+                    <div className='tp-target-modal__profit'><span>↗</span> +{nativeUpdate?.profit.toFixed(2) ?? '0.00'} <small>{client?.currency || 'USD'}</small></div>
+                    <p className='tp-target-modal__take-profit'>TAKE YOUR PROFIT.</p>
+                    <p id='tp-target-modal-message' className='tp-target-modal__warning'>🛡 DON'T OVERTRADE.</p>
+                    <div className='tp-target-modal__summary'>
+                        <span><i>✓</i><small>Settled trades</small><b>{nativeUpdate?.trades ?? 0}</b></span>
+                        <span><i>▥</i><small>Session profit</small><b>+{nativeUpdate?.profit.toFixed(2) ?? '0.00'} {client?.currency || 'USD'}</b></span>
+                        <span><i>◷</i><small>Bot status</small><b>Stopped</b></span>
+                    </div>
+                    <button type='button' className='tp-target-modal__ok' autoFocus onClick={() => setShowTargetProfitModal(false)}><span>✓</span> OK · CLOSE</button>
                     <small className='tp-target-modal__foot'>Your bot has stopped. No more trades will be placed in this session.</small>
                 </section>
             </div>}
