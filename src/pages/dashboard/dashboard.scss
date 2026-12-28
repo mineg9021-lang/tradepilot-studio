@@ -401,3 +401,20 @@ body.tp-dashboard-active .app-header{display:none!important}
 .tp-account-picker__menu button span{display:grid;gap:4px}
 .tp-account-picker__menu button small{font-size:11px;opacity:.68}
 .tp-account-picker__menu button strong{font-size:12px;white-space:nowrap}
+
+
+/* Short TradePilot startup ident: paired clockwise and counter-clockwise colour orbits. */
+.tp-intro{position:fixed;z-index:9999;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;background:radial-gradient(ellipse at center,#292044 0%,#151720 48%,#0b0d12 100%);animation:tp-intro-exit .55s ease 1.85s forwards;pointer-events:none}
+.tp-intro__core{position:absolute;width:7.2rem;height:7.2rem;display:grid;place-items:center;border-radius:2rem;background:linear-gradient(145deg,#a77bff,#5425c5 62%,#1d9ed0);box-shadow:0 0 3.5rem #8757ff99,0 0 6rem #1d9ed055;animation:tp-intro-core 1.8s ease-in-out infinite}
+.tp-intro__core b{color:#fff;font-size:2.7rem;font-weight:1000;letter-spacing:-.08em}
+.tp-intro__orbit{position:absolute;width:13.5rem;height:13.5rem;border:2px solid transparent;border-radius:50%;filter:drop-shadow(0 0 8px currentColor)}
+.tp-intro__orbit--clockwise{color:#c49aff;border-top-color:#b58aff;border-right-color:#7d5aff;animation:tp-orbit-cw 1.15s linear infinite}
+.tp-intro__orbit--counterclockwise{width:17rem;height:17rem;color:#39d7ed;border-bottom-color:#35c8ed;border-left-color:#35d6b2;animation:tp-orbit-ccw 1.65s linear infinite}
+.tp-intro__orbit i{position:absolute;width:.9rem;height:.9rem;border-radius:50%;background:currentColor;box-shadow:0 0 1rem currentColor}
+.tp-intro__orbit i:nth-child(1){top:-.45rem;left:50%}.tp-intro__orbit i:nth-child(2){right:1rem;bottom:2rem}.tp-intro__orbit i:nth-child(3){left:1rem;bottom:2rem}
+.tp-intro>strong{margin-top:13rem;color:#fff;font-size:2.3rem;font-weight:950;letter-spacing:-.05em}.tp-intro>strong span{color:#56d2e7}
+.tp-intro>small{color:#b9afcf;font-size:.95rem;font-weight:800;letter-spacing:.18em}
+@keyframes tp-orbit-cw{to{transform:rotate(360deg)}}@keyframes tp-orbit-ccw{to{transform:rotate(-360deg)}}
+@keyframes tp-intro-core{50%{transform:scale(1.08);box-shadow:0 0 5rem #8757ffbb,0 0 8rem #1d9ed088}}
+@keyframes tp-intro-exit{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.tp-intro__orbit,.tp-intro__core{animation:none}.tp-intro{animation-duration:.2s;animation-delay:1.2s}}
