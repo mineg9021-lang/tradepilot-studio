@@ -356,6 +356,51 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
+            {screen === 'bots' && <section className='tp-overview'>
+                <div className='tp-overview__welcome'>
+                    <div>
+                        <span className='tp-overview__eyebrow'>TRADEPILOT · LIVE WORKSPACE</span>
+                        <h1>Trade with a clearer view.</h1>
+                        <p>Monitor Deriv markets, choose a strategy and manage each trading session from one workspace.</p>
+                    </div>
+                    <div className='tp-overview__connection'>
+                        <span className={client?.is_logged_in ? 'is-connected' : ''}><i />{client?.is_logged_in ? 'DERIV CONNECTED' : 'ACCOUNT NOT CONNECTED'}</span>
+                        <small>{client?.is_logged_in ? (client.is_virtual ? 'Demo environment' : 'Real-money environment') : 'Connect to load your account and enable trading'}</small>
+                    </div>
+                </div>
+                <div className='tp-overview__metrics'>
+                    <article className='tp-overview__metric tp-overview__metric--balance'>
+                        <span>ACCOUNT BALANCE</span>
+                        <strong>{client?.is_logged_in ? `${client.currency || 'USD'} ${Number(client.balance || 0).toFixed(2)}` : '—'}</strong>
+                        <small>{client?.is_logged_in ? `${client.is_virtual ? 'DEMO' : 'REAL'} · ${client.loginid}` : 'Sign in with Deriv to view balance'}</small>
+                    </article>
+                    <article className='tp-overview__metric'>
+                        <span>MARKETS AVAILABLE</span>
+                        <strong>{MARKETS.length}</strong>
+                        <small>Volatility indices in this workspace</small>
+                    </article>
+                    <article className='tp-overview__metric'>
+                        <span>STRATEGIES</span>
+                        <strong>{BOTS.length}</strong>
+                        <small>Native Deriv execution workspaces</small>
+                    </article>
+                    <article className='tp-overview__metric'>
+                        <span>SESSION STATUS</span>
+                        <strong className={isBotRunning ? 'is-running' : ''}>{isBotRunning ? 'RUNNING' : 'READY'}</strong>
+                        <small>{isBotRunning ? 'A trading session is active' : 'No active trading session'}</small>
+                    </article>
+                </div>
+                <div className='tp-overview__market'>
+                    <div className='tp-overview__market-head'>
+                        <div><span className='tp-overview__eyebrow'>MARKET WATCH</span><h2>Live market overview</h2><p>Real-time quotes from your connected Deriv feed. Viewing prices does not place trades.</p></div>
+                        <label><span>Market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
+                    </div>
+                    <div className='tp-overview__range'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
+                    <LiveMarket symbol={selectedMarket} range={chartRange} />
+                    <div className='tp-overview__market-foot'><span>Selected instrument: <b>{MARKETS.find(market => market.symbol === selectedMarket)?.name || selectedMarket}</b></span><button type='button' onClick={() => openMarketView(BOTS[0])}>Open trading workspace <b>→</b></button></div>
+                </div>
+                {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
+            </section>}
             {screen === 'bots' && <section className='tp-catalog'>
                 <div className='tp-catalog__intro'><span className='tp-catalog__eyebrow'>YOUR TRADING WORKSPACE</span><h1>TradePilot</h1><p>Choose a strategy below to open its own live chart, market controls and bot settings.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
