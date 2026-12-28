@@ -211,9 +211,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
-    const [category, setCategory] = useState('All');
-    const [search, setSearch] = useState('');
-    const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
+        const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
     const selectTradingAccount = (loginid: string) => {
         if (isBotRunning) return;
@@ -251,7 +249,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
         setSettingsMessage('');
     };
-    const filteredBots = BOTS.filter(item => `${item.name} ${item.market}`.toLowerCase().includes(search.toLowerCase()));
+    const filteredBots = BOTS;
     const connectDeriv = async (prompt?: 'registration') => {
         setDerivAuthMessage('');
         try {
