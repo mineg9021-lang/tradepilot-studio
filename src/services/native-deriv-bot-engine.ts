@@ -35,6 +35,9 @@ export type NativeBotUpdate = {
     consecutiveLosses: number;
     nextStake: number;
     lastTrade?: NativeTradeResult;
+    latestDigit?: number;
+    marketDirection?: 'up' | 'down' | 'sideways';
+    analysisAttempts: number;
 };
 
 type Api = {
@@ -69,9 +72,13 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
     const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
     const pipSize = Number((api_base as any)?.pip_sizes?.[config.symbol] ?? 2);
     const analysis = analyzeMarketSnapshot(prices, pipSize, config.contractType, config.barrier);
-    // Reuse the exact same 80-tick snapshot for the Over 2 fallback decision.
-    const underSevenAnalysis = analyzeMarketSnapshot(prices, pipSize, 'DIGITUNDER', 7);
-    return { analysis, underSevenAnalysis };
+    const times = response?.history?.times;
+    const latestEpochValue = Array.isArray(times) ? Number(times[times.length - 1]) : NaN;
+    return {
+        analysis,
+        latestEpoch: Number.isFinite(latestEpochValue) ? latestEpochValue : null,
+        latestPrice: prices[prices.length - 1],
+    };
 };
 
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
@@ -148,20 +155,30 @@ export class NativeDerivBotEngine {
         let trades = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
+        let analysisAttempts = 0;
+        let latestDigit = -1;
+        let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
+        let lastProcessedSignalKey = '';
+        const sessionStartedAt = Date.now();
+        const maximumAnalysisAttempts = 100;
+        const maximumSessionMs = 15 * 60 * 1000;
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
+            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
         };
 
-        // A Start click performs one bounded scan and can purchase at most one contract.
-        const maximumTradesPerSession = 1;
+        // Each Start is a bounded session: no more than 20 settled trades, 100 finite scans, or 15 minutes.
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
             while (!this.stopped) {
-                if (trades >= maximumTradesPerSession) {
-                    publish('stopped', `Session trade cap of ${maximumTradesPerSession} reached. No further analysis or purchases will run.`);
+                if (trades >= 20) {
+                    publish('stopped', 'Session limit of 20 settled trades reached. Start a new session when ready.');
+                    break;
+                }
+                if (analysisAttempts >= maximumAnalysisAttempts || Date.now() - sessionStartedAt >= maximumSessionMs) {
+                    publish('stopped', 'The bounded analysis session reached its scan or time limit. No more purchases will be made.');
                     break;
                 }
                 if (sessionProfit >= config.takeProfit) {
@@ -179,32 +196,57 @@ export class NativeDerivBotEngine {
 
                 let contractType = config.contractType;
                 let barrier = config.barrier;
-                publish('analyzing', 'Reading one finite 80-tick sample. This run will not rescan after the decision.');
+                analysisAttempts += 1;
+                publish('analyzing', `ANALYZING · Reading a fresh 80-tick sample (${analysisAttempts}/${maximumAnalysisAttempts}).`);
                 const snapshot = await getMarketAnalysis(api, config);
-                let analysis = snapshot.analysis;
+                const analysis = snapshot.analysis;
+                latestDigit = analysis.latestDigit;
+                marketDirection = analysis.marketDirection;
                 if (analysis.decision !== 'ready') {
-                    publish('stopped', `${analysis.reason} This run will not scan again.`);
+                    publish('stopped', analysis.reason);
                     break;
                 }
-                // Over 2 uses the latest digit as a deterministic route selector:
-                // 8 or 9 selects Under 7; all other digits keep Digit Over 2.
-                // The 80-tick snapshot is read once, with no percentage gate.
-                if (config.botId === 'over-two' && [8, 9].includes(analysis.latestDigit)) {
-                    analysis = snapshot.underSevenAnalysis;
-                    contractType = 'DIGITUNDER';
-                    barrier = 7;
-                    publish('analyzing', 'Latest digit is 8 or 9. Routing this single decision to Digit Under 7; no percentage filter or rescan is used.');
+
+                // Entry filters use the newest observed digit; the 80-tick sample also
+                // computes a short-term price direction for directional strategies.
+                let entryReady = true;
+                let entryReason = '';
+                if (config.botId === 'over-two') {
+                    entryReady = latestDigit >= 3 && latestDigit <= 9;
+                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 3–9 Over 2 entry signal.`;
+                } else if (config.botId === 'over-three') {
+                    entryReady = latestDigit >= 4 && latestDigit <= 9;
+                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 4–9 Over 3 entry signal.`;
+                } else if (config.botId === 'under-seven') {
+                    entryReady = latestDigit >= 0 && latestDigit <= 6;
+                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 0–6 Under 7 entry signal.`;
+                } else if (config.botId === 'rise-only') {
+                    entryReady = marketDirection === 'up';
+                    entryReason = `Market direction is ${marketDirection}; waiting for upward momentum.`;
+                } else if (config.botId === 'fall-only') {
+                    entryReady = marketDirection === 'down';
+                    entryReason = `Market direction is ${marketDirection}; waiting for downward momentum.`;
                 }
                 if (config.botId === 'even-odd-reversal') {
-                    contractType = analysis.latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
+                    contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
                 }
-                // Digit picker, repetition-pattern analysis, digit recognition/processing,
-                // data analysis/processing, sniper timing/target analysis and decision gate
-                // all finish in this one finite pass. No endless scan is started.
+                if (!entryReady) {
+                    publish('analyzing', `ANALYZING · ${entryReason} Market direction: ${marketDirection.toUpperCase()}.`);
+                    await new Promise(resolve => window.setTimeout(resolve, 1500));
+                    continue;
+                }
+                const signalKey = `${snapshot.latestEpoch ?? 'no-time'}:${snapshot.latestPrice}`;
+                if (signalKey === lastProcessedSignalKey) {
+                    publish('analyzing', `ANALYZING · Waiting for a new market tick before acting on digit ${latestDigit}.`);
+                    await new Promise(resolve => window.setTimeout(resolve, 1500));
+                    continue;
+                }
+                lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                if (this.stopped) break;
+                // The digit picker, repetition analysis, recognition, processing,
+                // timing and decision checks complete before each proposal request.
 
-                publish('proposing', 'Requesting a live contract proposal from Deriv.');
+                publish('proposing', `PURCHASING · Entry confirmed at digit ${latestDigit}; requesting a live Deriv proposal. Direction: ${marketDirection.toUpperCase()}.`);
                 const proposalRequest: Record<string, unknown> = {
                     proposal: 1,
                     amount: Number(stake.toFixed(2)),
@@ -228,7 +270,7 @@ export class NativeDerivBotEngine {
                 }
                 if (this.stopped) break;
 
-                publish('buying', 'Proposal received. Sending the contract purchase to Deriv.');
+                publish('buying', 'PURCHASING · Proposal received; sending the purchase request to Deriv.');
                 const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
                 if (buyResponse?.error) {
                     const apiError = buyResponse.error;
@@ -263,9 +305,8 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
-                publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
-                publish('stopped', 'One-trade run completed. No further market scans or purchases will run. Press Start again for a new bounded decision.', settled);
-                break;
+                publish('settled', `RESULT · Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                await new Promise(resolve => window.setTimeout(resolve, 900));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
