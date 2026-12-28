@@ -386,6 +386,6 @@
 .tp-settings__note{line-height:1.55}
 @media(max-width:600px){.tp-app__header{padding:1rem 1.4rem}.tp-app__balance{padding:.65rem .8rem}.tp-app__balance b{font-size:1.3rem}.tp-chart-ranges{padding:.7rem .8rem;gap:.25rem}.tp-chart-ranges button{font-size:1.15rem;min-height:3.8rem}.tp-native-run-controls{align-items:flex-start;flex-direction:column}.tp-native-run-controls__animation{margin-left:0;width:100%}}
 
-/* Hide the legacy Deriv application chrome on the TradePilot dashboard. */
-.app-header{display:none!important}
+/* Hide legacy Deriv account chrome only while the TradePilot dashboard is mounted. */
+body.tp-dashboard-active .app-header{display:none!important}
 .tp-app__auth{display:flex;align-items:center;gap:1rem}
