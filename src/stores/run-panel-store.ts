@@ -678,9 +678,10 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
+        const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
         const stopLoss = Number(window.localStorage.getItem('tradepilot.sessionStopLoss') || 0);
         const netProfit = Number(window.localStorage.getItem('tradepilot.sessionNetProfit') || 0);
-        if (stopLoss > 0 && Number.isFinite(netProfit) && netProfit <= -stopLoss) {
+        if (premiumBot?.name && stopLoss > 0 && Number.isFinite(netProfit) && netProfit <= -stopLoss) {
             window.TradePilotStopLossReached = true;
             this.root_store.journal.pushMessage(
                 `SESSION STOPPED — realized loss limit reached: ${Math.abs(netProfit).toFixed(2)} / ${stopLoss.toFixed(2)} ${this.core.client.currency || ''}. No further purchase will be started.`,
