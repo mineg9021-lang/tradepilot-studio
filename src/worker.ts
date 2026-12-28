@@ -10,7 +10,7 @@ const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 type Strategy = "over-two-recovery" | "parity-ai" | "only-up-down" | "rise-fall" | "unsupported";
 type Plan = { strategy: Strategy; symbol: string; baseStake: number; maxStake: number; duration: number; explanation: string };
 
-const SYMBOLS = new Set(["R_10", "R_25", "R_50", "R_75", "R_100", "1HZ10V", "1HZ25V", "1HZ50V", "1HZ75V", "1HZ100V"]);
+const SYMBOLS = new Set(["R_10", "R_25", "R_50", "R_75", "R_100", "1HZ10V", "1HZ15V", "1HZ25V", "1HZ30V", "1HZ50V", "1HZ75V", "1HZ90V", "1HZ100V"]);
 const clamp = (n: unknown, min: number, max: number, fallback: number) =>
   typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 
@@ -87,7 +87,7 @@ function validateCompiledXml(xml: string, strategy: Strategy): void {
     }
   }
 }
-const PLANNER = `You are a strategy-to-configuration parser for a Deriv DBot compiler. You do NOT write XML or Blockly code. Return only one JSON object with keys strategy, symbol, baseStake, maxStake, duration, explanation. strategy must be exactly one of: over-two-recovery, parity-ai, only-up-down, rise-fall, unsupported. Map Digit Over 2 to over-two-recovery. Choose unsupported if the requested entry/exit logic cannot be represented by those exact templates. Map "odd only after an even last digit" to parity-ai. Map a request for rising/falling or call/put direction selection to rise-fall or only-up-down as appropriate. Supported symbols: R_10, R_25, R_50, R_75, R_100, 1HZ10V, 1HZ25V, 1HZ50V, 1HZ75V, 1HZ100V. Use R_100 if no market is specified. Stake defaults: baseStake 1 USD, maxStake 8 USD. Duration is ticks, default 1 (only-up-down defaults 2). Keep baseStake between 0.35 and 1000, maxStake >= baseStake and <=1000, duration 1-10. Do not claim a strategy is profitable. Never invent additional strategies or custom Blockly logic. User request follows:`;
+const PLANNER = `You are a strategy-to-configuration parser for a Deriv DBot compiler. You do NOT write XML or Blockly code. Return only one JSON object with keys strategy, symbol, baseStake, maxStake, duration, explanation. strategy must be exactly one of: over-two-recovery, parity-ai, only-up-down, rise-fall, unsupported. Map Digit Over 2 to over-two-recovery. Choose unsupported if the requested entry/exit logic cannot be represented by those exact templates. Map "odd only after an even last digit" to parity-ai. Map a request for rising/falling or call/put direction selection to rise-fall or only-up-down as appropriate. Supported symbols: R_10, R_25, R_50, R_75, R_100, 1HZ10V, 1HZ15V, 1HZ25V, 1HZ30V, 1HZ50V, 1HZ75V, 1HZ90V, 1HZ100V. Use R_100 if no market is specified. Stake defaults: baseStake 1 USD, maxStake 8 USD. Duration is ticks, default 1 (only-up-down defaults 2). Keep baseStake between 0.35 and 1000, maxStake >= baseStake and <=1000, duration 1-10. Do not claim a strategy is profitable. Never invent additional strategies or custom Blockly logic. User request follows:`;
 
 
 const AUTH_SESSION_SECONDS = 60 * 60 * 24 * 7;
