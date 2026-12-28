@@ -204,3 +204,48 @@
  .tp-tradepilot-account b { max-width:10rem; }
  .tp-app__connect { min-height:4.3rem; padding:0 1rem; font-size:1.1rem; }
 }
+
+
+/* Homepage bot catalogue: responsive strategy cards instead of a long plain list. */
+.tp-catalog__list {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:1.2rem;
+    padding:1.4rem 2.8rem 3rem;
+    border-top:1px solid var(--tp-border);
+}
+.tp-bot-row {
+    min-width:0;
+    min-height:13rem;
+    grid-template-columns:6.8rem minmax(0,1fr);
+    grid-template-rows:auto auto;
+    gap:1rem 1.3rem;
+    align-content:center;
+    padding:1.7rem;
+    border:1px solid var(--tp-border);
+    border-radius:1.6rem;
+    background:linear-gradient(145deg,#1d222e,#171b25);
+    transition:transform .18s ease,border-color .18s ease,background .18s ease;
+}
+.tp-bot-row:hover {
+    transform:translateY(-2px);
+    border-color:#7654bf;
+    background:linear-gradient(145deg,#28213d,#1b1e2a);
+}
+.tp-bot-row__icon { grid-row:1 / span 2; width:6.8rem;height:6.8rem; }
+.tp-bot-row__copy { align-self:end; }
+.tp-bot-row__copy b { white-space:normal; }
+.tp-bot-row__meta { grid-column:2; flex-direction:row;align-items:center;justify-content:space-between;text-align:left; }
+.tp-bot-row__meta small { margin-left:auto; }
+.tp-settings__save {
+    width:100%;min-height:5.8rem;margin-top:1.5rem;border:0;border-radius:1.3rem;
+    background:var(--tp-violet);color:#fff;font-size:1.55rem;font-weight:900;cursor:pointer;
+}
+.tp-settings__save:hover { filter:brightness(1.12); }
+@media(max-width:680px) {
+    .tp-app__account { gap:.6rem; }
+    .tp-app__signup,.tp-app__login { min-height:4.2rem;padding:0 .95rem;font-size:1.1rem; }
+    .tp-catalog__list { grid-template-columns:1fr;padding:1.2rem 1.6rem 2.5rem; }
+    .tp-bot-row { min-height:10rem;grid-template-columns:6rem minmax(0,1fr);padding:1.3rem; }
+    .tp-bot-row__icon { width:6rem;height:6rem; }
+}
