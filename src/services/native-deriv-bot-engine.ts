@@ -113,8 +113,15 @@ export class NativeDerivBotEngine {
 
     async run(config: NativeBotConfig, onUpdate: (update: NativeBotUpdate) => void) {
         if (this.running) throw new Error('This bot is already running.');
-        const api = (api_base as any)?.api as Api | undefined;
-        if (!api) throw new Error('Deriv is not connected. Connect your account and try again.');
+        const apiBase = api_base as any;
+        const api = apiBase?.api as Api | undefined;
+        if (!api) throw new Error('Deriv connection is missing. Reconnect your Deriv account, then try again.');
+        if (api.connection?.readyState !== 1) throw new Error('Deriv WebSocket is not open yet. Wait for the account connection to finish, then try again.');
+        if (!apiBase.is_authorized) throw new Error('Your Deriv account is not authorized on this connection. Reconnect the account and try again.');
+        if (Array.isArray(apiBase.active_symbols) && apiBase.active_symbols.length > 0) {
+            const marketAvailable = apiBase.active_symbols.some((market: any) => market?.symbol === config.symbol);
+            if (!marketAvailable) throw new Error(`Deriv does not list ${config.symbol} as an active market for this account. Choose another available market.`);
+        }
         this.running = true;
         this.stopped = false;
 
@@ -166,7 +173,10 @@ export class NativeDerivBotEngine {
                 };
                 if (contractType === 'DIGITOVER') proposalRequest.barrier = String(config.barrier ?? 2);
                 const proposalResponse = await api.send(proposalRequest);
-                if (proposalResponse?.error) throw new Error(proposalResponse.error.message || 'Deriv proposal request failed.');
+                if (proposalResponse?.error) {
+                    const apiError = proposalResponse.error;
+                    throw new Error(`Deriv rejected the ${config.symbol} ${contractType} proposal${apiError.code ? ` (${apiError.code})` : ''}: ${apiError.message || 'Unknown API error'}`);
+                }
                 const proposal = proposalResponse?.proposal;
                 if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) {
                     throw new Error('Deriv returned an incomplete contract proposal. No purchase was made.');
@@ -175,7 +185,10 @@ export class NativeDerivBotEngine {
 
                 publish('buying', 'Proposal received. Sending the contract purchase to Deriv.');
                 const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
-                if (buyResponse?.error) throw new Error(buyResponse.error.message || 'Deriv rejected the contract purchase.');
+                if (buyResponse?.error) {
+                    const apiError = buyResponse.error;
+                    throw new Error(`Deriv rejected the contract purchase${apiError.code ? ` (${apiError.code})` : ''}: ${apiError.message || 'Unknown API error'}`);
+                }
                 const contractId = Number(buyResponse?.buy?.contract_id);
                 if (!Number.isFinite(contractId)) throw new Error('Deriv did not return a valid contract ID.');
 
