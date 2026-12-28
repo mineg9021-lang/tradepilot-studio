@@ -282,6 +282,21 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </div>
             </header>
 
+            {authNotice && <p className='tp-auth-notice' role='status'>{authNotice}</p>}
+            {authMode && <div className='tp-auth-backdrop' role='presentation' onMouseDown={event => { if (event.target === event.currentTarget) setAuthMode(null); }}>
+                <form className='tp-auth-modal' onSubmit={submitAuth}>
+                    <button className='tp-auth-modal__close' type='button' aria-label='Close' onClick={() => setAuthMode(null)}>×</button>
+                    <span className='tp-auth-modal__eyebrow'>TRADEPILOT ACCOUNT</span>
+                    <h2>{authMode === 'register' ? 'Create your account' : 'Welcome back'}</h2>
+                    <p>{authMode === 'register' ? 'Create a TradePilot account first. Connect Deriv separately after signing in.' : 'Sign in to your TradePilot account.'}</p>
+                    <label>Email address<input type='email' autoComplete='email' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required maxLength={254} /></label>
+                    <label>Password<input type='password' autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={12} maxLength={128} /></label>
+                    <small className='tp-auth-modal__hint'>Use 12–128 characters. Email verification and password reset are not enabled until an email delivery provider is configured.</small>
+                    {authError && <p className='tp-auth-modal__error' role='alert'>{authError}</p>}
+                    <button className='tp-auth-modal__submit' type='submit' disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'register' ? 'Create account' : 'Log in'}</button>
+                    <button className='tp-auth-modal__switch' type='button' onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthError(''); }}>{authMode === 'register' ? 'Already have an account? Log in' : 'New to TradePilot? Create an account'}</button>
+                </form>
+            </div>}
             {screen === 'bots' && <section className='tp-catalog'>
                 <div className='tp-catalog__intro'><h1>Deriv Trading Markets</h1><p>Explore live Deriv markets, follow the latest price movement and view real-time last digits from your connected account.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
