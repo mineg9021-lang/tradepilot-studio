@@ -38,6 +38,7 @@ export type NativeBotUpdate = {
     latestDigit?: number;
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
+    activeContractType?: 'DIGITOVER' | 'DIGITUNDER';
 };
 
 type Api = {
@@ -155,6 +156,8 @@ export class NativeDerivBotEngine {
         let trades = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
+        // Over 2 is the default leg; after a settled loss, alternate to Under 7.
+        let activeContractType: 'DIGITOVER' | 'DIGITUNDER' = 'DIGITOVER';
         let analysisAttempts = 0;
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
@@ -165,7 +168,7 @@ export class NativeDerivBotEngine {
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
+            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, activeContractType: config.botId === 'over-two' ? activeContractType : undefined });
         };
 
         // Each Start is a bounded session: no more than 20 settled trades, 100 finite scans, or 15 minutes.
@@ -194,8 +197,8 @@ export class NativeDerivBotEngine {
                     break;
                 }
 
-                let contractType = config.contractType;
-                let barrier = config.barrier;
+                let contractType = config.botId === 'over-two' ? activeContractType : config.contractType;
+                let barrier = config.botId === 'over-two' ? (activeContractType === 'DIGITOVER' ? 2 : 7) : config.barrier;
                 analysisAttempts += 1;
                 publish('analyzing', `ANALYZING · Reading a fresh 80-tick sample (${analysisAttempts}/${maximumAnalysisAttempts}).`);
                 const snapshot = await getMarketAnalysis(api, config);
@@ -212,8 +215,12 @@ export class NativeDerivBotEngine {
                 let entryReady = true;
                 let entryReason = '';
                 if (config.botId === 'over-two') {
-                    entryReady = isOverTwoEntryDigit(latestDigit);
-                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 3–9 Over 2 entry signal.`;
+                    entryReady = activeContractType === 'DIGITOVER'
+                        ? isOverTwoEntryDigit(latestDigit)
+                        : latestDigit >= 0 && latestDigit <= 6;
+                    entryReason = activeContractType === 'DIGITOVER'
+                        ? `Over 2 active: latest digit ${latestDigit}; entry digits are 3–9.`
+                        : `Under 7 recovery active: latest digit ${latestDigit}; entry digits are 0–6.`;
                 } else if (config.botId === 'over-three') {
                     entryReady = latestDigit >= 4 && latestDigit <= 9;
                     entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 4–9 Over 3 entry signal.`;
@@ -287,12 +294,23 @@ export class NativeDerivBotEngine {
                 if (!Number.isFinite(profit)) throw new Error('Deriv settlement did not include a valid profit value.');
                 sessionProfit += profit;
                 trades += 1;
+                let nextContractMessage = '';
                 if (profit < 0) {
                     consecutiveLosses += 1;
                     stake = Math.min(maximumStake, Number((stake * config.lossMultiplier).toFixed(2)));
+                    if (config.botId === 'over-two') {
+                        activeContractType = contractType === 'DIGITOVER' ? 'DIGITUNDER' : 'DIGITOVER';
+                        nextContractMessage = activeContractType === 'DIGITUNDER'
+                            ? ' Next trade switches to Digit Under 7 (entry digits 0–6).'
+                            : ' Next trade switches back to Digit Over 2 (entry digits 3–9).';
+                    }
                 } else {
                     consecutiveLosses = 0;
                     stake = config.stake;
+                    if (config.botId === 'over-two') {
+                        activeContractType = 'DIGITOVER';
+                        nextContractMessage = ' Win settled; next trade resets to Digit Over 2.';
+                    }
                 }
                 const settled: NativeTradeResult = {
                     contractId,
@@ -305,7 +323,7 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
-                publish('settled', `RESULT · Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.${nextContractMessage}`, settled);
                 await new Promise(resolve => window.setTimeout(resolve, 900));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
