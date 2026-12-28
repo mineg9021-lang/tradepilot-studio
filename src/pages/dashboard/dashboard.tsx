@@ -4,7 +4,7 @@ import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton';
 import { generateOAuthURL } from '@/components/shared';
 import TradeAnimation from '@/components/trade-animation';
-import { PREMIUM_BOT_XML, buildPremiumBotXmlForContract } from '@/pages/premium-bots/premium-bot-xml';
+import { PREMIUM_BOT_XML, buildPremiumBotXmlForContract, buildEvenOddReversalBotXml } from '@/pages/premium-bots/premium-bot-xml';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
 
@@ -34,6 +34,7 @@ const BOTS: Bot[] = [
     { id: 'over-three', name: 'Digit Over 3', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 3, description: 'Digit Over 3 contract. A winning last digit is 4–9.', accent: 'over' },
     { id: 'even-only', name: 'Even Digit', category: 'Digits', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Parity', contract: 'DIGITEVEN', description: 'Digit Even contract. Wins on an even last digit.', accent: 'parity' },
     { id: 'odd-only', name: 'Odd Digit', category: 'Digits', market: 'Volatility 10', symbol: 'R_10', subtitle: 'Parity', contract: 'DIGITODD', description: 'Digit Odd contract. Wins on an odd last digit.', accent: 'parity' },
+    { id: 'even-odd-reversal', name: 'Even / Odd Reversal', category: 'Digits', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Reversal parity', contract: 'DIGITEVEN', description: 'Reversal parity strategy: after an even observed last digit it selects Odd; after an odd observed digit it selects Even. It uses the live last digit as an entry condition.', accent: 'parity' },
     { id: 'rise-only', name: 'Rise Only', category: 'Rise/Fall', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Direction', contract: 'CALL', description: 'Rise contract only. The bot never changes this selection to Fall.', accent: 'rise' },
     { id: 'fall-only', name: 'Fall Only', category: 'Rise/Fall', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Direction', contract: 'PUT', description: 'Fall contract only. The bot never changes this selection to Rise.', accent: 'direction' },
 ];
@@ -193,7 +194,11 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const { client, load_modal, run_panel } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
-        return () => document.body.classList.remove('tp-dashboard-active');
+        const introTimer = window.setTimeout(() => setShowIntroAnimation(false), 2400);
+        return () => {
+            window.clearTimeout(introTimer);
+            document.body.classList.remove('tp-dashboard-active');
+        };
     }, []);
 
     const [screen, setScreen] = useState<Screen>('bots');
@@ -210,9 +215,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [runMessage, setRunMessage] = useState('');
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
+    const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
+    const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
+    const selectTradingAccount = (loginid: string) => {
+        if (run_panel?.is_running || (api_base as any)?.is_running) return;
+        window.localStorage.setItem('active_loginid', loginid);
+        setAccountMenuOpen(false);
+        client?.checkAndRegenerateWebSocket?.();
+    };
     useEffect(() => {
         try {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
@@ -245,7 +259,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'over-three', 'even-only', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
+        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'over-three', 'even-only', 'even-odd-reversal', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
     const connectDeriv = async (prompt?: 'registration') => {
@@ -268,13 +282,16 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             void connectDeriv();
             return;
         }
+        if (!client.is_virtual && !window.confirm(`You selected REAL Deriv account ${client.loginid}. This strategy will submit real-money contracts through Deriv. Continue?`)) return;
         if (bot.id === 'over-three') {
             setRunMessage('This strategy does not yet have a validated XML template. It cannot be started from this screen.');
             return;
         }
         try {
             setRunMessage('Preparing the selected strategy in the TradePilot execution engine…');
-            const active = bot.id === 'over-two'
+            const active = bot.id === 'even-odd-reversal'
+                ? { template: 'even-odd-reversal', contract: 'DIGITEVEN' as const }
+                : bot.id === 'over-two'
                 ? { template: 'over-two-recovery', contract: 'DIGITOVER' as const }
                 : bot.id === 'even-only'
                     ? { template: 'parity-ai', contract: 'DIGITEVEN' as const }
@@ -285,7 +302,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                             : { template: 'rise-fall', contract: 'PUT' as const };
             let xml = active.template === 'over-two-recovery'
                 ? PREMIUM_BOT_XML[active.template]
-                : buildPremiumBotXmlForContract(active.template, active.contract, bot.barrier ?? 2, 7);
+                : active.template === 'even-odd-reversal'
+                    ? buildEvenOddReversalBotXml()
+                    : buildPremiumBotXmlForContract(active.template, active.contract, bot.barrier ?? 2, 7);
             xml = xml.replace(/(<field name="SYMBOL_LIST">)[^<]+/, `$1${selectedMarket}`);
             const baseStake = Number(stake);
             const lossFactor = Number(lossMultiplier);
@@ -331,9 +350,16 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     return (
         <main className='tp-app'>
+            {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
+                <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
+                <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
+                <div className='tp-intro__core'><b>TP</b></div>
+                <strong>TradePilot<span>.STUDIO</span></strong>
+                <small>CONNECTING YOUR TRADING WORKSPACE</small>
+            </div>}
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
-                {client?.is_logged_in ? <div className='tp-app__balance'><small>DERIV BALANCE</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)}</b></div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
+                {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-catalog'>
@@ -357,6 +383,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
+                <TradeAnimation className='tp-detail__execution-status' should_show_overlay />
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
@@ -369,9 +396,13 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label>Stop loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
                     </div>
                     <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save settings</button>
+                    <button type='button' className='tp-settings__run' disabled={!client?.is_logged_in || (!run_panel?.is_stop_button_visible && runMessage.startsWith('Preparing'))} onClick={() => run_panel?.is_stop_button_visible ? run_panel.onStopBotClick() : void prepareAndRunBot()}>
+                        {run_panel?.is_stop_button_visible ? 'Stop this bot' : 'Run this bot'}
+                    </button>
+                    {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
                     {!client?.is_logged_in && <button type='button' className='tp-settings__save tp-settings__connect' onClick={() => void connectDeriv()}>Connect Deriv account</button>}
-                    <p className='tp-settings__note'>Live prices and last digits come from Deriv. Stake, multiplier and loss-count values are applied to the loaded XML. Take profit is passed to the session-profit prompt. The stop-loss value is saved here but is not yet enforced by the execution engine, so automatic trading is disabled until that protection is implemented.</p>
+                    <p className='tp-settings__note'>Live prices, account balances, proposals and contract purchases use the authenticated Deriv API. The selected stake, duration and loss progression are applied to the loaded Blockly strategy. Session take-profit and stop-loss limits are monitored by TradePilot between settled contracts; they do not forcibly close an already-open contract. Real-account runs require an additional confirmation.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices to view their own live price history and tick updates. The chart is rendered in the TradePilot workspace.</p></section>
             </section>}

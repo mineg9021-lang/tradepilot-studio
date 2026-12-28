@@ -1,4 +1,4 @@
-import { buildDiamondOver2BotXml, buildPremiumBotXmlForContract, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
+import { buildDiamondOver2BotXml, buildPremiumBotXmlForContract, buildEvenOddReversalBotXml, PREMIUM_BOT_XML, type PremiumContractCode } from './premium-bot-xml';
 
 describe('Premium bot XML templates', () => {
   it('uses registered Deriv fields and includes a guarded sell condition', () => {
@@ -146,5 +146,18 @@ describe('Premium bot contract selector XML', () => {
       maximumStake: 2,
       maximumConsecutiveLosses: 3,
     })).toContain('<field name="PURCHASE_LIST">DIGITOVER</field>');
+  });
+});
+
+
+describe('Even/Odd reversal XML', () => {
+  it('observes the last digit and purchases the opposite parity', () => {
+    const xml = buildEvenOddReversalBotXml();
+    expect(xml).toContain('<field name="TRADETYPE_LIST">evenodd</field>');
+    expect(xml).toContain('<block type="last_digit"/>');
+    expect(xml).toContain('<field name="PURCHASE_LIST">DIGITODD</field>');
+    expect(xml).toContain('<field name="PURCHASE_LIST">DIGITEVEN</field>');
+    expect(xml).toContain('<statement name="DURING_PURCHASE_STACK">');
+    expect(xml).toContain('<statement name="AFTERPURCHASE_STACK">');
   });
 });

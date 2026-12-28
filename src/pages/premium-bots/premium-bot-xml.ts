@@ -330,3 +330,35 @@ export const buildPremiumBotXmlForContract = (
   }
   return xml;
 };
+
+
+/** Reversal parity bot: observe the latest digit and buy the opposite parity.
+ * Even last digit -> DIGITODD; odd last digit -> DIGITEVEN.
+ * Both branches remain within Deriv's even/odd contract family.
+ */
+export const buildEvenOddReversalBotXml = (): string => {
+  let xml = PREMIUM_BOT_XML["parity-ai"];
+  const reversalPurchase = `<block type="controls_if" id="tp-even-odd-reversal-gate">
+    <mutation else="1"/>
+    <value name="IF0"><block type="logic_compare">
+      <field name="OP">EQ</field>
+      <value name="A"><block type="math_arithmetic"><field name="OP">MODULO</field>
+        <value name="A"><block type="last_digit"/></value>
+        <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
+      </block></value>
+      <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+    </block></value>
+    <statement name="DO0"><block type="purchase"><field name="PURCHASE_LIST">DIGITODD</field></block></statement>
+    <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
+  </block>`;
+  xml = xml.replace(
+    /(<statement name="BEFOREPURCHASE_STACK">)[\s\S]*?(<\/statement>)/,
+    `$1${reversalPurchase}$2`
+  );
+  if (!xml.includes('<field name="PURCHASE_LIST">DIGITODD</field>') ||
+      !xml.includes('<field name="PURCHASE_LIST">DIGITEVEN</field>') ||
+      !xml.includes('<field name="TRADETYPE_LIST">evenodd</field>')) {
+    throw new Error("Even/Odd reversal XML validation failed.");
+  }
+  return xml;
+};
