@@ -216,13 +216,21 @@ export default class RunPanelStore {
         } else {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
+        let activePremiumBot: any = null;
+        try {
+            activePremiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+        } catch {
+            activePremiumBot = null;
+        }
         const stopLoss = Number(window.localStorage.getItem('tradepilot.sessionStopLoss') || 0);
-        if (!Number.isFinite(stopLoss) || stopLoss <= 0) {
+        if (activePremiumBot?.name && (!Number.isFinite(stopLoss) || stopLoss <= 0)) {
             botNotification(localize('Please set a valid positive session stop-loss before running this TradePilot strategy.'));
             return;
         }
-        window.localStorage.setItem('tradepilot.sessionNetProfit', '0');
-        window.TradePilotStopLossReached = false;
+        if (activePremiumBot?.name) {
+            window.localStorage.setItem('tradepilot.sessionNetProfit', '0');
+            window.TradePilotStopLossReached = false;
+        }
 
         // Remove a previous run's persistent success overlay. A new session must not
         // inherit a stale Congratulations card before its own target is reached.
@@ -678,7 +686,12 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
-        const premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+        let premiumBot: any = null;
+        try {
+            premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+        } catch {
+            premiumBot = null;
+        }
         const stopLoss = Number(window.localStorage.getItem('tradepilot.sessionStopLoss') || 0);
         const netProfit = Number(window.localStorage.getItem('tradepilot.sessionNetProfit') || 0);
         if (premiumBot?.name && stopLoss > 0 && Number.isFinite(netProfit) && netProfit <= -stopLoss) {
