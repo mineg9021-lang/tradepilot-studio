@@ -22,6 +22,7 @@ import BlocklyLoading from '../components/blockly-loading';
 import BotStopped from '../components/bot-stopped';
 import BotBuilder from '../pages/bot-builder';
 import Main from '../pages/main';
+import TradePilotShell from '../components/tradepilot-shell';
 import './app.scss';
 import '../components/bot-notification/bot-notification.scss';
 
@@ -238,7 +239,7 @@ const AppContent = observer(() => {
                         <BlocklyLoading />
                         <div className='bot-dashboard bot' data-testid='dt_bot_dashboard'>
                             <Audio />
-                            <Main />
+                            <TradePilotShell><Main /></TradePilotShell>
                             <BotBuilder />
                             <BotStopped />
                             <TransactionDetailsModal />
