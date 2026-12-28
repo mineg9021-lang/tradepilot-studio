@@ -38,7 +38,6 @@ import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
-import Diamond from '../diamond';
 import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
@@ -75,7 +74,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'diamond', 'chart', 'tutorial'];
+    const hash = ['dashboard', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -390,13 +389,6 @@ const AppWrapper = observer(() => {
                                 id='id-dbot-dashboard'
                             >
                                 <Dashboard handleTabChange={handleTabChange} />
-                            </div>
-                            <div
-                                label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
-                                id='id-diamond'
-                            >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
-                                <Diamond handleTabChange={handleTabChange} />
                             </div>
                             <div
                                 label={
