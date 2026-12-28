@@ -314,3 +314,61 @@
  .tp-account-menu { right:-.4rem; }
  .tp-app__account { min-width:0; }
 }
+
+
+/* TradePilot homepage refresh: no account/balance toolbar, no embedded Deriv chart chrome. */
+.tp-app {
+    width: 100%;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: visible;
+    padding-bottom: 4rem;
+}
+.tp-app__header {
+    justify-content: flex-start;
+    min-height: 8.2rem;
+    border-bottom: 1px solid rgba(173, 146, 255, .22);
+    background: linear-gradient(100deg, #111319 0%, #19142b 58%, #171323 100%);
+}
+.tp-catalog {
+    width: min(100%, 112rem);
+    padding-bottom: 4rem;
+}
+.tp-catalog__intro {
+    padding-top: clamp(3.2rem, 7vw, 6rem);
+}
+.tp-catalog__eyebrow {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: #b99cff;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: .16em;
+}
+.tp-catalog__intro h1 {
+    font-size: clamp(3.4rem, 7vw, 5.4rem);
+}
+.tp-catalog__filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tp-live-market {
+    width: 100%;
+    padding-top: 1rem;
+}
+.tp-settings__connect {
+    margin-top: 1.2rem;
+    background: #33215b;
+    border: 1px solid #9d7aff;
+}
+.tp-detail {
+    padding-bottom: 4rem;
+}
+@media (max-width: 520px) {
+    .tp-app__header {
+        min-height: 7.4rem;
+        padding-inline: 1.6rem;
+    }
+    .tp-catalog__filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
