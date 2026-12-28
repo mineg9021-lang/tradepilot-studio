@@ -57,16 +57,11 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
         let subscriptionId: string | null = null;
         let messageSubscription: any = null;
         let candleSeconds = range === 'ticks' ? 0 : Number(range);
-        const api = (api_base as any)?.api;
+        let api: any = null;
         setPoints([]);
         setPrice(null);
         setLive(false);
         setError('');
-
-        if (!api) {
-            setError('Connect to Deriv to view live market data.');
-            return undefined;
-        }
 
         const seenTicks = new Set<string>();
         const handleTick = (data: any) => {
@@ -100,9 +95,22 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             });
         };
 
-        messageSubscription = api.onMessage?.()?.subscribe?.((message: any) => handleTick(message?.data ?? message));
         const load = async () => {
             try {
+                // The dashboard can mount before APIBase finishes creating its WebSocket.
+                // Wait for an open socket instead of failing once and leaving the chart disconnected.
+                const connectionDeadline = Date.now() + 20000;
+                while (!disposed) {
+                    api = (api_base as any)?.api;
+                    if (api?.connection?.readyState === 1 && typeof api.send === 'function') break;
+                    if (Date.now() >= connectionDeadline) {
+                        throw new Error('Deriv market connection is not ready. Reconnect your Deriv account and retry.');
+                    }
+                    await new Promise(resolve => window.setTimeout(resolve, 250));
+                }
+                if (disposed) return;
+                messageSubscription = api.onMessage?.()?.subscribe?.((message: any) => handleTick(message?.data ?? message));
+
                 const historyRequest: any = {
                     ticks_history: symbol,
                     end: 'latest',
@@ -131,7 +139,11 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 handleTick(tickResponse);
                 setLive(true);
             } catch (e) {
-                if (!disposed) setError(e instanceof Error ? e.message : 'Unable to load live Deriv prices.');
+                if (!disposed) {
+                    const apiError = (e as any)?.error ?? e;
+                    const detail = apiError?.message || (typeof apiError === 'string' ? apiError : '');
+                    setError(detail || (e instanceof Error ? e.message : 'Deriv did not return live market data. Check the connection and retry.'));
+                }
             }
         };
         void load();
