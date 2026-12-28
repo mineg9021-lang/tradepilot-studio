@@ -251,7 +251,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && item.id === 'over-two-recovery') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
-    const login = async () => {
+    const connectDeriv = async () => {
         try {
             const url = await generateOAuthURL();
             if (url) window.location.assign(url);
@@ -277,13 +277,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__logo'>TP</span><span><b>TradePilot</b><small>POWERED BY <em>DERIV</em></small></span></div>
                 <div className='tp-app__account'>
-                    {client?.is_logged_in ? (
-                        <div className='tp-account-balance' aria-live='polite'>
-                            <small>DERIV ACCOUNT · {client.loginid}</small>
-                            <b>{client.currency || ''} {balanceText}</b>
-                            <span>Account balance</span>
-                        </div>
-                    ) : <><button className='tp-app__signup' onClick={login}>Sign up</button><button className='tp-app__login' onClick={login}>Log in</button></>}
+                    {authUser ? <div className='tp-tradepilot-account'><span><b>{authUser.email}</b><small>TRADEPILOT ACCOUNT</small></span><button onClick={logoutTradePilot}>Sign out</button></div> : <><button className='tp-app__signup' onClick={() => { setAuthMode('register'); setAuthError(''); }}>Sign up</button><button className='tp-app__login' onClick={() => { setAuthMode('login'); setAuthError(''); }}>Log in</button></>}
+                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>DERIV ACCOUNT · {client.loginid}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : authUser ? <button className='tp-app__connect' onClick={connectDeriv}>Connect Deriv</button> : null}
                 </div>
             </header>
 
