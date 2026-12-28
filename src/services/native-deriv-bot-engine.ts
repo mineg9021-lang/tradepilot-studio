@@ -154,7 +154,10 @@ export class NativeDerivBotEngine {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
         };
 
-        const maximumTradesPerSession = 20;
+        // Over 2 is deliberately a single-decision, single-contract run: one 80-tick
+        // snapshot, at most one purchase, then stop. It must never loop back into
+        // another market analysis during the same Start session.
+        const maximumTradesPerSession = config.botId === 'over-two' ? 1 : 20;
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
@@ -189,7 +192,6 @@ export class NativeDerivBotEngine {
                 // Digit picker, repetition-pattern analysis, digit recognition/processing,
                 // data analysis/processing, sniper timing/target analysis and decision gate
                 // all finish in this one finite pass. No endless scan is started.
-                if (this.stopped) break;
                 if (this.stopped) break;
 
                 publish('proposing', 'Requesting a live contract proposal from Deriv.');
