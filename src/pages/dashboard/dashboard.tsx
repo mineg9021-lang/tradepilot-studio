@@ -319,7 +319,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 currency: client.currency || 'USD',
             }, update => {
                 setNativeUpdate(update);
-                setRunMessage(update.status === 'stopped' ? '' : update.message);
+                setRunMessage(update.status === 'stopped' && !update.message.includes('No contract was purchased') ? '' : update.message);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
         } catch (error) {
