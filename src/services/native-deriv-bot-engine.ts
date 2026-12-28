@@ -37,6 +37,7 @@ export type NativeBotUpdate = {
 };
 
 type Api = {
+    connection: { readyState: number };
     send: (request: Record<string, unknown>) => Promise<any>;
     onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
 };
