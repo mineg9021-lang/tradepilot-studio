@@ -277,7 +277,6 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
                     {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openBot(item)}>
                         <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.id === 'over-two-recovery' ? '>2' : item.id === 'parity-ai' ? '∿' : item.id === 'only-up-down' ? '↕' : '↗'}</span>
                         <span className='tp-bot-row__copy'><b>{item.name}</b><small>{item.market}</small></span>
-                        <span className='tp-bot-row__spark' aria-hidden='true'><i/><i/><i/><i/><i/><i/><i/><i/></span>
                         <span className='tp-bot-row__meta'><b>{item.contract === 'DIGITOVER' ? 'Over 2' : item.category}</b><small>Open ↗</small></span>
                     </button>)}
                     {!filteredBots.length && <div className='tp-catalog__empty'>No bot templates in this category yet. Choose Digits or Rise/Fall to see available strategies.</div>}
