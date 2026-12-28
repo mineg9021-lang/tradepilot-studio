@@ -236,12 +236,16 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [screen, setScreen] = useState<Screen>('bots');
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
-    const [stake, setStake] = useState('1');
-    const [durationTicks, setDurationTicks] = useState('1');
+    const [stake, setStake] = useState('0.35');
+    const [durationTicks, setDurationTicks] = useState('5');
+    const [lossMultiplier, setLossMultiplier] = useState('1.5');
+    const [takeProfit, setTakeProfit] = useState('10');
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('5');
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
+    const [runMessage, setRunMessage] = useState('');
+    const [isSubmittingTrade, setIsSubmittingTrade] = useState(false);
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
@@ -249,8 +253,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     useEffect(() => {
         try {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
-            setStake(String(saved.stake ?? 1));
-            setDurationTicks(String(saved.durationTicks ?? 1));
+            setStake(String(saved.stake ?? 0.35));
+            setDurationTicks(String(saved.durationTicks ?? 5));
+            setLossMultiplier(String(saved.lossMultiplier ?? 1.5));
+            setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
             setSessionStopLoss(String(saved.sessionStopLoss ?? 5));
             setSettingsMessage('');
@@ -258,6 +264,54 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             setSettingsMessage('Saved settings could not be read. Defaults are shown.');
         }
     }, [bot.id]);
+    const runBotOnce = async () => {
+        setRunMessage('');
+        if (!client?.is_logged_in) {
+            setRunMessage('Connect your Deriv account using the Log in button before placing a trade.');
+            return;
+        }
+        const api = (api_base as any)?.api;
+        if (!api?.send) {
+            setRunMessage('Deriv connection is not ready. Reconnect and try again.');
+            return;
+        }
+        const amount = Number(stake);
+        const duration = Number(durationTicks);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1000 || !Number.isInteger(duration) || duration < 1 || duration > 10) {
+            setRunMessage('Check the stake and duration settings before running this strategy.');
+            return;
+        }
+        const isVirtual = (client as any).is_virtual === true;
+        if (!isVirtual && !window.confirm(`You are connected to a real Deriv account. Place one ${bot.name} contract on ${selectedMarket} for ${client.currency || 'USD'} ${amount.toFixed(2)}?`)) return;
+        setIsSubmittingTrade(true);
+        try {
+            const proposalRequest: Record<string, any> = {
+                proposal: 1,
+                amount,
+                basis: 'stake',
+                contract_type: bot.contract,
+                currency: client.currency || 'USD',
+                duration,
+                duration_unit: 't',
+                symbol: selectedMarket,
+            };
+            if (bot.barrier !== undefined) proposalRequest.barrier = String(bot.barrier);
+            const proposalResponse = await api.send(proposalRequest);
+            if (proposalResponse?.error) throw new Error(proposalResponse.error.message || 'Deriv could not price this contract.');
+            const proposal = proposalResponse?.proposal;
+            if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) throw new Error('Deriv did not return a valid contract proposal.');
+            const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
+            if (buyResponse?.error) throw new Error(buyResponse.error.message || 'Deriv rejected the purchase request.');
+            const contractId = buyResponse?.buy?.contract_id;
+            if (!contractId) throw new Error('Deriv did not confirm a contract ID. Check your Deriv statement before retrying.');
+            setRunMessage(`Trade placed successfully. Contract #${contractId} · ${bot.name} · ${selectedMarket}.`);
+        } catch (error) {
+            setRunMessage(error instanceof Error ? error.message : 'Unable to place the Deriv contract.');
+        } finally {
+            setIsSubmittingTrade(false);
+        }
+    };
+
     const saveBotSettings = () => {
         const stakeValue = Number(stake);
         const durationValue = Number(durationTicks);
@@ -265,14 +319,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const stopLossValue = Number(sessionStopLoss);
         if (!Number.isFinite(stakeValue) || stakeValue <= 0 || stakeValue > 1000) return setSettingsMessage('Stake must be greater than 0 and no more than 1,000.');
         if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) return setSettingsMessage('Duration must be 1–10 ticks.');
+        const multiplierValue = Number(lossMultiplier);
+        const takeProfitValue = Number(takeProfit);
+        if (!Number.isFinite(multiplierValue) || multiplierValue < 1 || multiplierValue > 10) return setSettingsMessage('Loss multiplier must be between 1 and 10.');
+        if (!Number.isFinite(takeProfitValue) || takeProfitValue <= 0 || takeProfitValue > 100000) return setSettingsMessage('Take profit must be greater than 0.');
         if (!Number.isInteger(lossesValue) || lossesValue < 1 || lossesValue > 20) return setSettingsMessage('Maximum consecutive losses must be 1–20.');
         if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) return setSettingsMessage('Session stop-loss must be greater than 0.');
-        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
-        setSettingsMessage('Settings saved on this device. They are configuration only; this build does not submit trades.');
+        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
+        setSettingsMessage('Settings saved for this strategy on this device. Trade execution is not enabled in this build yet.');
     };
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
+        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'over-three', 'even-only', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
     const connectDeriv = async (prompt?: 'registration') => {
@@ -304,9 +362,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     return (
         <main className='tp-app'>
             <header className='tp-app__header'>
-                <div className='tp-app__brand'><span className='tp-app__logo'>TP</span><span><b>TradePilot</b><small>POWERED BY <em>DERIV</em></small></span></div>
+                <div className='tp-app__brand' aria-hidden='true'><span className='tp-app__brand-mark'>DB</span><span><b>Trading workspace</b><small>DERIV MARKETS</small></span></div>
                 <div className='tp-app__account'>
-                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>DERIV ACCOUNT · {client.loginid}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : <>
+                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>{(client as any).is_virtual ? 'DEMO ACCOUNT' : 'DERIV ACCOUNT'}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : <>
                         <button className='tp-app__login' onClick={() => void connectDeriv()}>Log in with Deriv</button>
                         <button className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up with Deriv</button>
                     </>}
@@ -314,12 +372,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-catalog'>
-                <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and strategy details.</p></div>
+                <div className='tp-catalog__intro'><h1>Deriv Trading Bots</h1><p>Choose a strategy, open its live market chart, review the latest digits and configure your bot.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
                 <div className='tp-catalog__filters'>
                     {['Recommended','All','Digits','Rise/Fall','Higher/Lower','Touch'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕','↟','⌁'][index]}</b>{item}</button>)}
                 </div>
-                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended Bots' : category === 'All' ? 'All market views' : category}</h2><p>Choose a bot to open its live chart and dedicated strategy details.</p></div><span>{filteredBots.length} bots</span></div>
+                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended bots' : category === 'All' ? 'All bots' : category}</h2><p>Tap any strategy to open its dedicated live trading workspace.</p></div><span>{filteredBots.length} bots</span></div>
                 <div className='tp-catalog__list'>
                     {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openMarketView(item)}>
                         <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span>
@@ -341,21 +399,25 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     <div className='tp-settings__grid'>
                         <label>Stake amount<input type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
                         <label>Duration (ticks)<input type='number' min='1' max='10' step='1' value={durationTicks} onChange={event => setDurationTicks(event.target.value)} /></label>
+                        <label>After a loss ×<input type='number' min='1' max='10' step='0.1' value={lossMultiplier} onChange={event => setLossMultiplier(event.target.value)} /></label>
+                        <label>Take profit<input type='number' min='0.01' max='100000' step='0.01' value={takeProfit} onChange={event => setTakeProfit(event.target.value)} /></label>
                         <label>Max consecutive losses<input type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /></label>
                         <label>Session stop-loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
                     </div>
                     <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save bot settings</button>
+                    <button type='button' className='tp-run-button' onClick={() => void runBotOnce()} disabled={isSubmittingTrade || !client?.is_logged_in}>{isSubmittingTrade ? 'Sending to Deriv…' : (client as any)?.is_virtual ? 'Run one contract on demo' : 'Run one contract'}</button>
+                    {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
-                    <p className='tp-settings__note'>Live chart and tick data are read from Deriv. Settings are validated and saved in this browser for the selected bot. This version does not yet send proposal or buy requests, so saving settings does not place a trade or start automation.</p>
+                    <p className='tp-settings__note'>Run places one real Deriv contract using the selected strategy, market, stake and tick duration. It does not yet repeat automatically, apply the loss multiplier, or enforce session profit/loss limits. Use a demo account first; real-account purchases require confirmation.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
 
-            {screen === 'history' && <section className='tp-history'><h1>History & Journal</h1><p>Recent account messages and market activity from your TradePilot journal.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
+            {screen === 'history' && <section className='tp-history'><h1>Trade history</h1><p>Recent account activity and trade updates from your Deriv session.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
 
             <nav className='tp-bottom-nav' aria-label='Main navigation'>
-                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Home</span></button>
-                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>Journal</span></button>
+                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Bots</span></button>
+                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>History</span></button>
             </nav>
         </main>
     );

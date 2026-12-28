@@ -249,3 +249,47 @@
     .tp-bot-row { min-height:10rem;grid-template-columns:6rem minmax(0,1fr);padding:1.3rem; }
     .tp-bot-row__icon { width:6rem;height:6rem; }
 }
+
+
+/* Dtrado-inspired workspace polish: compact Deriv-first shell and tappable market rows. */
+.tp-app__header { min-height:7.2rem; height:auto; padding:1rem clamp(1.2rem,3vw,2.8rem); }
+.tp-app__brand { gap:.9rem; }
+.tp-app__brand-mark { width:4.4rem;height:4.4rem;display:grid;place-items:center;border-radius:1.25rem;background:#33215b;color:#c9b2ff;font-size:1.55rem;font-weight:950;letter-spacing:-.06em; }
+.tp-app__brand b { font-size:1.75rem; }
+.tp-app__brand small { font-size:.95rem; }
+.tp-app__account { margin-left:auto; }
+.tp-account-balance { min-width:14rem; }
+.tp-catalog__intro { padding-top:2.8rem; }
+.tp-catalog__intro h1 { font-size:clamp(2.5rem,4.6vw,3.8rem); }
+.tp-catalog__list { display:flex;flex-direction:column;gap:0;padding:0 2.8rem 3rem;border-top:1px solid var(--tp-border); }
+.tp-bot-row { width:100%;min-height:9.5rem;display:grid;grid-template-columns:6.2rem minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:1.4rem;padding:1.4rem 1.2rem;border:0;border-bottom:1px solid #252a35;border-radius:0;background:transparent; }
+.tp-bot-row:hover { transform:none;border-color:#343044;background:#191d27; }
+.tp-bot-row__icon { grid-row:auto;width:5.8rem;height:5.8rem;border-radius:1.35rem; }
+.tp-bot-row__copy { align-self:center; }
+.tp-bot-row__copy b { font-size:1.65rem; }
+.tp-bot-row__copy small { font-size:1.35rem; }
+.tp-bot-row__meta { grid-column:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:.35rem; }
+.tp-bot-row__meta b { color:var(--tp-muted);font-size:1.05rem; }
+.tp-bot-row__meta small { margin:0;color:#b99cff;font-size:1.15rem;font-weight:800; }
+.tp-settings__grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tp-bottom-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media(max-width:680px) {
+ .tp-app__header { min-height:6.4rem;padding:.8rem 1.2rem; }
+ .tp-app__brand-mark { width:3.8rem;height:3.8rem; }
+ .tp-app__brand b { font-size:1.4rem; }
+ .tp-app__brand small { font-size:.8rem; }
+ .tp-account-balance { min-width:0;max-width:13rem; }
+ .tp-app__login,.tp-app__signup { min-height:4rem;padding:0 .8rem;font-size:1rem; }
+ .tp-catalog__list { padding:0 1.2rem 2.4rem; }
+ .tp-bot-row { min-height:8.4rem;grid-template-columns:5.4rem minmax(0,1fr) auto;gap:.9rem;padding:1.1rem .2rem; }
+ .tp-bot-row__icon { width:5rem;height:5rem;font-size:1.8rem; }
+ .tp-bot-row__copy b { font-size:1.35rem; }
+ .tp-bot-row__copy small { font-size:1.15rem; }
+ .tp-bot-row__meta b { font-size:.9rem; }
+ .tp-bot-row__meta small { font-size:1rem; }
+ .tp-settings__grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+.tp-run-button { width:100%;min-height:5.8rem;margin-top:1rem;border:0;border-radius:1.3rem;background:#7540ef;color:#fff;font-size:1.55rem;font-weight:900;cursor:pointer; }
+.tp-run-button:disabled { opacity:.55;cursor:not-allowed; }
+.tp-run-button:hover:not(:disabled) { filter:brightness(1.1); }
