@@ -1,4 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { analyzeMarketSnapshot } from '@/services/market-analysis-engines';
 
 export type NativeBotConfig = {
     botId: string;
@@ -69,13 +70,15 @@ const getLastDigit = (quote: number, symbol: string) => {
     return Number(fixed.replace('.', '').slice(-1));
 };
 
-const getLatestQuote = async (api: Api, symbol: string) => {
-    const response = await api.send({ ticks_history: symbol, count: 1, end: 'latest', style: 'ticks' });
-    if (response?.error) throw new Error(response.error.message || 'Unable to read the latest market tick.');
-    const prices = response?.history?.prices || [];
-    const quote = Number(prices[prices.length - 1]);
-    if (!Number.isFinite(quote)) throw new Error('Deriv did not return a valid market quote.');
-    return quote;
+const getMarketAnalysis = async (api: Api, symbol: string) => {
+    // One finite snapshot per trade decision; never poll or scan indefinitely.
+    const response = await api.send({ ticks_history: symbol, count: 80, end: 'latest', style: 'ticks' });
+    if (response?.error) throw new Error(response.error.message || 'Unable to read the bounded market snapshot.');
+    const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
+    const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+    const analysis = analyzeMarketSnapshot(prices, pipSize);
+    if (analysis.decision !== 'ready') throw new Error(analysis.reason);
+    return analysis;
 };
 
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
@@ -172,12 +175,15 @@ export class NativeDerivBotEngine {
                 }
 
                 let contractType = config.contractType;
-                publish('analyzing', 'Checking the latest Deriv market data.');
+                publish('analyzing', 'Running one bounded 80-tick analysis pass.');
+                const analysis = await getMarketAnalysis(api, config.symbol);
                 if (config.botId === 'even-odd-reversal') {
-                    const quote = await getLatestQuote(api, config.symbol);
-                    const lastDigit = getLastDigit(quote, config.symbol);
-                    contractType = lastDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
+                    contractType = analysis.latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
                 }
+                // Digit picker, repetition-pattern analysis, digit recognition/processing,
+                // data analysis/processing, sniper timing/target analysis and decision gate
+                // all finish in this one finite pass. No endless scan is started.
+                if (this.stopped) break;
                 if (this.stopped) break;
 
                 publish('proposing', 'Requesting a live contract proposal from Deriv.');
