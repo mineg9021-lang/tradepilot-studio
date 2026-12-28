@@ -1,5 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
-import { analyzeMarketSnapshot } from '@/services/market-analysis-engines';
+import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
 
 export type NativeBotConfig = {
     botId: string;
@@ -212,7 +212,7 @@ export class NativeDerivBotEngine {
                 let entryReady = true;
                 let entryReason = '';
                 if (config.botId === 'over-two') {
-                    entryReady = latestDigit >= 3 && latestDigit <= 9;
+                    entryReady = isOverTwoEntryDigit(latestDigit);
                     entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 3–9 Over 2 entry signal.`;
                 } else if (config.botId === 'over-three') {
                     entryReady = latestDigit >= 4 && latestDigit <= 9;
