@@ -293,3 +293,24 @@
 .tp-run-button { width:100%;min-height:5.8rem;margin-top:1rem;border:0;border-radius:1.3rem;background:#7540ef;color:#fff;font-size:1.55rem;font-weight:900;cursor:pointer; }
 .tp-run-button:disabled { opacity:.55;cursor:not-allowed; }
 .tp-run-button:hover:not(:disabled) { filter:brightness(1.1); }
+
+/* Homepage account chooser: the balance is the single account/login entry point. */
+.tp-account-menu-wrap { position:relative; }
+.tp-account-balance--button { display:flex; flex-direction:column; align-items:flex-end; gap:.2rem; border:1px solid #3a3155; cursor:pointer; color:inherit; text-align:right; }
+.tp-account-balance--button:hover,.tp-account-balance--button:focus-visible { border-color:#a98aff; outline:none; }
+.tp-account-menu { position:absolute; z-index:120; top:calc(100% + .8rem); right:0; width:min(38rem,calc(100vw - 2.8rem)); padding:1.2rem; border:1px solid #3b3452; border-radius:1.5rem; background:#1b1e29; box-shadow:0 1.4rem 4rem #0009; }
+.tp-account-menu>strong { display:block; padding:.6rem .7rem 1rem; color:#f4f1ff; font-size:1.35rem; }
+.tp-account-menu>button:not(.tp-account-menu__close) { position:relative; width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.3rem 1rem; padding:1.1rem; border:1px solid #343044; border-radius:1rem; margin:.5rem 0; background:#222633; color:#f4f1ff; text-align:left; cursor:pointer; }
+.tp-account-menu>button.is-selected { border-color:#9b7aff; background:#30264a; }
+.tp-account-menu>button:disabled { opacity:.6; cursor:wait; }
+.tp-account-menu>button span { display:flex; flex-direction:column; gap:.3rem; min-width:0; }
+.tp-account-menu>button span b { font-size:1.3rem; }
+.tp-account-menu>button span small { color:#a9a2bb; font-size:1.05rem; }
+.tp-account-menu>button>strong { color:#fff; font-size:1.25rem; white-space:nowrap; }
+.tp-account-menu>button em { grid-column:1/-1; color:#c4a8ff; font-size:1rem; font-style:normal; font-weight:800; }
+.tp-account-menu>p { padding:.8rem; color:#b6b1c4; font-size:1.15rem; line-height:1.5; }
+.tp-account-menu .tp-account-menu__close { width:100%; min-height:3.8rem; margin-top:.5rem; border:0; border-radius:.9rem; background:#343044; color:#eee8ff; font-weight:800; cursor:pointer; }
+@media(max-width:520px) {
+ .tp-account-menu { right:-.4rem; }
+ .tp-app__account { min-width:0; }
+}

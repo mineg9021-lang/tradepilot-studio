@@ -7,7 +7,7 @@ import ChartWrapper from '../chart/chart-wrapper';
 import './dashboard.scss';
 
 type Props = { handleTabChange: (active_number: number) => void };
-type Screen = 'bots' | 'detail' | 'history';
+type Screen = 'bots' | 'detail';
 type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string; barrier?: number };
 type Point = { quote: number; epoch: number };
 
@@ -189,7 +189,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 });
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
-    const { client, journal, chart_store } = useStore();
+    const { client, chart_store } = useStore();
 
     // Keep the displayed account balance synchronized with Deriv's live balance stream.
     useEffect(() => {
@@ -232,8 +232,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             listener?.unsubscribe?.();
             if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
         };
-    }, [client, client?.is_logged_in]);
+    }, [client, client?.is_logged_in, client?.loginid]);
     const [screen, setScreen] = useState<Screen>('bots');
+    const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [stake, setStake] = useState('0.35');
@@ -353,21 +355,50 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         setScreen('detail');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    const messages = (journal?.filtered_messages || []).slice(-30).reverse();
     const balance = Number(client?.balance);
     const balanceText = Number.isFinite(balance)
         ? new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(balance)
         : '—';
+    const availableAccounts = (client?.active_accounts || []).filter((account: any) => account?.loginid);
+    const switchDerivAccount = async (account: any) => {
+        if (!account?.loginid || account.loginid === client?.loginid || isSwitchingAccount) return;
+        setIsSwitchingAccount(true);
+        setDerivAuthMessage('Switching Deriv account and refreshing its balance…');
+        try {
+            localStorage.setItem('active_loginid', account.loginid);
+            localStorage.setItem('account_type', account.is_virtual ? 'demo' : 'real');
+            await api_base.init(true);
+            setAccountMenuOpen(false);
+            setDerivAuthMessage('Deriv account switched. Waiting for the selected account balance…');
+        } catch (error) {
+            setDerivAuthMessage(error instanceof Error ? error.message : 'Could not switch Deriv account.');
+        } finally {
+            setIsSwitchingAccount(false);
+        }
+    };
 
     return (
         <main className='tp-app'>
             <header className='tp-app__header'>
-                <div className='tp-app__brand' aria-hidden='true'><span className='tp-app__brand-mark'>DB</span><span><b>Trading workspace</b><small>DERIV MARKETS</small></span></div>
+                <div className='tp-app__brand' aria-hidden='true'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
                 <div className='tp-app__account'>
-                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>{(client as any).is_virtual ? 'DEMO ACCOUNT' : 'DERIV ACCOUNT'}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : <>
-                        <button className='tp-app__login' onClick={() => void connectDeriv()}>Log in with Deriv</button>
-                        <button className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up with Deriv</button>
-                    </>}
+                    <div className='tp-account-menu-wrap'>
+                        <button type='button' className='tp-account-balance tp-account-balance--button' aria-expanded={accountMenuOpen} aria-haspopup='true' onClick={() => client?.is_logged_in ? setAccountMenuOpen(open => !open) : void connectDeriv()}>
+                            <small>{client?.is_logged_in ? `${(client as any).is_virtual ? 'DEMO' : 'REAL'} ACCOUNT · ${client.loginid}` : 'DERIV ACCOUNT'}</small>
+                            <b>{client?.is_logged_in ? `${client.currency || ''} ${balanceText}` : 'Connect Deriv'}</b>
+                            <span>{client?.is_logged_in ? 'Choose account ▾' : 'Log in or create account'}</span>
+                        </button>
+                        {accountMenuOpen && client?.is_logged_in && <div className='tp-account-menu' role='menu'>
+                            <strong>Choose trading account</strong>
+                            {availableAccounts.map((account: any) => <button type='button' role='menuitem' key={account.loginid} disabled={isSwitchingAccount} className={account.loginid === client.loginid ? 'is-selected' : ''} onClick={() => void switchDerivAccount(account)}>
+                                <span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span>
+                                <strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong>
+                                {account.loginid === client.loginid && <em>Selected</em>}
+                            </button>)}
+                            {!availableAccounts.length && <p>Deriv has not returned an account list yet. Reconnect to Deriv to load available accounts.</p>}
+                            <button type='button' className='tp-account-menu__close' onClick={() => setAccountMenuOpen(false)}>Close</button>
+                        </div>}
+                    </div>
                 </div>
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
@@ -413,12 +444,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
 
-            {screen === 'history' && <section className='tp-history'><h1>Trade history</h1><p>Recent account activity and trade updates from your Deriv session.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
 
-            <nav className='tp-bottom-nav' aria-label='Main navigation'>
-                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Bots</span></button>
-                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>History</span></button>
-            </nav>
         </main>
     );
 });
