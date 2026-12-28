@@ -163,3 +163,15 @@
  .tp-bottom-nav { padding-top:.8rem; }
  .tp-bottom-nav button { min-height:5.8rem; font-size:1.3rem; }
 }
+
+.tp-account-balance { display:flex; flex-direction:column; align-items:flex-end; gap:.2rem; padding:.8rem 1.2rem; border:1px solid #3a3155; border-radius:1.2rem; background:#201a32; min-width:15rem; }
+.tp-account-balance small { max-width:24rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#b7a8d8; font-size:1rem; font-weight:750; letter-spacing:.035em; }
+.tp-account-balance b { color:#fff; font-size:1.8rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.tp-account-balance span { color:#9fa5b5; font-size:1rem; }
+.tp-market-selector { margin-top:0; }
+.tp-market-selector .tp-settings__market span { color:var(--tp-muted); }
+@media(max-width:520px) {
+ .tp-account-balance { min-width:0; max-width:15rem; padding:.7rem .9rem; }
+ .tp-account-balance small { max-width:13rem; font-size:.85rem; }
+ .tp-account-balance b { font-size:1.45rem; }
+}
