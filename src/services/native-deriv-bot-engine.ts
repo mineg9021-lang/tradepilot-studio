@@ -189,7 +189,8 @@ export class NativeDerivBotEngine {
                     currency: config.currency,
                     duration: config.durationTicks,
                     duration_unit: 't',
-                    symbol: config.symbol,
+                    // The current Deriv API renamed proposal.symbol to underlying_symbol.
+                    underlying_symbol: config.symbol,
                 };
                 if (contractType === 'DIGITOVER') proposalRequest.barrier = String(config.barrier ?? 2);
                 const proposalResponse = await api.send(proposalRequest);
