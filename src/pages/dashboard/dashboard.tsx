@@ -329,9 +329,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'history' && <section className='tp-history'><h1>History & Journal</h1><p>Recent account messages and market activity from your TradePilot journal.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
 
             <nav className='tp-bottom-nav' aria-label='Main navigation'>
-                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Markets</span></button>
-                <button className={screen === 'detail' ? 'is-active' : ''} onClick={() => screen === 'detail' ? setRange('ticks') : openMarketView(BOTS[0])}><b>⌁</b><span>Live chart</span></button>
-                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>History</span></button>
+                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Home</span></button>
+                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>Journal</span></button>
             </nav>
         </main>
     );
