@@ -51,6 +51,7 @@ const LoadModal: React.FC = observer(() => {
                     // Removed close event tracking as per V2 requirements
                 }}
                 height_offset='80px'
+                is_flex
                 page_overlay
             >
                 <Tabs active_index={active_index} onTabItemClick={handleTabItemClick} top>
