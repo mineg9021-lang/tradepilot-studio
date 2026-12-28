@@ -276,14 +276,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const durationValue = Number(durationTicks);
         const targetValue = Number(takeProfit);
         const stopLossValue = Number(sessionStopLoss);
-        if (!Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000) throw new Error('Enter a valid stake between 0.01 and 1,000.');
-        if (!Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10) throw new Error('Loss multiplier must be between 1 and 10.');
-        if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');
-        if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) throw new Error('Duration must be 1–10 ticks.');
-        if (!Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000) throw new Error('Take profit must be greater than zero.');
-        if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) throw new Error('Stop loss must be greater than zero.');
-        const validTypes = ['DIGITOVER', 'DIGITEVEN', 'DIGITODD', 'CALL', 'PUT'];
-        if (!validTypes.includes(bot.contract)) throw new Error('This strategy contract is not supported by the native execution engine.');
+        const validationError =
+            !Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000 ? 'Enter a valid stake between 0.01 and 1,000.' :
+            !Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10 ? 'Loss multiplier must be between 1 and 10.' :
+            !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20 ? 'Maximum consecutive losses must be 1–20.' :
+            !Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10 ? 'Duration must be 1–10 ticks.' :
+            !Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000 ? 'Take profit must be greater than zero.' :
+            !Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000 ? 'Stop loss must be greater than zero.' :
+            !['DIGITOVER', 'DIGITEVEN', 'DIGITODD', 'CALL', 'PUT'].includes(bot.contract) ? 'This strategy contract is not supported by the native execution engine.' : '';
+        if (validationError) {
+            setRunMessage(validationError);
+            return;
+        }
         const engine = new NativeDerivBotEngine();
         engineRef.current = engine;
         setNativeUpdate(null);
