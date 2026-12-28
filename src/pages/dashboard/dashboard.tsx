@@ -326,7 +326,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
         <main className='tp-app'>
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
-                {client?.is_logged_in && <div className='tp-app__balance'><small>DERIV BALANCE</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)}</b></div>}
+                {client?.is_logged_in ? <div className='tp-app__balance'><small>DERIV BALANCE</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)}</b></div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-catalog'>
