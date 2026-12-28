@@ -17,10 +17,7 @@ const digitOf = (quote: number, pipSize: number) => {
     return Number(fixed.replace('.', '').slice(-1));
 };
 
-/**
- * One finite pass over the latest 80 valid ticks. The target share is a
- * historical frequency filter, not a prediction or a guarantee of the next tick.
- */
+/** One finite pass over the latest 80 valid ticks; no percentage threshold is used. */
 export const analyzeMarketSnapshot = (
     quotes: number[],
     pipSize: number,
@@ -44,11 +41,9 @@ export const analyzeMarketSnapshot = (
     const targetShare = digits.length ? targetCount / digits.length : 0;
     const recent = digits.slice(-12);
     const timingScore = recent.length ? Math.round((new Set(recent).size / 10) * 100) : 0;
-    const decision = digits.length === 80 && latestDigit >= 0 && targetShare >= 0.75 ? 'ready' : 'skip';
-    const reason = digits.length !== 80
-        ? `Only ${digits.length} valid ticks were available; 80 are required. No trade should be requested.`
-        : targetShare < 0.75
-            ? `Target digits appeared in only ${(targetShare * 100).toFixed(1)}% of the 80-tick sample; at least 75% is required. No trade should be requested.`
-            : 'The 80-tick sample passed the 75% historical-frequency filter.';
+    const decision = digits.length === 80 && latestDigit >= 0 ? 'ready' : 'skip';
+    const reason = decision === 'ready'
+        ? 'The finite 80-tick sample is complete; no percentage filter is applied.'
+        : `Insufficient valid ticks: ${digits.length} of 80 received. No trade should be requested.`;
     return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, decision, reason };
 };

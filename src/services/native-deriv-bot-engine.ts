@@ -182,24 +182,18 @@ export class NativeDerivBotEngine {
                 publish('analyzing', 'Reading one finite 80-tick sample. This run will not rescan after the decision.');
                 const snapshot = await getMarketAnalysis(api, config);
                 let analysis = snapshot.analysis;
-                if (config.botId === 'over-two' && (analysis.decision !== 'ready' || analysis.targetShare < 0.75)) {
-                    // Under 7 is only considered when the latest observed digit is 8 or 9.
-                    // The Under 7 contract itself still wins only on expiry digits 0–6.
-                    if ([8, 9].includes(analysis.latestDigit) &&
-                        snapshot.underSevenAnalysis.decision === 'ready' &&
-                        snapshot.underSevenAnalysis.targetShare >= 0.75) {
-                        analysis = snapshot.underSevenAnalysis;
-                        contractType = 'DIGITUNDER';
-                        barrier = 7;
-                        publish('analyzing', 'Over 2 did not meet its 75% filter. Latest digit is 8 or 9, and the same sample passed the Under 7 filter; switching to the dedicated Under 7 contract.');
-                    } else {
-                        publish('stopped', `Over 2 did not pass. Under 7 fallback requires the latest digit to be 8 or 9 and at least 75% Under 7 outcomes in the same 80-tick sample. Latest digit: ${analysis.latestDigit}; Under 7 frequency: ${(snapshot.underSevenAnalysis.targetShare * 100).toFixed(1)}%. No contract was purchased and this run will not scan again.`);
-                        break;
-                    }
-                }
-                if (analysis.decision !== 'ready' || analysis.targetShare < 0.75) {
-                    publish('stopped', `${analysis.reason} Observed target frequency: ${(analysis.targetShare * 100).toFixed(1)}%; required: 75%. No contract was purchased and this run will not scan again.`);
+                if (analysis.decision !== 'ready') {
+                    publish('stopped', `${analysis.reason} This run will not scan again.`);
                     break;
+                }
+                // Over 2 uses the latest digit as a deterministic route selector:
+                // 8 or 9 selects Under 7; all other digits keep Digit Over 2.
+                // The 80-tick snapshot is read once, with no percentage gate.
+                if (config.botId === 'over-two' && [8, 9].includes(analysis.latestDigit)) {
+                    analysis = snapshot.underSevenAnalysis;
+                    contractType = 'DIGITUNDER';
+                    barrier = 7;
+                    publish('analyzing', 'Latest digit is 8 or 9. Routing this single decision to Digit Under 7; no percentage filter or rescan is used.');
                 }
                 if (config.botId === 'even-odd-reversal') {
                     contractType = analysis.latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
