@@ -231,7 +231,7 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
                 : buildPremiumBotXmlForContract(bot.id, bot.contract as any);
             xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${selectedMarket}</field>`);
             const setVariable = (name: string, value: number) => {
-                const escaped = name.replace(/[.*+?^{$}()|[\]\\]/g, '\\$&');
+                const escaped = name;
                 const pattern = new RegExp('(<field name="VAR"[^>]*>' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
                 xml = xml.replace(pattern, '$1' + String(value));
             };
