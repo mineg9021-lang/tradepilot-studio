@@ -46,15 +46,8 @@ const RANGE_OPTIONS = [
     { label: '1 hour', value: '3600', count: 60 },
 ];
 
-const getLastDigit = (quote: number, symbol: string) => {
-    const pip = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-    const fixed = Number(quote).toFixed(Math.max(0, Math.min(8, pip)));
-    return Number(fixed.replace('.', '').slice(-1));
-};
-
 const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string }) => {
     const [points, setPoints] = useState<Point[]>([]);
-    const [digits, setDigits] = useState<number[]>([]);
     const [price, setPrice] = useState<number | null>(null);
     const [live, setLive] = useState(false);
     const [error, setError] = useState('');
@@ -66,7 +59,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
         let candleSeconds = range === 'ticks' ? 0 : Number(range);
         const api = (api_base as any)?.api;
         setPoints([]);
-        setDigits([]);
         setPrice(null);
         setLive(false);
         setError('');
@@ -91,7 +83,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             seenTicks.add(tickKey);
             if (seenTicks.size > 300) seenTicks.clear();
             setPrice(quote);
-            setDigits(current => [...current, getLastDigit(quote, symbol)].slice(-12));
             setPoints(current => {
                 const next = [...current];
                 if (candleSeconds === 0) {
@@ -128,7 +119,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 if (Array.isArray(quotes)) {
                     setPoints(quotes.map((quote: any, index: number) => ({ quote: Number(quote), epoch: Number(times?.[index]) || index })).filter((p: Point) => Number.isFinite(p.quote)));
                     if (quotes.length) setPrice(Number(quotes[quotes.length - 1]));
-                    if (candleSeconds === 0) setDigits(quotes.slice(-12).map((q: any) => getLastDigit(Number(q), symbol)));
                 }
                 const tickResponse = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
