@@ -285,10 +285,16 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
             xml = xml.replace(/(<field name="SYMBOL_LIST">)[^<]+/, `$1${selectedMarket}`);
             const baseStake = Number(stake);
             const lossFactor = Number(lossMultiplier);
-            const maxLosses = Number(maxConsecutiveLosses);\n            const durationValue = Number(durationTicks);\n            const targetValue = Number(takeProfit);\n            const stopLossValue = Number(sessionStopLoss);
+            const maxLosses = Number(maxConsecutiveLosses);
+            const durationValue = Number(durationTicks);
+            const targetValue = Number(takeProfit);
+            const stopLossValue = Number(sessionStopLoss);
             if (!Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000) throw new Error('Enter a valid stake between 0.01 and 1,000.');
             if (!Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10) throw new Error('Loss multiplier must be between 1 and 10.');
-            if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');\n            if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) throw new Error('Duration must be 1–10 ticks.');\n            if (!Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000) throw new Error('Take profit must be greater than zero.');\n            if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) throw new Error('Stop loss must be greater than zero.');
+            if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');
+            if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) throw new Error('Duration must be 1–10 ticks.');
+            if (!Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000) throw new Error('Take profit must be greater than zero.');
+            if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) throw new Error('Stop loss must be greater than zero.');
             xml = xml.replace(/(<block type="variables_set" id="[^"]*-base">[\s\S]*?<value name="VALUE"><block type="math_number"><field name="NUM">)1(<\/field><\/block><\/value>)/, `$1${baseStake}$2`);
             xml = xml.replace(/(<field name="NUM">)1\.5(<\/field>)/g, `$1${lossFactor}$2`);
             xml = xml.replace(/(<value name="DURATION"><shadow type="math_number"><field name="NUM">)\d+(<\/field><\/shadow><\/value>)/, `$1${durationValue}$2`);
@@ -342,7 +348,8 @@ const DashboardComponent = observer(({ handleTabChange }: Props) => {
 
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
-                <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>\n                <LiveMarket symbol={selectedMarket} range={chartRange} />
+                <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
+                <LiveMarket symbol={selectedMarket} range={chartRange} />
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
