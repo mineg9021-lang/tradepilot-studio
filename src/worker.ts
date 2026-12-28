@@ -95,7 +95,7 @@ const encoder = new TextEncoder();
 const toBase64Url = (bytes: Uint8Array) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
 };
 const fromBase64Url = (value: string) => {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -116,7 +116,7 @@ const constantTimeEqual = (left: string, right: string) => {
   for (let index = 0; index < Math.max(a.length, b.length); index++) difference |= (a[index] || 0) ^ (b[index] || 0);
   return difference === 0;
 };
-const authJson = (data: unknown, status = 200, headers: HeadersInit = {}) =>
+const authJson = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 const getCookie = (request: Request, name: string) => {
   const cookie = request.headers.get("Cookie") || "";
