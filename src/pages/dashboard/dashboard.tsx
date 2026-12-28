@@ -2,9 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton';
-import { DBOT_TABS } from '@/constants/bot-contents';
 import { generateOAuthURL } from '@/components/shared';
-import { PREMIUM_BOT_XML, buildPremiumBotXmlForContract } from '@/pages/premium-bots/premium-bot-xml';
 import './dashboard.scss';
 
 type Props = { handleTabChange: (active_number: number) => void };
@@ -186,124 +184,90 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
     );
 });
 
-const DashboardComponent = observer(({ handleTabChange }: Props) => {
-    const { dashboard, load_modal, client, journal } = useStore();
+const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
+    const { client, journal } = useStore();
     const [screen, setScreen] = useState<Screen>('bots');
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [range, setRange] = useState('ticks');
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
-    const [stake, setStake] = useState('0.35');
-    const [loading, setLoading] = useState(false);
-    const [notice, setNotice] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
         const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && item.id === 'over-two-recovery') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
-
     const login = async () => {
         try {
             const url = await generateOAuthURL();
             if (url) window.location.assign(url);
-        } catch (e) {
-            setNotice(e instanceof Error ? e.message : 'Unable to open Deriv login.');
+        } catch (error) {
+            console.error('[TradePilot] Unable to open Deriv login:', error);
         }
     };
-
-    const openBot = (item: Bot) => {
+    const openMarketView = (item: Bot) => {
         setSelectedBotId(item.id);
         setSelectedMarket(item.symbol);
         setRange('ticks');
-        setNotice('');
         setScreen('detail');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-
-    const loadBot = async () => {
-        const amount = Number(stake);
-        if (!Number.isFinite(amount) || amount <= 0) {
-            setNotice('Enter a valid stake greater than zero.');
-            return;
-        }
-        setLoading(true);
-        setNotice('');
-        try {
-            let xml = bot.id === 'over-two-recovery'
-                ? PREMIUM_BOT_XML[bot.id]
-                : buildPremiumBotXmlForContract(bot.id, bot.contract as any);
-            xml = xml.replace('<field name="SYMBOL_LIST">R_100</field>', `<field name="SYMBOL_LIST">${selectedMarket}</field>`);
-            xml = xml.replace('<field name="CURRENCY_LIST">USD</field>', `<field name="CURRENCY_LIST">${client?.currency || 'USD'}</field>`);
-            const setVariable = (name: string, value: number) => {
-                const escaped = name;
-                const pattern = new RegExp('(<field name="VAR"[^>]*>' + escaped + '</field><value name="VALUE"><block type="math_number"><field name="NUM">)[^<]+');
-                xml = xml.replace(pattern, '$1' + String(value));
-            };
-            setVariable('Premium Base Stake', amount);
-            setVariable('Premium Current Stake', amount);
-            setVariable('Premium Maximum Stake', bot.id === 'over-two-recovery' ? amount : amount * 8);
-            await load_modal.loadPremiumBotStrategy(xml, bot.name);
-            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: bot.id, name: bot.name, contract: bot.contract, symbol: selectedMarket, stake: amount }));
-            dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
-            setNotice('Strategy loaded into Bot Builder. Review the XML and account settings, then press Run there. Opening a bot never places a trade.');
-        } catch (e) {
-            setNotice(e instanceof Error ? e.message : 'Unable to load this bot strategy.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
     const messages = (journal?.filtered_messages || []).slice(-30).reverse();
+    const balance = Number(client?.balance);
+    const balanceText = Number.isFinite(balance)
+        ? new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(balance)
+        : '—';
 
     return (
         <main className='tp-app'>
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__logo'>TP</span><span><b>TradePilot</b><small>POWERED BY <em>DERIV</em></small></span></div>
                 <div className='tp-app__account'>
-                    {client?.is_logged_in ? <span className='tp-app__account-id'>{client.loginid}</span> : <><button className='tp-app__signup' onClick={login}>Sign up</button><button className='tp-app__login' onClick={login}>Log in</button></>}
+                    {client?.is_logged_in ? (
+                        <div className='tp-account-balance' aria-live='polite'>
+                            <small>DERIV ACCOUNT · {client.loginid}</small>
+                            <b>{client.currency || ''} {balanceText}</b>
+                            <span>Account balance</span>
+                        </div>
+                    ) : <><button className='tp-app__signup' onClick={login}>Sign up</button><button className='tp-app__login' onClick={login}>Log in</button></>}
                 </div>
             </header>
 
             {screen === 'bots' && <section className='tp-catalog'>
-                <div className='tp-catalog__intro'><h1>Deriv Trading Bots</h1><p>Explore automated strategies and run them on your own Deriv account. Start with a demo account.</p></div>
-                <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder='Search bots' /></label><button className='tp-catalog__help' onClick={() => setNotice('Choose a bot, review its live market data and settings, then load its XML into Bot Builder. You must press Run to start it.')}>ⓘ <span>How to use</span></button></div>
+                <div className='tp-catalog__intro'><h1>Deriv Trading Markets</h1><p>Explore live Deriv markets, follow the latest price movement and view real-time last digits from your connected account.</p></div>
+                <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
                 <div className='tp-catalog__filters'>
                     {['Recommended','All','Digits','Rise/Fall','Higher/Lower','Touch'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕','↟','⌁'][index]}</b>{item}</button>)}
                 </div>
-                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended bots' : category === 'All' ? 'All bots' : category}</h2><p>Strategy templates for your Deriv account. Any bot can lose money.</p></div><span>{filteredBots.length} strategies</span></div>
+                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended markets' : category === 'All' ? 'All market views' : category}</h2><p>Open a market to see its live Deriv chart and latest digits.</p></div><span>{filteredBots.length} markets</span></div>
                 <div className='tp-catalog__list'>
-                    {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openBot(item)}>
+                    {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openMarketView(item)}>
                         <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.id === 'over-two-recovery' ? '>2' : item.id === 'parity-ai' ? '∿' : item.id === 'only-up-down' ? '↕' : '↗'}</span>
-                        <span className='tp-bot-row__copy'><b>{item.name}</b><small>{item.market}</small></span>
-                        <span className='tp-bot-row__meta'><b>{item.contract === 'DIGITOVER' ? 'Over 2' : item.category}</b><small>Open ↗</small></span>
+                        <span className='tp-bot-row__copy'><b>{item.name}</b><small>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</small></span>
+                        <span className='tp-bot-row__meta'><b>{item.category}</b><small>View live ↗</small></span>
                     </button>)}
-                    {!filteredBots.length && <div className='tp-catalog__empty'>No bot templates in this category yet. Choose Digits or Rise/Fall to see available strategies.</div>}
+                    {!filteredBots.length && <div className='tp-catalog__empty'>No matching market views. Try another category or search term.</div>}
                 </div>
             </section>}
 
             {screen === 'detail' && <section className='tp-detail'>
-                <div className='tp-detail__topline'><button onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.id === 'over-two-recovery' ? '>2' : bot.id === 'parity-ai' ? '∿' : '↗'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(m => m.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>Live market</b><small>{selectedMarket}</small></div></div>
+                <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.id === 'over-two-recovery' ? '>2' : bot.id === 'parity-ai' ? '∿' : '↗'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
                 <div className='tp-detail__ranges'>{RANGE_OPTIONS.map(option => <button key={option.value} className={range === option.value ? 'is-active' : ''} onClick={() => setRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={range} />
-                <section className='tp-settings'>
-                    <h2>Settings</h2>
-                    <label className='tp-settings__market'>Market<select value={selectedMarket} onChange={e => setSelectedMarket(e.target.value)}>{MARKETS.map(m => <option key={m.symbol} value={m.symbol}>{m.name}</option>)}</select></label>
-                    <div className='tp-settings__grid'><label>First stake<input type='number' min='0.01' step='0.01' value={stake} onChange={e => setStake(e.target.value)} /></label><div className='tp-settings__readout'><span>Contract</span><b>{bot.contract === 'DIGITOVER' ? 'Digit Over 2' : bot.contract === 'DIGITODD' ? 'Digit Odd' : 'Rise / Fall'}</b></div></div>
-                    <div className='tp-settings__risk'><b>Risk controls in XML</b><span>{bot.id === 'over-two-recovery' ? 'Fixed stake · no Martingale · 3-loss stop' : '1.5× capped progression · 3 consecutive-loss limit'}</span></div>
-                    <p className='tp-settings__note'>{bot.description} Historical digit frequencies describe past ticks only; they do not predict the next tick or guarantee a win.</p>
-                    <button className='tp-settings__run' onClick={() => void loadBot()} disabled={loading}>{loading ? 'Preparing strategy…' : 'Load bot in Run workspace'}</button>
-                    {notice && <p className='tp-settings__notice' role='status'>{notice}</p>}
+                <section className='tp-settings tp-market-selector'>
+                    <h2>Market</h2>
+                    <label className='tp-settings__market'><span>Select a Volatility Index</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
+                    <p className='tp-settings__note'>The chart and digit strip use live Deriv market data. Historical digits are not predictions. No XML bot is loaded and no trade is placed from this screen.</p>
                 </section>
-                <section className='tp-how'><h2>How it trades</h2><p>{bot.description}</p><p>Live prices and digits come from Deriv's tick feed. The chart and digit strip are market data, not a signal or a promise of profitability.</p></section>
+                <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
 
-            {screen === 'history' && <section className='tp-history'><h1>History & Journal</h1><p>Recent bot events and account messages from your TradePilot journal.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet. Load a strategy and run it from the Bot Builder to see account events here.</div>}</section>}
+            {screen === 'history' && <section className='tp-history'><h1>History & Journal</h1><p>Recent account messages and market activity from your TradePilot journal.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
 
             <nav className='tp-bottom-nav' aria-label='Main navigation'>
-                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Bots</span></button>
-                <button className={screen === 'detail' ? 'is-active' : ''} onClick={() => screen === 'detail' ? void loadBot() : handleTabChange(DBOT_TABS.BOT_BUILDER)}><b>▷</b><span>Run</span></button>
+                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Markets</span></button>
+                <button className={screen === 'detail' ? 'is-active' : ''} onClick={() => screen === 'detail' ? setRange('ticks') : openMarketView(BOTS[0])}><b>⌁</b><span>Live chart</span></button>
                 <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>History</span></button>
             </nav>
         </main>
