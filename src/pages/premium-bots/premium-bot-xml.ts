@@ -352,7 +352,7 @@ export const buildEvenOddReversalBotXml = (): string => {
     <statement name="ELSE"><block type="purchase"><field name="PURCHASE_LIST">DIGITEVEN</field></block></statement>
   </block>`;
   xml = xml.replace(
-    /(<statement name="BEFOREPURCHASE_STACK">)[\\s\\S]*?(<\\/statement>)/,
+    /(<statement name="BEFOREPURCHASE_STACK">)[\s\S]*?(<\/statement>)/,
     `$1${reversalPurchase}$2`
   );
   if (!xml.includes('<field name="PURCHASE_LIST">DIGITODD</field>') ||
