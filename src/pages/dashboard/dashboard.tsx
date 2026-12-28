@@ -301,12 +301,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </form>
             </div>}
             {screen === 'bots' && <section className='tp-catalog'>
-                <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and bot controls.</p></div>
+                <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and strategy details.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
                 <div className='tp-catalog__filters'>
                     {['Recommended','All','Digits','Rise/Fall','Higher/Lower','Touch'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕','↟','⌁'][index]}</b>{item}</button>)}
                 </div>
-                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended Bots' : category === 'All' ? 'All market views' : category}</h2><p>Choose a bot to open its live chart and dedicated controls.</p></div><span>{filteredBots.length} bots</span></div>
+                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended Bots' : category === 'All' ? 'All market views' : category}</h2><p>Choose a bot to open its live chart and dedicated strategy details.</p></div><span>{filteredBots.length} bots</span></div>
                 <div className='tp-catalog__list'>
                     {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openMarketView(item)}>
                         <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span>
