@@ -12,7 +12,7 @@ describe('bounded background market analysis engines', () => {
         const quotes = [101.11, 101.22, 101.33, 101.33, 101.33].concat(Array(20).fill(101.33));
         const result = analyzeMarketSnapshot(quotes, 2);
         expect(result.latestDigit).toBe(3);
-        expect(result.repetitionRun).toBe(22);
+        expect(result.repetitionRun).toBe(23);
         expect(result.selectedDigit).toBe(3);
     });
 
