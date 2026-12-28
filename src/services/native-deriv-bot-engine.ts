@@ -164,7 +164,7 @@ export class NativeDerivBotEngine {
                     duration_unit: 't',
                     symbol: config.symbol,
                 };
-                if (contractType === 'DIGITOVER') proposalRequest.barrier = config.barrier ?? 2;
+                if (contractType === 'DIGITOVER') proposalRequest.barrier = String(config.barrier ?? 2);
                 const proposalResponse = await api.send(proposalRequest);
                 if (proposalResponse?.error) throw new Error(proposalResponse.error.message || 'Deriv proposal request failed.');
                 const proposal = proposalResponse?.proposal;
