@@ -7,7 +7,6 @@ import ChunkLoader from '@/components/loader/chunk-loader';
 import { generateOAuthURL } from '@/components/shared';
 import DesktopWrapper from '@/components/shared_ui/desktop-wrapper';
 import Dialog from '@/components/shared_ui/dialog';
-import MobileWrapper from '@/components/shared_ui/mobile-wrapper';
 import Tabs from '@/components/shared_ui/tabs/tabs';
 import TradeTypeConfirmationModal from '@/components/trade-type-confirmation-modal';
 import TradingViewModal from '@/components/trading-view-chart/trading-view-modal';
@@ -33,17 +32,12 @@ import {
 import {
     LabelPairedChartLineCaptionRegularIcon,
     LabelPairedObjectsColumnCaptionRegularIcon,
-    LabelPairedPuzzlePieceTwoCaptionBoldIcon,
 } from '@deriv/quill-icons/LabelPaired';
 import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
-import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
-import Diamond from '../diamond';
-import PremiumBots from '../premium-bots/premium-bots';
-import RunStrategy from '../dashboard/run-strategy';
 import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
@@ -80,7 +74,7 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'diamond', 'bot_builder', 'chart', 'tutorial', 'bots'];
+    const hash = ['dashboard', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -397,28 +391,6 @@ const AppWrapper = observer(() => {
                                 <Dashboard handleTabChange={handleTabChange} />
                             </div>
                             <div
-                                label={<><span aria-hidden='true'>💎</span><Localize i18n_default_text='Diamond' /></>}
-                                id='id-diamond'
-                            >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
-                                <Diamond handleTabChange={handleTabChange} />
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Bot Builder' />
-                                    </>
-                                }
-                                id='id-bot-builder'
-                            >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
-                            </div>
-                            <div
                                 label={
                                     <>
                                         <LabelPairedChartLineCaptionRegularIcon
@@ -438,7 +410,6 @@ const AppWrapper = observer(() => {
                                 <Suspense
                                     fallback={<ChunkLoader message={localize('Please wait, loading chart...')} />}
                                 >
-                                    <Dashboard handleTabChange={handleTabChange} />
                                     <ChartWrapper show_digits_stats={false} />
                                 </Suspense>
                             </div>
@@ -467,27 +438,15 @@ const AppWrapper = observer(() => {
                                     </Suspense>
                                 </div>
                             </div>
-                            <div
-                                label={<><span aria-hidden='true'>🤖</span><Localize i18n_default_text='Bots & Templates' /></>}
-                                id='id-bots-templates'
-                            >
-                                <div className='tp-workspace-returnbar'><button type='button' onClick={() => handleTabChange(DBOT_TABS.DASHBOARD)}>← Back to Home</button></div>
-                                <PremiumBots />
-                            </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
                     </div>
                 </div>
             </div>
             <DesktopWrapper>
-                <div className='main__run-strategy-wrapper'>
-                    <RunStrategy />
-                    <RunPanel />
-                </div>
                 <ChartModal />
                 <TradingViewModal />
             </DesktopWrapper>
-            <MobileWrapper>{!is_open && <RunPanel />}</MobileWrapper>
             <Dialog
                 cancel_button_text={cancel_button_text || localize('Cancel')}
                 className='dc-dialog__wrapper--fixed'

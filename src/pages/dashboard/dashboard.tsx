@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton';
 import { generateOAuthURL } from '@/components/shared';
-import TradeAnimation from '@/components/trade-animation';
-import { PREMIUM_BOT_XML, buildPremiumBotXmlForContract, buildEvenOddReversalBotXml } from '@/pages/premium-bots/premium-bot-xml';
+import { NativeDerivBotEngine, type NativeBotUpdate } from '@/services/native-deriv-bot-engine';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
 
@@ -47,15 +46,8 @@ const RANGE_OPTIONS = [
     { label: '1 hour', value: '3600', count: 60 },
 ];
 
-const getLastDigit = (quote: number, symbol: string) => {
-    const pip = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-    const fixed = Number(quote).toFixed(Math.max(0, Math.min(8, pip)));
-    return Number(fixed.replace('.', '').slice(-1));
-};
-
 const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string }) => {
     const [points, setPoints] = useState<Point[]>([]);
-    const [digits, setDigits] = useState<number[]>([]);
     const [price, setPrice] = useState<number | null>(null);
     const [live, setLive] = useState(false);
     const [error, setError] = useState('');
@@ -67,7 +59,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
         let candleSeconds = range === 'ticks' ? 0 : Number(range);
         const api = (api_base as any)?.api;
         setPoints([]);
-        setDigits([]);
         setPrice(null);
         setLive(false);
         setError('');
@@ -92,7 +83,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             seenTicks.add(tickKey);
             if (seenTicks.size > 300) seenTicks.clear();
             setPrice(quote);
-            setDigits(current => [...current, getLastDigit(quote, symbol)].slice(-12));
             setPoints(current => {
                 const next = [...current];
                 if (candleSeconds === 0) {
@@ -129,7 +119,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 if (Array.isArray(quotes)) {
                     setPoints(quotes.map((quote: any, index: number) => ({ quote: Number(quote), epoch: Number(times?.[index]) || index })).filter((p: Point) => Number.isFinite(p.quote)));
                     if (quotes.length) setPrice(Number(quotes[quotes.length - 1]));
-                    if (candleSeconds === 0) setDigits(quotes.slice(-12).map((q: any) => getLastDigit(Number(q), symbol)));
                 }
                 const tickResponse = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
@@ -180,18 +169,13 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 </svg> : <div className='tp-live-market__empty'>{error || 'Waiting for live Deriv prices…'}</div>}
                 <span className='tp-live-market__price-tag'>{price === null ? '—' : price.toFixed(Number((api_base as any)?.pip_sizes?.[symbol] ?? 2))}</span>
             </div>
-            <div className='tp-live-market__digits-label'>Latest last digits</div>
-            <div className='tp-live-market__digits' aria-live='polite'>
-                {digits.map((digit, index) => <span key={`${index}-${digit}`} className={digit >= 5 ? 'is-highlight' : ''}>{digit}</span>)}
-                {!digits.length && <small>Waiting for ticks</small>}
-            </div>
             {error && <p className='tp-live-market__error'>{error}</p>}
         </div>
     );
 });
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
-    const { client, load_modal, run_panel } = useStore();
+    const { client } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
         const introTimer = window.setTimeout(() => setShowIntroAnimation(false), 2400);
@@ -211,7 +195,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('25');
     const [chartRange, setChartRange] = useState('ticks');
-    const [xmlReady, setXmlReady] = useState(false);
+    const [isBotRunning, setIsBotRunning] = useState(false);
+    const [nativeUpdate, setNativeUpdate] = useState<NativeBotUpdate | null>(null);
+    const engineRef = useRef<NativeDerivBotEngine | null>(null);
     const [runMessage, setRunMessage] = useState('');
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
@@ -222,7 +208,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
     const selectTradingAccount = (loginid: string) => {
-        if (run_panel?.is_running || (api_base as any)?.is_running) return;
+        if (isBotRunning) return;
         window.localStorage.setItem('active_loginid', loginid);
         setAccountMenuOpen(false);
         client?.checkAndRegenerateWebSocket?.();
@@ -282,65 +268,62 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             void connectDeriv();
             return;
         }
-        if (!client.is_virtual && !window.confirm(`You selected REAL Deriv account ${client.loginid}. This strategy will submit real-money contracts through Deriv. Continue?`)) return;
-        if (bot.id === 'over-three') {
-            setRunMessage('This strategy does not yet have a validated XML template. It cannot be started from this screen.');
+        if (isBotRunning) return;
+        if (!client.is_virtual && !window.confirm('You selected REAL Deriv account ' + client.loginid + '. This bot will purchase real-money contracts through Deriv. Continue?')) return;
+        const baseStake = Number(stake);
+        const lossFactor = Number(lossMultiplier);
+        const maxLosses = Number(maxConsecutiveLosses);
+        const durationValue = Number(durationTicks);
+        const targetValue = Number(takeProfit);
+        const stopLossValue = Number(sessionStopLoss);
+        const validationError =
+            !Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000 ? 'Enter a valid stake between 0.01 and 1,000.' :
+            !Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10 ? 'Loss multiplier must be between 1 and 10.' :
+            !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20 ? 'Maximum consecutive losses must be 1–20.' :
+            !Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10 ? 'Duration must be 1–10 ticks.' :
+            !Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000 ? 'Take profit must be greater than zero.' :
+            !Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000 ? 'Stop loss must be greater than zero.' :
+            !['DIGITOVER', 'DIGITEVEN', 'DIGITODD', 'CALL', 'PUT'].includes(bot.contract) ? 'This strategy contract is not supported by the native execution engine.' : '';
+        if (validationError) {
+            setRunMessage(validationError);
             return;
         }
+        const engine = new NativeDerivBotEngine();
+        engineRef.current = engine;
+        setNativeUpdate(null);
+        setIsBotRunning(true);
+        setRunMessage('Connecting to the native Deriv execution engine…');
         try {
-            setRunMessage('Preparing the selected strategy in the TradePilot execution engine…');
-            const active = bot.id === 'even-odd-reversal'
-                ? { template: 'even-odd-reversal', contract: 'DIGITEVEN' as const }
-                : bot.id === 'over-two'
-                ? { template: 'over-two-recovery', contract: 'DIGITOVER' as const }
-                : bot.id === 'even-only'
-                    ? { template: 'parity-ai', contract: 'DIGITEVEN' as const }
-                    : bot.id === 'odd-only'
-                        ? { template: 'parity-ai', contract: 'DIGITODD' as const }
-                        : bot.id === 'rise-only'
-                            ? { template: 'rise-fall', contract: 'CALL' as const }
-                            : { template: 'rise-fall', contract: 'PUT' as const };
-            let xml = active.template === 'over-two-recovery'
-                ? PREMIUM_BOT_XML[active.template]
-                : active.template === 'even-odd-reversal'
-                    ? buildEvenOddReversalBotXml()
-                    : buildPremiumBotXmlForContract(active.template, active.contract, bot.barrier ?? 2, 7);
-            xml = xml.replace(/(<field name="SYMBOL_LIST">)[^<]+/, `$1${selectedMarket}`);
-            const baseStake = Number(stake);
-            const lossFactor = Number(lossMultiplier);
-            const maxLosses = Number(maxConsecutiveLosses);
-            const maximumStake = Math.min(1000, baseStake * Math.pow(lossFactor, maxLosses));
-            const durationValue = Number(durationTicks);
-            const targetValue = Number(takeProfit);
-            const stopLossValue = Number(sessionStopLoss);
-            if (!Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000) throw new Error('Enter a valid stake between 0.01 and 1,000.');
-            if (!Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10) throw new Error('Loss multiplier must be between 1 and 10.');
-            if (!Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20) throw new Error('Maximum consecutive losses must be 1–20.');
-            if (!Number.isFinite(maximumStake) || maximumStake < baseStake) throw new Error('The configured progression exceeds the supported stake cap.');
-            if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) throw new Error('Duration must be 1–10 ticks.');
-            if (!Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000) throw new Error('Take profit must be greater than zero.');
-            if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) throw new Error('Stop loss must be greater than zero.');
-            xml = xml.replace(/(<block type="variables_set" id="[^"]*-base">[\s\S]*?<value name="VALUE"><block type="math_number"><field name="NUM">)1(<\/field><\/block><\/value>)/, `$1${baseStake}$2`);
-            xml = xml.replace(/(<field name="NUM">)1\.5(<\/field>)/g, `$1${lossFactor}$2`);
-            xml = xml.replace(/(<value name="DURATION"><shadow type="math_number"><field name="NUM">)\d+(<\/field><\/shadow><\/value>)/, `$1${durationValue}$2`);
-            xml = xml.replace(/(<block type="variables_set" id="[^"]*-max-stake">[\s\S]*?<field name="NUM">)8(<\/field>)/, `$1${maximumStake}$2`);
-            xml = xml.replace(/(<block type="variables_set" id="[^"]*-max-losses">[\s\S]*?<field name="NUM">)3(<\/field>)/, `$1${maxLosses}$2`);
-            await load_modal.loadPremiumBotStrategy(xml, bot.name);
-            window.localStorage.setItem('tradepilot.activePremiumBot', JSON.stringify({ id: active.template, name: bot.name, contract: active.contract, symbol: selectedMarket, stake: baseStake, lossMultiplier: lossFactor, maxConsecutiveLosses: maxLosses }));
-            window.localStorage.setItem('tradepilot.sessionProfitTarget', String(targetValue));
-            window.localStorage.setItem('tradepilot.sessionStopLoss', String(stopLossValue));
-            window.localStorage.setItem('tradepilot.aiAutoRun', 'true');
-            setXmlReady(true);
-            setRunMessage('Strategy loaded. Starting through TradePilot’s native execution engine…');
-            await run_panel.onRunButtonClick();
-            setRunMessage('The TradePilot run command was sent. Check the execution status before leaving this screen.');
+            await engine.run({
+                botId: bot.id,
+                symbol: selectedMarket,
+                contractType: bot.contract as 'DIGITOVER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT',
+                barrier: bot.barrier,
+                stake: baseStake,
+                durationTicks: durationValue,
+                lossMultiplier: lossFactor,
+                takeProfit: targetValue,
+                stopLoss: stopLossValue,
+                maxConsecutiveLosses: maxLosses,
+                currency: client.currency || 'USD',
+            }, update => {
+                setNativeUpdate(update);
+                setRunMessage(update.message);
+                if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
+            });
         } catch (error) {
-            window.localStorage.removeItem('tradepilot.aiAutoRun');
-            setRunMessage(error instanceof Error ? error.message : 'Unable to prepare this bot.');
+            setRunMessage(error instanceof Error ? error.message : 'Unable to start the native Deriv bot.');
+            setIsBotRunning(false);
+        } finally {
+            if (engineRef.current === engine) engineRef.current = null;
         }
     };
+    const stopNativeBot = () => {
+        engineRef.current?.stop();
+        setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
+    };
     const openMarketView = (item: Bot) => {
-        setXmlReady(false);
+        setNativeUpdate(null);
         setRunMessage('');
         setSelectedBotId(item.id);
         setSelectedMarket(item.symbol);
@@ -355,10 +338,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
                 <div className='tp-intro__core'><b>TP</b></div>
                 <strong>TradePilot<span>.STUDIO</span></strong>
-                <small>CONNECTING YOUR TRADING WORKSPACE</small>
+                <small>Please hold on as we connect you to Deriv.</small>
             </div>}
             <header className='tp-app__header'>
-                <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>POWERED BY DERIV</small></span></div>
+                <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
@@ -380,10 +363,19 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </section>}
 
             {screen === 'detail' && <section className='tp-detail'>
-                <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
+                <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{selectedMarket}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
-                <TradeAnimation className='tp-detail__execution-status' should_show_overlay />
+                <section className='tp-native-status' aria-live='polite'>
+                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{isBotRunning ? 'BOT RUNNING' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'READY'}</b></div>
+                    <p>{runMessage || 'Configure this strategy, then start it. All proposals, purchases and settlement results are received from Deriv.'}</p>
+                    <div className='tp-native-status__stats'>
+                        <span>Realized P/L <b>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></span>
+                        <span>Settled trades <b>{nativeUpdate?.trades ?? 0}</b></span>
+                        <span>Next stake <b>{(nativeUpdate?.nextStake ?? Number(stake)).toFixed(2)} {client?.currency || 'USD'}</b></span>
+                    </div>
+                    {nativeUpdate?.lastTrade && <p className='tp-native-status__last'>Last contract #{nativeUpdate.lastTrade.contractId} · {nativeUpdate.lastTrade.status} · P/L {nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
+                </section>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
@@ -396,15 +388,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label>Stop loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
                     </div>
                     <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save settings</button>
-                    <button type='button' className='tp-settings__run' disabled={!client?.is_logged_in || (!run_panel?.is_stop_button_visible && runMessage.startsWith('Preparing'))} onClick={() => run_panel?.is_stop_button_visible ? run_panel.onStopBotClick() : void prepareAndRunBot()}>
-                        {run_panel?.is_stop_button_visible ? 'Stop this bot' : 'Run this bot'}
-                    </button>
+                    <button type='button' className='tp-settings__run' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={() => isBotRunning ? stopNativeBot() : void prepareAndRunBot()}>{isBotRunning ? 'Stop bot' : 'Start bot'}</button>
                     {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
                     {!client?.is_logged_in && <button type='button' className='tp-settings__save tp-settings__connect' onClick={() => void connectDeriv()}>Connect Deriv account</button>}
-                    <p className='tp-settings__note'>Live prices, account balances, proposals and contract purchases use the authenticated Deriv API. The selected stake, duration and loss progression are applied to the loaded Blockly strategy. Session take-profit and stop-loss limits are monitored by TradePilot between settled contracts; they do not forcibly close an already-open contract. Real-account runs require an additional confirmation.</p>
+                    <p className='tp-settings__note'>Live prices, account balances, proposals and contract purchases use the authenticated Deriv API. The native TradePilot engine requests each contract proposal and purchase directly from Deriv. Loss progression is capped by the configured loss count and stake limit. Session take-profit and stop-loss limits are monitored by TradePilot between settled contracts; they do not forcibly close an already-open contract. Real-account runs require an additional confirmation.</p>
                 </section>
-                <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices to view their own live price history and tick updates. The chart is rendered in the TradePilot workspace.</p></section>
             </section>}
 
 
