@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { api_base } from '@/external/bot-skeleton';
 import { generateOAuthURL } from '@/components/shared';
+import ChartWrapper from '../chart/chart-wrapper';
 import './dashboard.scss';
 
 type Props = { handleTabChange: (active_number: number) => void };
@@ -188,7 +189,7 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 });
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
-    const { client, journal } = useStore();
+    const { client, journal, chart_store } = useStore();
 
     // Keep the displayed account balance synchronized with Deriv's live balance stream.
     useEffect(() => {
@@ -235,7 +236,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [screen, setScreen] = useState<Screen>('bots');
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
-    const [range, setRange] = useState('ticks');
     const [stake, setStake] = useState('1');
     const [durationTicks, setDurationTicks] = useState('1');
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
@@ -245,6 +245,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
+    useEffect(() => { chart_store.onSymbolChange(selectedMarket); }, [chart_store, selectedMarket]);
     useEffect(() => {
         try {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
@@ -291,7 +292,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const openMarketView = (item: Bot) => {
         setSelectedBotId(item.id);
         setSelectedMarket(item.symbol);
-        setRange('ticks');
         setScreen('detail');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -332,8 +332,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
 
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
-                <div className='tp-detail__ranges'>{RANGE_OPTIONS.map(option => <button key={option.value} className={range === option.value ? 'is-active' : ''} onClick={() => setRange(option.value)}>{option.label}</button>)}</div>
-                <LiveMarket symbol={selectedMarket} range={range} />
+                <div className='tp-live-market tp-live-market--smartchart'>
+                    <ChartWrapper show_digits_stats={true} />
+                </div>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Bot settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
