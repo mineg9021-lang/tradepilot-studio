@@ -189,10 +189,10 @@ export class NativeDerivBotEngine {
                     break;
                 }
 
-                const contractType = config.contractType;
+                let contractType = config.contractType;
                 const barrier = config.barrier;
                 analysisAttempts += 1;
-                publish('analyzing', `ANALYZING · Reading a fresh 80-tick sample (${analysisAttempts}/${maximumAnalysisAttempts}).`);
+                publish('analyzing', `ANALYZING · Reading fresh 80-tick sample #${analysisAttempts}.`);
                 const snapshot = await getMarketAnalysis(api, config);
                 const analysis = snapshot.analysis;
                 latestDigit = analysis.latestDigit;
@@ -301,7 +301,7 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
-                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.${nextContractMessage}`, settled);
+                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 await new Promise(resolve => window.setTimeout(resolve, 900));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
