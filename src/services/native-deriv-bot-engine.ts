@@ -4,7 +4,7 @@ import { analyzeMarketSnapshot } from '@/services/market-analysis-engines';
 export type NativeBotConfig = {
     botId: string;
     symbol: string;
-    contractType: 'DIGITOVER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
+    contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
     barrier?: number;
     stake: number;
     durationTicks: number;
@@ -64,14 +64,13 @@ const getNativeDerivErrorMessage = (error: unknown) => {
 
 const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-const getMarketAnalysis = async (api: Api, symbol: string) => {
+const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
     // One finite snapshot per trade decision; never poll or scan indefinitely.
-    const response = await api.send({ ticks_history: symbol, count: 80, end: 'latest', style: 'ticks' });
+    const response = await api.send({ ticks_history: config.symbol, count: 80, end: 'latest', style: 'ticks' });
     if (response?.error) throw new Error(response.error.message || 'Unable to read the bounded market snapshot.');
     const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
-    const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-    const analysis = analyzeMarketSnapshot(prices, pipSize);
-    if (analysis.decision !== 'ready') throw new Error(analysis.reason);
+    const pipSize = Number((api_base as any)?.pip_sizes?.[config.symbol] ?? 2);
+    const analysis = analyzeMarketSnapshot(prices, pipSize, config.contractType, config.barrier);
     return analysis;
 };
 
@@ -135,6 +134,9 @@ export class NativeDerivBotEngine {
         if (!api) throw new Error('Deriv connection is missing. Reconnect your Deriv account, then try again.');
         if (api.connection?.readyState !== 1) throw new Error('Deriv WebSocket is not open yet. Wait for the account connection to finish, then try again.');
         if (!apiBase.is_authorized) throw new Error('Your Deriv account is not authorized on this connection. Reconnect the account and try again.');
+        if (config.botId === 'over-two' && (config.contractType !== 'DIGITOVER' || Number(config.barrier) !== 2)) throw new Error('Digit Over 2 is locked to the Over 2 contract. Under contracts are blocked.');
+        if (config.botId === 'under-seven' && (config.contractType !== 'DIGITUNDER' || Number(config.barrier) !== 7)) throw new Error('Digit Under 7 is locked to the Under 7 contract.');
+        if (config.contractType === 'DIGITUNDER' && Number(config.barrier) !== 7) throw new Error('Only the dedicated Digit Under 7 contract is enabled.');
         if (Array.isArray(apiBase.active_symbols) && apiBase.active_symbols.length > 0) {
             const marketAvailable = apiBase.active_symbols.some((market: any) => market?.symbol === config.symbol);
             if (!marketAvailable) throw new Error(`Deriv does not list ${config.symbol} as an active market for this account. Choose another available market.`);
@@ -175,8 +177,12 @@ export class NativeDerivBotEngine {
                 }
 
                 let contractType = config.contractType;
-                publish('analyzing', 'Running one bounded 80-tick analysis pass.');
-                const analysis = await getMarketAnalysis(api, config.symbol);
+                publish('analyzing', 'Checking one finite 80-tick sample against the 75% signal threshold.');
+                const analysis = await getMarketAnalysis(api, config);
+                if (analysis.decision !== 'ready' || analysis.targetShare < 0.75) {
+                    publish('stopped', `${analysis.reason} Observed target frequency: ${(analysis.targetShare * 100).toFixed(1)}%; required: 75%. No contract was purchased.`);
+                    break;
+                }
                 if (config.botId === 'even-odd-reversal') {
                     contractType = analysis.latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
                 }
@@ -198,7 +204,7 @@ export class NativeDerivBotEngine {
                     // The current Deriv API renamed proposal.symbol to underlying_symbol.
                     underlying_symbol: config.symbol,
                 };
-                if (contractType === 'DIGITOVER') proposalRequest.barrier = String(config.barrier ?? 2);
+                if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') proposalRequest.barrier = String(config.barrier ?? (contractType === 'DIGITOVER' ? 2 : 7));
                 const proposalResponse = await api.send(proposalRequest);
                 if (proposalResponse?.error) {
                     const apiError = proposalResponse.error;
