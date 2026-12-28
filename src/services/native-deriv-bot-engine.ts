@@ -71,7 +71,9 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
     const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
     const pipSize = Number((api_base as any)?.pip_sizes?.[config.symbol] ?? 2);
     const analysis = analyzeMarketSnapshot(prices, pipSize, config.contractType, config.barrier);
-    return analysis;
+    // Reuse the exact same 80-tick snapshot for the Over 2 fallback decision.
+    const underSevenAnalysis = analyzeMarketSnapshot(prices, pipSize, 'DIGITUNDER', 7);
+    return { analysis, underSevenAnalysis };
 };
 
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
@@ -154,7 +156,8 @@ export class NativeDerivBotEngine {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
         };
 
-        const maximumTradesPerSession = 20;
+        // A Start click performs one bounded scan and can purchase at most one contract.
+        const maximumTradesPerSession = 1;
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
@@ -177,10 +180,27 @@ export class NativeDerivBotEngine {
                 }
 
                 let contractType = config.contractType;
-                publish('analyzing', 'Checking one finite 80-tick sample against the 75% signal threshold.');
-                const analysis = await getMarketAnalysis(api, config);
+                let barrier = config.barrier;
+                publish('analyzing', 'Reading one finite 80-tick sample. This run will not rescan after the decision.');
+                const snapshot = await getMarketAnalysis(api, config);
+                let analysis = snapshot.analysis;
+                if (config.botId === 'over-two' && (analysis.decision !== 'ready' || analysis.targetShare < 0.75)) {
+                    // Under 7 is only considered when the latest observed digit is 8 or 9.
+                    // The Under 7 contract itself still wins only on expiry digits 0–6.
+                    if ([8, 9].includes(analysis.latestDigit) &&
+                        snapshot.underSevenAnalysis.decision === 'ready' &&
+                        snapshot.underSevenAnalysis.targetShare >= 0.75) {
+                        analysis = snapshot.underSevenAnalysis;
+                        contractType = 'DIGITUNDER';
+                        barrier = 7;
+                        publish('analyzing', 'Over 2 did not meet its 75% filter. Latest digit is 8 or 9, and the same sample passed the Under 7 filter; switching to the dedicated Under 7 contract.');
+                    } else {
+                        publish('stopped', `Over 2 did not pass. Under 7 fallback requires the latest digit to be 8 or 9 and at least 75% Under 7 outcomes in the same 80-tick sample. Latest digit: ${analysis.latestDigit}; Under 7 frequency: ${(snapshot.underSevenAnalysis.targetShare * 100).toFixed(1)}%. No contract was purchased and this run will not scan again.`);
+                        break;
+                    }
+                }
                 if (analysis.decision !== 'ready' || analysis.targetShare < 0.75) {
-                    publish('stopped', `${analysis.reason} Observed target frequency: ${(analysis.targetShare * 100).toFixed(1)}%; required: 75%. No contract was purchased.`);
+                    publish('stopped', `${analysis.reason} Observed target frequency: ${(analysis.targetShare * 100).toFixed(1)}%; required: 75%. No contract was purchased and this run will not scan again.`);
                     break;
                 }
                 if (config.botId === 'even-odd-reversal') {
@@ -204,7 +224,7 @@ export class NativeDerivBotEngine {
                     // The current Deriv API renamed proposal.symbol to underlying_symbol.
                     underlying_symbol: config.symbol,
                 };
-                if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') proposalRequest.barrier = String(config.barrier ?? (contractType === 'DIGITOVER' ? 2 : 7));
+                if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') proposalRequest.barrier = String(barrier ?? (contractType === 'DIGITOVER' ? 2 : 7));
                 const proposalResponse = await api.send(proposalRequest);
                 if (proposalResponse?.error) {
                     const apiError = proposalResponse.error;
@@ -252,8 +272,8 @@ export class NativeDerivBotEngine {
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                 };
                 publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
-                if (sessionProfit >= config.takeProfit || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) continue;
-                await sleep(900);
+                publish('stopped', 'One-trade run completed. No further market scans or purchases will run. Press Start again for a new bounded decision.');
+                break;
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
