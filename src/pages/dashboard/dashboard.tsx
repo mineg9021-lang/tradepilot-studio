@@ -189,16 +189,6 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client, journal } = useStore();
-    const [authMode, setAuthMode] = useState<null | 'register' | 'login'>(null);
-    const [authEmail, setAuthEmail] = useState('');
-    const [authPassword, setAuthPassword] = useState('');
-    const [authBusy, setAuthBusy] = useState(false);
-    const [authError, setAuthError] = useState('');
-    const [authUser, setAuthUser] = useState<null | { id: string; email: string; emailVerified: boolean }>(null);
-    const [authNotice, setAuthNotice] = useState('');
-    useEffect(() => { let active = true; fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).then(data => { if (active) setAuthUser(data.user || null); }).catch(() => undefined); return () => { active = false; }; }, []);
-    const submitAuth = async (event: React.FormEvent) => { event.preventDefault(); if (!authMode || authBusy) return; setAuthBusy(true); setAuthError(''); setAuthNotice(''); try { const response = await fetch('/api/auth/' + authMode, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: authEmail, password: authPassword }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unable to authenticate.'); setAuthUser(data.user || null); setAuthPassword(''); setAuthMode(null); if (data.emailVerification === 'not_configured') setAuthNotice('Signed in. Email verification and password recovery require an email delivery provider.'); } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to authenticate.'); } finally { setAuthBusy(false); } };
-    const logoutTradePilot = async () => { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined); setAuthUser(null); setAuthNotice('Signed out of TradePilot. Your Deriv connection is separate.'); };
 
     // Keep the displayed account balance synchronized with Deriv's live balance stream.
     useEffect(() => {
@@ -246,9 +236,38 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [range, setRange] = useState('ticks');
+    const [stake, setStake] = useState('1');
+    const [durationTicks, setDurationTicks] = useState('1');
+    const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
+    const [sessionStopLoss, setSessionStopLoss] = useState('5');
+    const [settingsMessage, setSettingsMessage] = useState('');
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
+    useEffect(() => {
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
+            setStake(String(saved.stake ?? 1));
+            setDurationTicks(String(saved.durationTicks ?? 1));
+            setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
+            setSessionStopLoss(String(saved.sessionStopLoss ?? 5));
+            setSettingsMessage('');
+        } catch {
+            setSettingsMessage('Saved settings could not be read. Defaults are shown.');
+        }
+    }, [bot.id]);
+    const saveBotSettings = () => {
+        const stakeValue = Number(stake);
+        const durationValue = Number(durationTicks);
+        const lossesValue = Number(maxConsecutiveLosses);
+        const stopLossValue = Number(sessionStopLoss);
+        if (!Number.isFinite(stakeValue) || stakeValue <= 0 || stakeValue > 1000) return setSettingsMessage('Stake must be greater than 0 and no more than 1,000.');
+        if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) return setSettingsMessage('Duration must be 1–10 ticks.');
+        if (!Number.isInteger(lossesValue) || lossesValue < 1 || lossesValue > 20) return setSettingsMessage('Maximum consecutive losses must be 1–20.');
+        if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) return setSettingsMessage('Session stop-loss must be greater than 0.');
+        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
+        setSettingsMessage('Settings saved on this device. They are configuration only; this build does not submit trades.');
+    };
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
         const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
@@ -280,26 +299,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__logo'>TP</span><span><b>TradePilot</b><small>POWERED BY <em>DERIV</em></small></span></div>
                 <div className='tp-app__account'>
-                    {authUser ? <div className='tp-tradepilot-account'><span><b>{authUser.email}</b><small>TRADEPILOT ACCOUNT</small></span><button onClick={logoutTradePilot}>Sign out</button></div> : <><button className='tp-app__signup' onClick={() => { setAuthMode('register'); setAuthError(''); }}>Sign up</button><button className='tp-app__login' onClick={() => { setAuthMode('login'); setAuthError(''); }}>Log in</button></>}
-                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>DERIV ACCOUNT · {client.loginid}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : authUser ? <button className='tp-app__connect' onClick={connectDeriv}>Connect Deriv</button> : null}
+                    {client?.is_logged_in ? <div className='tp-account-balance' aria-live='polite'><small>DERIV ACCOUNT · {client.loginid}</small><b>{client.currency || ''} {balanceText}</b><span>Account balance</span></div> : <>
+                        <button className='tp-app__login' onClick={connectDeriv}>Log in with Deriv</button>
+                        <button className='tp-app__signup' onClick={() => window.open('https://deriv.com/signup/', '_blank', 'noopener,noreferrer')}>Sign up on Deriv</button>
+                    </>}
                 </div>
             </header>
-
-            {authNotice && <p className='tp-auth-notice' role='status'>{authNotice}</p>}
-            {authMode && <div className='tp-auth-backdrop' role='presentation' onMouseDown={event => { if (event.target === event.currentTarget) setAuthMode(null); }}>
-                <form className='tp-auth-modal' onSubmit={submitAuth}>
-                    <button className='tp-auth-modal__close' type='button' aria-label='Close' onClick={() => setAuthMode(null)}>×</button>
-                    <span className='tp-auth-modal__eyebrow'>TRADEPILOT ACCOUNT</span>
-                    <h2>{authMode === 'register' ? 'Create your account' : 'Welcome back'}</h2>
-                    <p>{authMode === 'register' ? 'Create a TradePilot account first. Connect Deriv separately after signing in.' : 'Sign in to your TradePilot account.'}</p>
-                    <label>Email address<input type='email' autoComplete='email' value={authEmail} onChange={event => setAuthEmail(event.target.value)} required maxLength={254} /></label>
-                    <label>Password<input type='password' autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={12} maxLength={128} /></label>
-                    <small className='tp-auth-modal__hint'>Use 12–128 characters. Email verification and password reset are not enabled until an email delivery provider is configured.</small>
-                    {authError && <p className='tp-auth-modal__error' role='alert'>{authError}</p>}
-                    <button className='tp-auth-modal__submit' type='submit' disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'register' ? 'Create account' : 'Log in'}</button>
-                    <button className='tp-auth-modal__switch' type='button' onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthError(''); }}>{authMode === 'register' ? 'Already have an account? Log in' : 'New to TradePilot? Create an account'}</button>
-                </form>
-            </div>}
             {screen === 'bots' && <section className='tp-catalog'>
                 <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and strategy details.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
@@ -322,9 +327,17 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-detail__ranges'>{RANGE_OPTIONS.map(option => <button key={option.value} className={range === option.value ? 'is-active' : ''} onClick={() => setRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={range} />
                 <section className='tp-settings tp-market-selector'>
-                    <h2>Market</h2>
-                    <label className='tp-settings__market'><span>Select a Volatility Index</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
-                    <p className='tp-settings__note'>The chart and digit strip use live Deriv market data. Historical digits are not predictions. Trading controls will remain disabled until bot execution and account safeguards are verified.</p>
+                    <h2>Bot settings</h2>
+                    <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
+                    <div className='tp-settings__grid'>
+                        <label>Stake amount<input type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
+                        <label>Duration (ticks)<input type='number' min='1' max='10' step='1' value={durationTicks} onChange={event => setDurationTicks(event.target.value)} /></label>
+                        <label>Max consecutive losses<input type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /></label>
+                        <label>Session stop-loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
+                    </div>
+                    <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save bot settings</button>
+                    {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
+                    <p className='tp-settings__note'>Live chart and tick data are read from Deriv. Settings are validated and saved in this browser for the selected bot. This version does not yet send proposal or buy requests, so saving settings does not place a trade or start automation.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
