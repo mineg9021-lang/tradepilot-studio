@@ -7,7 +7,7 @@ import './dashboard.scss';
 
 type Props = { handleTabChange: (active_number: number) => void };
 type Screen = 'bots' | 'detail' | 'history';
-type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string };
+type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string; barrier?: number };
 type Point = { quote: number; epoch: number };
 
 const MARKETS = [
@@ -27,10 +27,13 @@ const MARKETS = [
 ];
 
 const BOTS: Bot[] = [
-    { id: 'over-two-recovery', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit strategy', contract: 'DIGITOVER', description: 'Buys Digit Over 2 contracts only. The winning last digits are 3–9. It never switches to an Under contract.', accent: 'over' },
-    { id: 'parity-ai', name: 'Even / Odd Sniper', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Parity strategy', contract: 'DIGITODD', description: 'Uses the configured parity trigger and submits only the selected Even or Odd contract.', accent: 'parity' },
-    { id: 'only-up-down', name: 'OnlyUp / OnlyDown Duo', category: 'Rise/Fall', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Direction strategy', contract: 'CALL', description: 'A fixed-direction Rise or Fall template. It does not alternate between both directions.', accent: 'direction' },
-    { id: 'rise-fall', name: 'Rise / Fall Auto', category: 'Rise/Fall', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Direction strategy', contract: 'CALL', description: 'A one-tick Rise or Fall template with bounded stake progression and a consecutive-loss limit.', accent: 'rise' },
+    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Digit Over 2 contract. A winning last digit is 3–9. This bot does not switch to Under.', accent: 'over' },
+    { id: 'over-three', name: 'Digit Over 3', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 3, description: 'Digit Over 3 contract. A winning last digit is 4–9.', accent: 'over' },
+    { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Digit Under 7 contract. A winning last digit is 0–6.', accent: 'over' },
+    { id: 'even-only', name: 'Even Digit', category: 'Digits', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Parity', contract: 'DIGITEVEN', description: 'Digit Even contract. Wins on an even last digit.', accent: 'parity' },
+    { id: 'odd-only', name: 'Odd Digit', category: 'Digits', market: 'Volatility 10', symbol: 'R_10', subtitle: 'Parity', contract: 'DIGITODD', description: 'Digit Odd contract. Wins on an odd last digit.', accent: 'parity' },
+    { id: 'rise-only', name: 'Rise Only', category: 'Rise/Fall', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Direction', contract: 'CALL', description: 'Rise contract only. The bot never changes this selection to Fall.', accent: 'rise' },
+    { id: 'fall-only', name: 'Fall Only', category: 'Rise/Fall', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Direction', contract: 'PUT', description: 'Fall contract only. The bot never changes this selection to Rise.', accent: 'direction' },
 ];
 
 const RANGE_OPTIONS = [
@@ -248,7 +251,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && item.id === 'over-two-recovery') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
+        const matchesCategory = category === 'All' || category === 'Recommended' || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && item.barrier === 2 && item.contract === 'DIGITOVER') || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
     const connectDeriv = async () => {
@@ -298,15 +301,15 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </form>
             </div>}
             {screen === 'bots' && <section className='tp-catalog'>
-                <div className='tp-catalog__intro'><h1>Deriv Trading Markets</h1><p>Explore live Deriv markets, follow the latest price movement and view real-time last digits from your connected account.</p></div>
+                <div className='tp-catalog__intro'><h1>Recommended Bots</h1><p>Choose a trading strategy to open its own live Deriv chart, last digits, market selector and bot controls.</p></div>
                 <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
                 <div className='tp-catalog__filters'>
                     {['Recommended','All','Digits','Rise/Fall','Higher/Lower','Touch'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕','↟','⌁'][index]}</b>{item}</button>)}
                 </div>
-                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended markets' : category === 'All' ? 'All market views' : category}</h2><p>Open a market to see its live Deriv chart and latest digits.</p></div><span>{filteredBots.length} markets</span></div>
+                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended Bots' : category === 'All' ? 'All market views' : category}</h2><p>Choose a bot to open its live chart and dedicated controls.</p></div><span>{filteredBots.length} bots</span></div>
                 <div className='tp-catalog__list'>
                     {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openMarketView(item)}>
-                        <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.id === 'over-two-recovery' ? '>2' : item.id === 'parity-ai' ? '∿' : item.id === 'only-up-down' ? '↕' : '↗'}</span>
+                        <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span>
                         <span className='tp-bot-row__copy'><b>{item.name}</b><small>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</small></span>
                         <span className='tp-bot-row__meta'><b>{item.category}</b><small>View live ↗</small></span>
                     </button>)}
@@ -315,13 +318,13 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </section>}
 
             {screen === 'detail' && <section className='tp-detail'>
-                <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.id === 'over-two-recovery' ? '>2' : bot.id === 'parity-ai' ? '∿' : '↗'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
+                <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>DERIV MARKET</b><small>{selectedMarket}</small></div></div>
                 <div className='tp-detail__ranges'>{RANGE_OPTIONS.map(option => <button key={option.value} className={range === option.value ? 'is-active' : ''} onClick={() => setRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={range} />
                 <section className='tp-settings tp-market-selector'>
                     <h2>Market</h2>
                     <label className='tp-settings__market'><span>Select a Volatility Index</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
-                    <p className='tp-settings__note'>The chart and digit strip use live Deriv market data. Historical digits are not predictions. No XML bot is loaded and no trade is placed from this screen.</p>
+                    <p className='tp-settings__note'>The chart and digit strip use live Deriv market data. Historical digits are not predictions. Trading controls will remain disabled until bot execution and account safeguards are verified.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
