@@ -29,7 +29,7 @@ const MARKETS = [
 ];
 
 const BOTS: Bot[] = [
-    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Analyzes each fresh 80-tick sample and enters Digit Over 2 when the latest digit is 3–9. Bounded multi-trade session with risk limits.', accent: 'over' },
+    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Starts with Digit Over 2 (3–9); after a settled loss, switches to Digit Under 7 (0–6). A win resets the next trade to Over 2. Bounded session with risk limits.', accent: 'over' },
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Enters Digit Under 7 when the latest digit is 0–6, with directional context and bounded session limits.', accent: 'under' },
     { id: 'over-three', name: 'Digit Over 3', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 3, description: 'Digit Over 3 contract. A winning last digit is 4–9.', accent: 'over' },
     { id: 'even-odd-reversal', name: 'Even / Odd Reversal', category: 'Digits', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Reversal parity', contract: 'DIGITEVEN', description: 'Reversal parity strategy: after an even observed last digit it selects Odd; after an odd observed digit it selects Even. It uses the live last digit as an entry condition.', accent: 'parity' },
@@ -386,6 +386,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <span>Realized P/L <b className={(nativeUpdate?.profit ?? 0) > 0 ? 'tp-pnl is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'tp-pnl is-loss' : 'tp-pnl'}>{(nativeUpdate?.profit ?? 0) > 0 ? '🏆 +' : ''}{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></span>
                         <span>Settled trades <b>{nativeUpdate?.trades ?? 0}</b></span>
                         <span>Market direction <b>{(nativeUpdate?.marketDirection || '—').toUpperCase()}</b></span>
+                        {bot.id === 'over-two' && <span>Next contract <b>{nativeUpdate?.activeContractType === 'DIGITUNDER' ? 'UNDER 7' : 'OVER 2'}</b></span>}
                         <span>Latest digit <b>{nativeUpdate?.latestDigit ?? '—'}</b></span>
                         <span>Analysis passes <b>{nativeUpdate?.analysisAttempts ?? 0}/100</b></span>
                         <span>Next stake <b>{(nativeUpdate?.nextStake ?? Number(stake)).toFixed(2)} {client?.currency || 'USD'}</b></span>
