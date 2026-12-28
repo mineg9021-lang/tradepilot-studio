@@ -372,3 +372,20 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* Screenshot-matched TradePilot bot workspace controls */
+.tp-app__balance{display:flex;flex-direction:column;gap:.25rem;align-items:flex-end;padding:.8rem 1.25rem;border:1px solid var(--tp-border);border-radius:1.1rem;background:var(--tp-panel)}
+.tp-app__balance small{font-size:1rem;color:var(--tp-muted);font-weight:750;letter-spacing:.08em}.tp-app__balance b{font-size:1.65rem;font-variant-numeric:tabular-nums;color:#fff}
+.tp-chart-ranges{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:1rem 1.8rem;background:#141821;border-bottom:1px solid var(--tp-border)}
+.tp-chart-ranges button{flex:1;min-height:4.2rem;border:0;border-radius:1rem;background:transparent;color:var(--tp-muted);font-size:1.35rem;font-weight:750;cursor:pointer}
+.tp-chart-ranges button.is-active{background:#2b204c;color:#cbb8ff}
+.tp-run-this-bot{width:100%;min-height:6.4rem;margin:1.8rem 0 1rem;border:0;border-radius:1.5rem;background:linear-gradient(105deg,#7540ef,#8544f5);color:#fff;font-size:1.8rem;font-weight:900;box-shadow:0 1rem 2.5rem #7540ef35;cursor:pointer}
+.tp-run-this-bot:disabled{opacity:.55;cursor:not-allowed}
+.tp-native-run-controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.3rem 1.5rem;margin:1rem 0 2rem;border:1px solid var(--tp-border);border-radius:1.3rem;background:#191e29}
+.tp-native-run-controls>span{font-size:1.2rem;font-weight:750;color:var(--tp-muted)}.tp-native-run-controls__animation{margin-left:auto}
+.tp-settings__note{line-height:1.55}
+@media(max-width:600px){.tp-app__header{padding:1rem 1.4rem}.tp-app__balance{padding:.65rem .8rem}.tp-app__balance b{font-size:1.3rem}.tp-chart-ranges{padding:.7rem .8rem;gap:.25rem}.tp-chart-ranges button{font-size:1.15rem;min-height:3.8rem}.tp-native-run-controls{align-items:flex-start;flex-direction:column}.tp-native-run-controls__animation{margin-left:0;width:100%}}
+
+/* Hide legacy Deriv account chrome only while the TradePilot dashboard is mounted. */
+body.tp-dashboard-active .app-header{display:none!important}
+.tp-app__auth{display:flex;align-items:center;gap:1rem}

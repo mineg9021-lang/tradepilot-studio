@@ -216,6 +216,21 @@ export default class RunPanelStore {
         } else {
             window.localStorage.removeItem('tradepilot.sessionProfitTarget');
         }
+        let activePremiumBot: any = null;
+        try {
+            activePremiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+        } catch {
+            activePremiumBot = null;
+        }
+        const stopLoss = Number(window.localStorage.getItem('tradepilot.sessionStopLoss') || 0);
+        if (activePremiumBot?.name && (!Number.isFinite(stopLoss) || stopLoss <= 0)) {
+            botNotification(localize('Please set a valid positive session stop-loss before running this TradePilot strategy.'));
+            return;
+        }
+        if (activePremiumBot?.name) {
+            window.localStorage.setItem('tradepilot.sessionNetProfit', '0');
+            window.TradePilotStopLossReached = false;
+        }
 
         // Remove a previous run's persistent success overlay. A new session must not
         // inherit a stale Congratulations card before its own target is reached.
@@ -671,6 +686,25 @@ export default class RunPanelStore {
     };
 
     onBotTradeAgain = (is_trade_again: boolean) => {
+        let premiumBot: any = null;
+        try {
+            premiumBot = JSON.parse(window.localStorage.getItem('tradepilot.activePremiumBot') || 'null');
+        } catch {
+            premiumBot = null;
+        }
+        const stopLoss = Number(window.localStorage.getItem('tradepilot.sessionStopLoss') || 0);
+        const netProfit = Number(window.localStorage.getItem('tradepilot.sessionNetProfit') || 0);
+        if (premiumBot?.name && stopLoss > 0 && Number.isFinite(netProfit) && netProfit <= -stopLoss) {
+            window.TradePilotStopLossReached = true;
+            this.root_store.journal.pushMessage(
+                `SESSION STOPPED — realized loss limit reached: ${Math.abs(netProfit).toFixed(2)} / ${stopLoss.toFixed(2)} ${this.core.client.currency || ''}. No further purchase will be started.`,
+                MessageTypes.NOTIFY,
+                'journal__item--content',
+                { profit: netProfit }
+            );
+            this.stopBot();
+            return;
+        }
         if (!is_trade_again || window.TradePilotProfitTargetReached === true) {
             this.stopBot();
         }
@@ -731,6 +765,10 @@ export default class RunPanelStore {
                         const buyPrice = Number(contract?.buy_price ?? 0);
                         const sellPrice = Number(contract?.sell_price ?? contract?.payout ?? 0);
                         const profit = Number(contract?.profit ?? (sellPrice - buyPrice));
+                        const previousNet = Number(window.localStorage.getItem('tradepilot.sessionNetProfit') || 0);
+                        if (Number.isFinite(profit) && Number.isFinite(previousNet)) {
+                            window.localStorage.setItem('tradepilot.sessionNetProfit', String(previousNet + profit));
+                        }
                         const result = profit > 0 ? 'WIN 🏆' : profit < 0 ? 'LOSS' : 'BREAKEVEN';
                         // Persist the settled XML-bot contract in the regular transaction history.
                         if (contract) this.root_store.transactions.pushTransaction(contract);
