@@ -1,0 +1,214 @@
+import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+
+export type NativeBotConfig = {
+    botId: string;
+    symbol: string;
+    contractType: 'DIGITOVER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
+    barrier?: number;
+    stake: number;
+    durationTicks: number;
+    lossMultiplier: number;
+    takeProfit: number;
+    stopLoss: number;
+    maxConsecutiveLosses: number;
+    currency: string;
+};
+
+export type NativeTradeResult = {
+    contractId: number;
+    contractType: string;
+    symbol: string;
+    stake: number;
+    profit: number;
+    status: string;
+    buyPrice: number;
+    sellPrice: number;
+    settledAt: number;
+};
+
+export type NativeBotUpdate = {
+    status: 'connecting' | 'analyzing' | 'proposing' | 'buying' | 'open' | 'settled' | 'stopped' | 'error';
+    message: string;
+    profit: number;
+    trades: number;
+    consecutiveLosses: number;
+    nextStake: number;
+    lastTrade?: NativeTradeResult;
+};
+
+type Api = {
+    send: (request: Record<string, unknown>) => Promise<any>;
+    onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
+};
+
+const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+const getLastDigit = (quote: number, symbol: string) => {
+    const pip = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+    const fixed = Number(quote).toFixed(Math.max(0, Math.min(8, pip)));
+    return Number(fixed.replace('.', '').slice(-1));
+};
+
+const getLatestQuote = async (api: Api, symbol: string) => {
+    const response = await api.send({ ticks_history: symbol, count: 1, end: 'latest', style: 'ticks' });
+    if (response?.error) throw new Error(response.error.message || 'Unable to read the latest market tick.');
+    const quote = Number(response?.history?.prices?.at?.(-1));
+    if (!Number.isFinite(quote)) throw new Error('Deriv did not return a valid market quote.');
+    return quote;
+};
+
+const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
+    let subscriptionId: string | undefined;
+    let messageSubscription: { unsubscribe: () => void } | undefined;
+    let settled = false;
+    let resolveResult: (value: any) => void = () => {};
+    let rejectResult: (reason: Error) => void = () => {};
+    const resultPromise = new Promise<any>((resolve, reject) => {
+        resolveResult = resolve;
+        rejectResult = reject;
+    });
+
+    const handle = (data: any) => {
+        if (data?.msg_type !== 'proposal_open_contract') return;
+        const contract = data.proposal_open_contract;
+        if (Number(contract?.contract_id) !== contractId) return;
+        if (contract?.subscription?.id) subscriptionId = contract.subscription.id;
+        onOpen();
+        if (contract?.is_sold || ['won', 'lost', 'sold'].includes(String(contract?.status))) {
+            settled = true;
+            resolveResult(contract);
+        }
+    };
+
+    messageSubscription = api.onMessage().subscribe(message => handle(message?.data ?? message));
+    try {
+        const response = await api.send({ proposal_open_contract: 1, contract_id: contractId, subscribe: 1 });
+        if (response?.error) throw new Error(response.error.message || 'Unable to monitor the open contract.');
+        if (response?.subscription?.id) subscriptionId = response.subscription.id;
+        handle(response);
+        if (!settled) return await resultPromise;
+        return response.proposal_open_contract;
+    } catch (error) {
+        rejectResult(error instanceof Error ? error : new Error('Contract monitoring failed.'));
+        throw error;
+    } finally {
+        messageSubscription?.unsubscribe();
+        if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
+    }
+};
+
+export class NativeDerivBotEngine {
+    private stopped = false;
+    private running = false;
+
+    stop() {
+        this.stopped = true;
+    }
+
+    async run(config: NativeBotConfig, onUpdate: (update: NativeBotUpdate) => void) {
+        if (this.running) throw new Error('This bot is already running.');
+        const api = (api_base as any)?.api as Api | undefined;
+        if (!api) throw new Error('Deriv is not connected. Connect your account and try again.');
+        this.running = true;
+        this.stopped = false;
+
+        let sessionProfit = 0;
+        let trades = 0;
+        let consecutiveLosses = 0;
+        let stake = config.stake;
+        const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
+
+        const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
+            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade });
+        };
+
+        try {
+            publish('connecting', 'Connected to Deriv. Preparing the first trade.');
+            while (!this.stopped) {
+                if (sessionProfit >= config.takeProfit) {
+                    publish('stopped', 'Session take-profit reached. No further contracts will be purchased.');
+                    break;
+                }
+                if (sessionProfit <= -config.stopLoss) {
+                    publish('stopped', 'Session stop-loss reached. No further contracts will be purchased.');
+                    break;
+                }
+                if (consecutiveLosses >= config.maxConsecutiveLosses) {
+                    publish('stopped', 'Maximum consecutive losses reached. Trading has stopped.');
+                    break;
+                }
+
+                let contractType = config.contractType;
+                publish('analyzing', 'Checking the latest Deriv market data.');
+                if (config.botId === 'even-odd-reversal') {
+                    const quote = await getLatestQuote(api, config.symbol);
+                    const lastDigit = getLastDigit(quote, config.symbol);
+                    contractType = lastDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
+                }
+                if (this.stopped) break;
+
+                publish('proposing', 'Requesting a live contract proposal from Deriv.');
+                const proposalRequest: Record<string, unknown> = {
+                    proposal: 1,
+                    amount: Number(stake.toFixed(2)),
+                    basis: 'stake',
+                    contract_type: contractType,
+                    currency: config.currency,
+                    duration: config.durationTicks,
+                    duration_unit: 't',
+                    symbol: config.symbol,
+                };
+                if (contractType === 'DIGITOVER') proposalRequest.barrier = config.barrier ?? 2;
+                const proposalResponse = await api.send(proposalRequest);
+                if (proposalResponse?.error) throw new Error(proposalResponse.error.message || 'Deriv proposal request failed.');
+                const proposal = proposalResponse?.proposal;
+                if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) {
+                    throw new Error('Deriv returned an incomplete contract proposal. No purchase was made.');
+                }
+                if (this.stopped) break;
+
+                publish('buying', 'Proposal received. Sending the contract purchase to Deriv.');
+                const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
+                if (buyResponse?.error) throw new Error(buyResponse.error.message || 'Deriv rejected the contract purchase.');
+                const contractId = Number(buyResponse?.buy?.contract_id);
+                if (!Number.isFinite(contractId)) throw new Error('Deriv did not return a valid contract ID.');
+
+                publish('open', `Contract #${contractId} is open. Waiting for Deriv settlement.`);
+                const contract = await waitForSettlement(api, contractId, () => {
+                    publish('open', `Contract #${contractId} is open on Deriv.`);
+                });
+                const profit = Number(contract?.profit);
+                if (!Number.isFinite(profit)) throw new Error('Deriv settlement did not include a valid profit value.');
+                sessionProfit += profit;
+                trades += 1;
+                if (profit < 0) {
+                    consecutiveLosses += 1;
+                    stake = Math.min(maximumStake, Number((stake * config.lossMultiplier).toFixed(2)));
+                } else {
+                    consecutiveLosses = 0;
+                    stake = config.stake;
+                }
+                const settled: NativeTradeResult = {
+                    contractId,
+                    contractType,
+                    symbol: config.symbol,
+                    stake: Number(contract?.buy_price ?? proposal.ask_price),
+                    profit,
+                    status: String(contract?.status ?? (profit >= 0 ? 'won' : 'lost')),
+                    buyPrice: Number(contract?.buy_price ?? proposal.ask_price),
+                    sellPrice: Number(contract?.sell_price ?? 0),
+                    settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
+                };
+                publish('settled', `Contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                if (sessionProfit >= config.takeProfit || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) continue;
+                await sleep(900);
+            }
+            if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
+        } catch (error) {
+            publish('error', error instanceof Error ? error.message : 'The native Deriv trading engine encountered an error.');
+            throw error;
+        } finally {
+            this.running = false;
+        }
+    }
+}
