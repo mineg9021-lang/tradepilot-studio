@@ -8,6 +8,8 @@ export type MarketAnalysis = {
     targetCount: number;
     targetShare: number;
     timingScore: number;
+    trendDirection: 'up' | 'down' | 'sideways';
+    trendStrength: number;
     decision: 'ready' | 'skip';
     reason: string;
 };
@@ -41,9 +43,15 @@ export const analyzeMarketSnapshot = (
     const targetShare = digits.length ? targetCount / digits.length : 0;
     const recent = digits.slice(-12);
     const timingScore = recent.length ? Math.round((new Set(recent).size / 10) * 100) : 0;
+    const directionSample = sample.slice(-20);
+    const directionDelta = directionSample.length > 1 ? directionSample[directionSample.length - 1] - directionSample[0] : 0;
+    const directionThreshold = Math.pow(10, -Math.max(0, Math.min(8, pipSize))) * 0.5;
+    const trendDirection: MarketAnalysis['trendDirection'] = directionDelta > directionThreshold ? 'up' : directionDelta < -directionThreshold ? 'down' : 'sideways';
+    const totalMovement = directionSample.slice(1).reduce((sum, quote, index) => sum + Math.abs(quote - directionSample[index]), 0);
+    const trendStrength = totalMovement > 0 ? Math.round(Math.min(1, Math.abs(directionDelta) / totalMovement) * 100) : 0;
     const decision = digits.length === 80 && latestDigit >= 0 ? 'ready' : 'skip';
     const reason = decision === 'ready'
         ? 'The finite 80-tick sample is complete; no percentage filter is applied.'
         : `Insufficient valid ticks: ${digits.length} of 80 received. No trade should be requested.`;
-    return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, decision, reason };
+    return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, trendDirection, trendStrength, decision, reason };
 };
