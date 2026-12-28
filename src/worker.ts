@@ -64,7 +64,7 @@ function validateCompiledXml(xml: string, strategy: Strategy): void {
   }
 
   for (const type of required) {
-    if (!new RegExp(`<block\\s+[^>]*type=["']${type}["']`).test(xml)) {
+    if (!new RegExp(`<block\s+[^>]*type=["']${type}["']`).test(xml)) {
       throw new Error(`Verified XML template is missing required block: ${type}`);
     }
   }
@@ -74,7 +74,7 @@ function validateCompiledXml(xml: string, strategy: Strategy): void {
   }
 
   for (const statement of ["TRADE_OPTIONS", "INITIALIZATION", "SUBMARKET", "BEFOREPURCHASE_STACK", "AFTERPURCHASE_STACK"]) {
-    const pattern = new RegExp(`<statement\\s+name=["']${statement}["']>`);
+    const pattern = new RegExp(`<statement\s+name=["']${statement}["']>`);
     if (!pattern.test(xml)) {
       throw new Error(`Verified XML template is missing ${statement}.`);
     }
@@ -168,7 +168,7 @@ async function handleAuth(request: Request, env: Env, url: URL): Promise<Respons
   if ((path === "/api/auth/register" || path === "/api/auth/login") && request.method === "POST") {
     const body = await request.json() as { email?: string; password?: string };
     const email = String(body.email || "").trim().toLowerCase(), password = String(body.password || "");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return authJson({ error: "Enter a valid email address." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return authJson({ error: "Enter a valid email address." }, 400);
     if (password.length < 12 || password.length > 128) return authJson({ error: "Password must be 12–128 characters." }, 400);
     if (!(await allowAuthAttempt(env, request, path))) return authJson({ error: "Too many attempts. Please wait 15 minutes and try again." }, 429);
     if (path.endsWith("/register")) {
