@@ -361,11 +361,11 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
 
-            {screen === 'history' && <section className='tp-history'><h1>History & Journal</h1><p>Recent account messages and market activity from your TradePilot journal.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
+            {screen === 'history' && <section className='tp-history'><h1>Trade history</h1><p>Recent account activity and trade updates from your Deriv session.</p>{messages.length ? messages.map((message: any, index: number) => <article key={message.unique_id || index}><span>{message.time || message.date || 'Journal'}</span><b>{String(message.message || '')}</b></article>) : <div className='tp-history__empty'>No journal activity yet.</div>}</section>}
 
             <nav className='tp-bottom-nav' aria-label='Main navigation'>
-                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Home</span></button>
-                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>Journal</span></button>
+                <button className={screen === 'bots' ? 'is-active' : ''} onClick={() => setScreen('bots')}><b>▣</b><span>Bots</span></button>
+                <button className={screen === 'history' ? 'is-active' : ''} onClick={() => setScreen('history')}><b>◴</b><span>History</span></button>
             </nav>
         </main>
     );
