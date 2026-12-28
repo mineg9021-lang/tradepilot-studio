@@ -210,6 +210,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
+    const [showScannerAnimation, setShowScannerAnimation] = useState(false);
+    const scannerTimerRef = useRef<number | null>(null);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -293,8 +295,11 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const engine = new NativeDerivBotEngine();
         engineRef.current = engine;
         setNativeUpdate(null);
+        setShowScannerAnimation(true);
+        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
+        scannerTimerRef.current = window.setTimeout(() => setShowScannerAnimation(false), 2600);
         setIsBotRunning(true);
-        setRunMessage('Connecting to the native Deriv execution engine…');
+        setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
             await engine.run({
                 botId: bot.id,
@@ -323,6 +328,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     const stopNativeBot = () => {
         engineRef.current?.stop();
+        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
+        setShowScannerAnimation(false);
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
@@ -414,17 +421,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
                 <section className='tp-native-status' aria-live='polite'>
-                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'ANALYZING…' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'RESULT' : isBotRunning ? 'BOT RUNNING' : nativeUpdate?.status === 'stopped' ? 'SESSION STOPPED' : 'READY'}</b></div>
+                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BACKGROUND SCANNER ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
+                    {showScannerAnimation && isBotRunning && <div className='tp-ai-scanner' aria-hidden='true'><span className='tp-ai-scanner__ring'/><span className='tp-ai-scanner__diamond'>◆</span><b>SCANNING LIVE MARKET</b></div>}
+                    {isBotRunning && <p className='tp-native-status__background'>Signal analysis continues in the background. A purchase is sent only after a fresh tick, valid entry digit and Deriv proposal are confirmed.</p>}
                     {runMessage && <p>{runMessage}</p>}
-                    <div className='tp-native-status__stats'>
-                        <span>Realized P/L <b className={(nativeUpdate?.profit ?? 0) > 0 ? 'tp-pnl is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'tp-pnl is-loss' : 'tp-pnl'}>{(nativeUpdate?.profit ?? 0) > 0 ? '🏆 +' : ''}{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></span>
-                        <span>Settled trades <b>{nativeUpdate?.trades ?? 0}</b></span>
-                        <span>Market direction <b>{(nativeUpdate?.marketDirection || '—').toUpperCase()}</b></span>
-                        {bot.id === 'over-two' && <span>Next contract <b>{nativeUpdate?.activeContractType === 'DIGITUNDER' ? 'UNDER 7' : 'OVER 2'}</b></span>}
-                        <span>Latest digit <b>{nativeUpdate?.latestDigit ?? '—'}</b></span>
-                        <span>Analysis passes <b>{nativeUpdate?.analysisAttempts ?? 0}/100</b></span>
-                        <span>Next stake <b>{(nativeUpdate?.nextStake ?? Number(stake)).toFixed(2)} {client?.currency || 'USD'}</b></span>
-                    </div>
                     {nativeUpdate?.lastTrade && <p className={`tp-native-status__last ${nativeUpdate.lastTrade.profit > 0 ? 'is-profit' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}`}> {nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'SETTLED'} · Contract #{nativeUpdate.lastTrade.contractId} · P/L {nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
                 </section>
                 <section className='tp-settings tp-market-selector'>
