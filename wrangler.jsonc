@@ -8,13 +8,6 @@
     "not_found_handling": "single-page-application"
   },
   "main": "src/worker.ts",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "tradepilot-auth",
-      "database_id": "05d3df27-c3de-4cf1-82c8-271fdd699840"
-    }
-  ],
   "ai": {
     "binding": "AI"
   }
