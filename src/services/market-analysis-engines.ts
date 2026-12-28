@@ -8,6 +8,7 @@ export type MarketAnalysis = {
     targetCount: number;
     targetShare: number;
     timingScore: number;
+    marketDirection: 'up' | 'down' | 'sideways';
     decision: 'ready' | 'skip';
     reason: string;
 };
@@ -18,6 +19,7 @@ const digitOf = (quote: number, pipSize: number) => {
 };
 
 /** One finite pass over the latest 80 valid ticks; no percentage threshold is used. */
+export const isOverTwoEntryDigit = (digit: number) => Number.isInteger(digit) && digit >= 3 && digit <= 9;
 export const analyzeMarketSnapshot = (
     quotes: number[],
     pipSize: number,
@@ -41,9 +43,20 @@ export const analyzeMarketSnapshot = (
     const targetShare = digits.length ? targetCount / digits.length : 0;
     const recent = digits.slice(-12);
     const timingScore = recent.length ? Math.round((new Set(recent).size / 10) * 100) : 0;
+    const recentQuotes = sample.slice(-12);
+    const trendDelta = recentQuotes.length > 1 ? recentQuotes[recentQuotes.length - 1] - recentQuotes[0] : 0;
+    const averageStep = recentQuotes.length > 1
+        ? recentQuotes.slice(1).reduce((sum, quote, index) => sum + Math.abs(quote - recentQuotes[index]), 0) / (recentQuotes.length - 1)
+        : 0;
+    const trendThreshold = averageStep * 0.35;
+    const marketDirection: MarketAnalysis['marketDirection'] = trendDelta > trendThreshold
+        ? 'up'
+        : trendDelta < -trendThreshold
+            ? 'down'
+            : 'sideways';
     const decision = digits.length === 80 && latestDigit >= 0 ? 'ready' : 'skip';
     const reason = decision === 'ready'
         ? 'The finite 80-tick sample is complete; no percentage filter is applied.'
         : `Insufficient valid ticks: ${digits.length} of 80 received. No trade should be requested.`;
-    return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, decision, reason };
+    return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, marketDirection, decision, reason };
 };

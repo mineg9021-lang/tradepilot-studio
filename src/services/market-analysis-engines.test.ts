@@ -1,4 +1,4 @@
-import { analyzeMarketSnapshot } from './market-analysis-engines';
+import { analyzeMarketSnapshot, isOverTwoEntryDigit } from './market-analysis-engines';
 
 describe('bounded background market analysis engines', () => {
     it('processes no more than the latest 80 ticks', () => {
@@ -14,6 +14,18 @@ describe('bounded background market analysis engines', () => {
         expect(result.latestDigit).toBe(3);
         expect(result.repetitionRun).toBe(23);
         expect(result.selectedDigit).toBe(3);
+    });
+
+    it('accepts only digits 3 through 9 as Over 2 entry signals', () => {
+        expect([0, 1, 2].some(isOverTwoEntryDigit)).toBe(false);
+        expect([3, 4, 5, 6, 7, 8, 9].every(isOverTwoEntryDigit)).toBe(true);
+    });
+
+    it('reports a directional bias from the recent quote sample', () => {
+        const rising = Array.from({ length: 80 }, (_, index) => 100 + index * 0.01);
+        expect(analyzeMarketSnapshot(rising, 2).marketDirection).toBe('up');
+        const falling = Array.from({ length: 80 }, (_, index) => 101 - index * 0.01);
+        expect(analyzeMarketSnapshot(falling, 2).marketDirection).toBe('down');
     });
 
     it('skips a sample that is too small to make a decision', () => {
