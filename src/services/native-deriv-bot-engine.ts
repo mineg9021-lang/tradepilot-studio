@@ -42,6 +42,25 @@ type Api = {
     onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
 };
 
+const getNativeDerivErrorMessage = (error: unknown) => {
+    if (error instanceof Error) return error.message;
+    if (typeof error === 'string' && error.trim()) return error;
+    if (error && typeof error === 'object') {
+        const value = error as any;
+        const apiError = value.error && typeof value.error === 'object' ? value.error : value;
+        const message = apiError.message || value.message;
+        const code = apiError.code || value.code;
+        if (message) return `Deriv API error${code ? ` (${code})` : ''}: ${message}`;
+        try {
+            const details = JSON.stringify(error);
+            if (details && details !== '{}') return `Deriv returned an unexpected error: ${details}`;
+        } catch {
+            // Fall through to the safe generic message.
+        }
+    }
+    return 'The native Deriv engine failed without a readable error response. Check the Deriv connection and try again.';
+};
+
 const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
 const getLastDigit = (quote: number, symbol: string) => {
@@ -225,8 +244,9 @@ export class NativeDerivBotEngine {
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
-            publish('error', error instanceof Error ? error.message : 'The native Deriv trading engine encountered an error.');
-            throw error;
+            const message = getNativeDerivErrorMessage(error);
+            publish('error', message);
+            throw new Error(message);
         } finally {
             this.running = false;
         }
