@@ -29,12 +29,8 @@ const MARKETS = [
 ];
 
 const BOTS: Bot[] = [
-    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Starts with Digit Over 2 (3–9); after a settled loss, switches to Digit Under 7 (0–6). A win resets the next trade to Over 2. Bounded session with risk limits.', accent: 'over' },
-    { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Enters Digit Under 7 when the latest digit is 0–6, with directional context and bounded session limits.', accent: 'under' },
-    { id: 'over-three', name: 'Digit Over 3', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 3, description: 'Digit Over 3 contract. A winning last digit is 4–9.', accent: 'over' },
-    { id: 'even-odd-reversal', name: 'Even / Odd Reversal', category: 'Digits', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Reversal parity', contract: 'DIGITEVEN', description: 'Reversal parity strategy: after an even observed last digit it selects Odd; after an odd observed digit it selects Even. It uses the live last digit as an entry condition.', accent: 'parity' },
-    { id: 'rise-only', name: 'Rise Only', category: 'Rise/Fall', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Direction', contract: 'CALL', description: 'Rise contract only. The bot never changes this selection to Fall.', accent: 'rise' },
-    { id: 'fall-only', name: 'Fall Only', category: 'Rise/Fall', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Direction', contract: 'PUT', description: 'Fall contract only. The bot never changes this selection to Rise.', accent: 'direction' },
+    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Trades Digit Over 2 when the latest digit is 3–9. Uses bounded analysis, session limits and the configured risk controls.', accent: 'over' },
+    { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under' },
 ];
 
 const RANGE_OPTIONS = [
@@ -215,9 +211,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
-    const [category, setCategory] = useState('Recommended');
-    const [search, setSearch] = useState('');
-    const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
+        const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
     const selectTradingAccount = (loginid: string) => {
         if (isBotRunning) return;
@@ -255,11 +249,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
         setSettingsMessage('');
     };
-    const filteredBots = BOTS.filter(item => {
-        const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'under-seven', 'over-three', 'even-odd-reversal', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
-        return matchesSearch && matchesCategory;
-    });
+    const filteredBots = BOTS;
     const connectDeriv = async (prompt?: 'registration') => {
         setDerivAuthMessage('');
         try {
@@ -350,9 +340,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
                 <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
                 <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
-                <div className='tp-intro__core'><b>TP</b></div>
-                <strong>TradePilot<span>.STUDIO</span></strong>
-                <small>Please hold on as we connect you to Deriv.</small>
+                <div className='tp-intro__core'><b>TP</b><i>◆</i></div>
+                <strong>TRADEPILOT<span>.STUDIO</span></strong>
+                <small className='tp-intro__status'>INITIALIZING DERIV ACCOUNT</small>
+                <em className='tp-intro__substatus'>SECURE CONNECTION · PLEASE WAIT</em>
             </div>}
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
@@ -404,13 +395,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
             </section>}
-            {screen === 'bots' && <section className='tp-catalog'>
-                <div className='tp-catalog__intro'><span className='tp-catalog__eyebrow'>YOUR TRADING WORKSPACE</span><h1>TradePilot</h1><p>Choose a strategy below to open its own live chart, market controls and bot settings.</p></div>
-                <div className='tp-catalog__search-row'><label className='tp-catalog__search'><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder='Search markets or strategies' /></label><button className='tp-catalog__help' onClick={() => setCategory('All')}>⌕ <span>Browse all</span></button></div>
-                <div className='tp-catalog__filters'>
-                    {['Recommended','All','Digits','Rise/Fall'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕'][index]}</b>{item}</button>)}
-                </div>
-                <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended bots' : category === 'All' ? 'All bots' : category}</h2><p>Tap any strategy to open its dedicated live trading workspace.</p></div><span>{filteredBots.length} bots</span></div>
+            {screen === 'bots' && <section className='tp-catalog tp-catalog--two-bots'>
+                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
                         <span className='tp-template-card__top'><span className={`tp-template-card__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>

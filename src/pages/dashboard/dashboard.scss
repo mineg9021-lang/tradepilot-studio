@@ -1056,3 +1056,83 @@ body.tp-dashboard-active {
 @media(prefers-reduced-motion:reduce) {
   .tp-template-card { transition:none; }
 }
+
+
+/* Persistent premium TradePilot identity and startup account-initialization screen. */
+.tp-app__brand-mark { isolation:isolate; }
+.tp-app__brand-mark:before {
+  content:'◆'; position:absolute; inset:-.55rem; display:grid; place-items:center;
+  color:#43dfff; font-size:1.15rem; opacity:.95; z-index:-1;
+  animation:tp-brand-diamond-cw 5s linear infinite;
+  filter:drop-shadow(0 0 .7rem #38dfff);
+}
+.tp-app__brand-mark:after {
+  content:'✦'; right:-.75rem; top:-.7rem; color:#ffe18a;
+  animation:tp-brand-diamond-ccw 4s linear infinite;
+}
+.tp-intro {
+  z-index:1000000; gap:1.2rem;
+  background:
+    radial-gradient(ellipse at 50% 40%,rgba(99,57,211,.3),transparent 34%),
+    radial-gradient(ellipse at 50% 55%,rgba(0,183,255,.16),transparent 48%),
+    linear-gradient(145deg,#07091b,#111034 52%,#07182c);
+}
+.tp-intro__core {
+  width:8rem; height:8rem; border:1px solid rgba(255,222,133,.9);
+  border-radius:1.8rem .6rem 1.8rem .6rem;
+  background:linear-gradient(145deg,#ffe9a0 0%,#c68c31 20%,#7649e9 52%,#087fce 100%);
+  box-shadow:0 0 2rem #ffd35b88,0 0 4.5rem #895aff88,0 0 7rem #20caff44;
+}
+.tp-intro__core b { font-size:3rem; text-shadow:0 2px 8px #1b1747; }
+.tp-intro__core i {
+  position:absolute; right:-1rem; top:-1rem; color:#55dcff; font-size:2rem;
+  font-style:normal; text-shadow:0 0 1rem #35dfff; animation:tp-brand-diamond-ccw 3s linear infinite;
+}
+.tp-intro__orbit--clockwise {
+  width:14rem;height:14rem;border-width:3px;border-top-color:#ffe08a;border-right-color:#a879ff;
+  color:#ffe08a;animation:tp-orbit-cw 2.8s linear infinite;
+}
+.tp-intro__orbit--counterclockwise {
+  width:18rem;height:18rem;border-width:2px;border-bottom-color:#39d7ff;border-left-color:#9b63ff;
+  color:#39d7ff;animation:tp-orbit-ccw 3.8s linear infinite;
+}
+.tp-intro>strong {
+  margin-top:14rem; color:#fff; font-size:clamp(2rem,6vw,3rem);
+  font-weight:1000; letter-spacing:.08em; text-shadow:0 0 1.2rem #765cff88;
+}
+.tp-intro>strong span { color:#51dfff; text-shadow:0 0 1rem #26caff; }
+.tp-intro__status {
+  margin-top:.4rem; color:#ffe18a!important; font-size:clamp(1rem,3vw,1.35rem)!important;
+  font-weight:1000!important; letter-spacing:.22em!important;
+  text-align:center; text-shadow:0 0 1rem #ffcb4f66;
+}
+.tp-intro__substatus {
+  color:#b8c8f2; font-size:.82rem; font-style:normal; font-weight:800; letter-spacing:.2em;
+}
+.tp-catalog--two-bots { padding-top:1.2rem; }
+.tp-catalog__section-head--premium {
+  align-items:center; padding:1.5rem; margin-bottom:1.4rem;
+  border:1px solid rgba(246,201,93,.35); border-radius:1.1rem;
+  background:linear-gradient(110deg,rgba(91,59,153,.2),rgba(7,30,54,.5));
+}
+.tp-catalog__section-head--premium h2 {
+  margin:.45rem 0; color:#fff; font-size:clamp(1.5rem,4vw,2.1rem);
+  font-weight:1000; letter-spacing:.08em;
+}
+.tp-catalog__section-head--premium>span {
+  color:#ffe39a; border:1px solid rgba(246,201,93,.65);
+  background:linear-gradient(110deg,rgba(246,201,93,.16),rgba(126,83,255,.18));
+  font-weight:1000; letter-spacing:.12em;
+}
+.tp-catalog--two-bots .tp-bot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tp-catalog--two-bots .tp-template-card { min-height:23rem; }
+@keyframes tp-brand-diamond-cw { to { transform:rotate(360deg); } }
+@keyframes tp-brand-diamond-ccw { to { transform:rotate(-360deg); } }
+@media(max-width:640px) {
+  .tp-catalog--two-bots .tp-bot-grid { grid-template-columns:1fr; }
+  .tp-intro>strong { margin-top:13rem; }
+  .tp-intro__status { letter-spacing:.12em!important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .tp-app__brand-mark:before,.tp-app__brand-mark:after,.tp-intro__core i { animation:none; }
+}
