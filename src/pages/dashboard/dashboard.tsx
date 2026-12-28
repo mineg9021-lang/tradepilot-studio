@@ -186,6 +186,49 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client, journal } = useStore();
+
+    // Keep the displayed account balance synchronized with Deriv's live balance stream.
+    useEffect(() => {
+        if (!client?.is_logged_in) return undefined;
+        const api = (api_base as any)?.api;
+        if (!api?.send) return undefined;
+        let disposed = false;
+        let subscriptionId: string | null = null;
+        const updateBalance = (message: any) => {
+            let data = message?.data ?? message;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch { return; }
+            }
+            if (data?.msg_type !== 'balance' || typeof data?.balance?.balance !== 'number') return;
+            client.setBalance(String(data.balance.balance));
+            if (data.balance.currency) client.setCurrency(data.balance.currency);
+        };
+        const listener = api.onMessage?.()?.subscribe?.(updateBalance);
+        const subscribe = async () => {
+            try {
+                const response = await api.send({ balance: 1, subscribe: 1 });
+                if (disposed) {
+                    const lateId = response?.subscription?.id;
+                    if (lateId) await api.send({ forget: lateId }).catch(() => undefined);
+                    return;
+                }
+                if (response?.error) throw new Error(response.error.message || 'Deriv balance subscription failed.');
+                if (typeof response?.balance?.balance === 'number') {
+                    client.setBalance(String(response.balance.balance));
+                    if (response.balance.currency) client.setCurrency(response.balance.currency);
+                }
+                subscriptionId = response?.subscription?.id ?? null;
+            } catch (error) {
+                console.warn('[TradePilot] Live Deriv balance unavailable:', error);
+            }
+        };
+        void subscribe();
+        return () => {
+            disposed = true;
+            listener?.unsubscribe?.();
+            if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
+        };
+    }, [client, client?.is_logged_in]);
     const [screen, setScreen] = useState<Screen>('bots');
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
