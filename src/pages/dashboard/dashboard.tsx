@@ -244,6 +244,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [sessionStopLoss, setSessionStopLoss] = useState('5');
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
+    const [runMessage, setRunMessage] = useState('');
+    const [isSubmittingTrade, setIsSubmittingTrade] = useState(false);
     const [category, setCategory] = useState('Recommended');
     const [search, setSearch] = useState('');
     const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
@@ -262,6 +264,54 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             setSettingsMessage('Saved settings could not be read. Defaults are shown.');
         }
     }, [bot.id]);
+    const runBotOnce = async () => {
+        setRunMessage('');
+        if (!client?.is_logged_in) {
+            setRunMessage('Connect your Deriv account using the Log in button before placing a trade.');
+            return;
+        }
+        const api = (api_base as any)?.api;
+        if (!api?.send) {
+            setRunMessage('Deriv connection is not ready. Reconnect and try again.');
+            return;
+        }
+        const amount = Number(stake);
+        const duration = Number(durationTicks);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1000 || !Number.isInteger(duration) || duration < 1 || duration > 10) {
+            setRunMessage('Check the stake and duration settings before running this strategy.');
+            return;
+        }
+        const isVirtual = (client as any).is_virtual === true;
+        if (!isVirtual && !window.confirm(`You are connected to a real Deriv account. Place one ${bot.name} contract on ${selectedMarket} for ${client.currency || 'USD'} ${amount.toFixed(2)}?`)) return;
+        setIsSubmittingTrade(true);
+        try {
+            const proposalRequest: Record<string, any> = {
+                proposal: 1,
+                amount,
+                basis: 'stake',
+                contract_type: bot.contract,
+                currency: client.currency || 'USD',
+                duration,
+                duration_unit: 't',
+                symbol: selectedMarket,
+            };
+            if (bot.barrier !== undefined) proposalRequest.barrier = String(bot.barrier);
+            const proposalResponse = await api.send(proposalRequest);
+            if (proposalResponse?.error) throw new Error(proposalResponse.error.message || 'Deriv could not price this contract.');
+            const proposal = proposalResponse?.proposal;
+            if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) throw new Error('Deriv did not return a valid contract proposal.');
+            const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
+            if (buyResponse?.error) throw new Error(buyResponse.error.message || 'Deriv rejected the purchase request.');
+            const contractId = buyResponse?.buy?.contract_id;
+            if (!contractId) throw new Error('Deriv did not confirm a contract ID. Check your Deriv statement before retrying.');
+            setRunMessage(`Trade placed successfully. Contract #${contractId} · ${bot.name} · ${selectedMarket}.`);
+        } catch (error) {
+            setRunMessage(error instanceof Error ? error.message : 'Unable to place the Deriv contract.');
+        } finally {
+            setIsSubmittingTrade(false);
+        }
+    };
+
     const saveBotSettings = () => {
         const stakeValue = Number(stake);
         const durationValue = Number(durationTicks);
@@ -355,8 +405,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label>Session stop-loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
                     </div>
                     <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save bot settings</button>
+                    <button type='button' className='tp-run-button' onClick={() => void runBotOnce()} disabled={isSubmittingTrade || !client?.is_logged_in}>{isSubmittingTrade ? 'Sending to Deriv…' : (client as any)?.is_virtual ? 'Run one contract on demo' : 'Run one contract'}</button>
+                    {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
                     {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
-                    <p className='tp-settings__note'>Live chart and tick data are read from Deriv. Settings are validated and saved for this bot. The Run control is not enabled yet; saving settings does not place a trade or start automation.</p>
+                    <p className='tp-settings__note'>Run places one real Deriv contract using the selected strategy, market, stake and tick duration. It does not yet repeat automatically, apply the loss multiplier, or enforce session profit/loss limits. Use a demo account first; real-account purchases require confirmation.</p>
                 </section>
                 <section className='tp-how'><h2>Live market information</h2><p>{bot.description}</p><p>Switch between the 13 Volatility Indices above to view their own live price history and tick updates. Your Deriv account balance is displayed in the header when connected.</p></section>
             </section>}
