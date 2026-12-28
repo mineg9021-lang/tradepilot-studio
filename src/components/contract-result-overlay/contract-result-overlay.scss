@@ -63,3 +63,8 @@
         }
     }
 }
+
+
+.db-contract-card__result-amount{display:block;margin-top:1.1rem;font-size:clamp(1.8rem,3vw,2.8rem);font-weight:900;letter-spacing:-.035em;font-variant-numeric:tabular-nums;text-align:center}
+.db-contract-card__result--won .db-contract-card__result-amount{color:var(--text-profit-success,#087b45)}
+.db-contract-card__result--lost .db-contract-card__result-amount{color:var(--text-loss-danger,#c62828)}
