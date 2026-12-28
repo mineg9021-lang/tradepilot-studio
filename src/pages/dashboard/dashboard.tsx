@@ -29,7 +29,8 @@ const MARKETS = [
 ];
 
 const BOTS: Bot[] = [
-    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Digit Over 2 contract. A winning last digit is 3–9. This bot does not switch to Under.', accent: 'over' },
+    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Targets last digits 3–9. Trades only when at least 75% of the latest 80 valid ticks are above 2; otherwise it skips the session. Under contracts are blocked.', accent: 'over' },
+    { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Targets last digits 0–6. Trades only when at least 75% of the latest 80 valid ticks are below 7; otherwise it skips the session.', accent: 'under' },
     { id: 'over-three', name: 'Digit Over 3', category: 'Digits', market: 'Volatility 100', symbol: 'R_100', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 3, description: 'Digit Over 3 contract. A winning last digit is 4–9.', accent: 'over' },
     { id: 'even-odd-reversal', name: 'Even / Odd Reversal', category: 'Digits', market: 'Volatility 50', symbol: 'R_50', subtitle: 'Reversal parity', contract: 'DIGITEVEN', description: 'Reversal parity strategy: after an even observed last digit it selects Odd; after an odd observed digit it selects Even. It uses the live last digit as an entry condition.', accent: 'parity' },
     { id: 'rise-only', name: 'Rise Only', category: 'Rise/Fall', market: 'Volatility 25', symbol: 'R_25', subtitle: 'Direction', contract: 'CALL', description: 'Rise contract only. The bot never changes this selection to Fall.', accent: 'rise' },
@@ -255,7 +256,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     const filteredBots = BOTS.filter(item => {
         const matchesSearch = `${item.name} ${item.category} ${item.market}`.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'over-three', 'even-odd-reversal', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
+        const matchesCategory = category === 'All' || (category === 'Recommended' && ['over-two', 'under-seven', 'over-three', 'even-odd-reversal', 'rise-only'].includes(item.id)) || (category === 'Digits' && item.category === 'Digits') || (category === 'Higher/Lower' && ['DIGITOVER', 'DIGITUNDER'].includes(item.contract)) || (category === 'Rise/Fall' && item.category === 'Rise/Fall');
         return matchesSearch && matchesCategory;
     });
     const connectDeriv = async (prompt?: 'registration') => {
@@ -293,7 +294,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             !Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10 ? 'Duration must be 1–10 ticks.' :
             !Number.isFinite(targetValue) || targetValue <= 0 || targetValue > 100000 ? 'Take profit must be greater than zero.' :
             !Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000 ? 'Stop loss must be greater than zero.' :
-            !['DIGITOVER', 'DIGITEVEN', 'DIGITODD', 'CALL', 'PUT'].includes(bot.contract) ? 'This strategy contract is not supported by the native execution engine.' : '';
+            !['DIGITOVER', 'DIGITUNDER', 'DIGITEVEN', 'DIGITODD', 'CALL', 'PUT'].includes(bot.contract) ? 'This strategy contract is not supported by the native execution engine.' : '';
         if (validationError) {
             setRunMessage(validationError);
             return;
@@ -307,7 +308,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             await engine.run({
                 botId: bot.id,
                 symbol: selectedMarket,
-                contractType: bot.contract as 'DIGITOVER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT',
+                contractType: bot.contract as 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT',
                 barrier: bot.barrier,
                 stake: baseStake,
                 durationTicks: durationValue,
