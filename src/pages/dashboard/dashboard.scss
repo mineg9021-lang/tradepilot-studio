@@ -510,3 +510,31 @@ body.tp-dashboard-active .app-header{display:none!important}
 .tp-pnl.is-profit,.tp-native-status__last.is-profit { color:#35d58a !important; }
 .tp-pnl.is-loss,.tp-native-status__last.is-loss { color:#ff625f !important; }
 .tp-native-status__last { font-weight:850; }
+
+
+/* Homepage bot templates: real strategy cards, with no fabricated performance claims. */
+.tp-bot-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.6rem; padding:0 2.8rem 3rem; }
+.tp-template-card { min-width:0; min-height:25rem; display:flex; flex-direction:column; align-items:stretch; gap:1.2rem; padding:1.8rem; border:1px solid #343044; border-radius:1.8rem; background:linear-gradient(155deg,#222331 0%,#191d27 72%); color:var(--tp-text); text-align:left; cursor:pointer; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.tp-template-card:hover,.tp-template-card:focus-visible { transform:translateY(-2px); border-color:#9875ef; box-shadow:0 1rem 2.5rem #08080d66; outline:none; }
+.tp-template-card__top { display:flex; align-items:center; gap:1rem; }
+.tp-template-card__icon { width:5.4rem; height:5.4rem; flex:0 0 auto; display:grid; place-items:center; border-radius:1.4rem; background:#2b2244; color:#d0baff; font-size:2.2rem; font-weight:950; }
+.tp-template-card__type { color:#c5b4ee; font-size:1.15rem; font-weight:850; letter-spacing:.045em; text-transform:uppercase; }
+.tp-template-card__arrow { margin-left:auto; color:#bba1ff; font-size:1.9rem; }
+.tp-template-card__name { display:block; font-size:1.9rem; line-height:1.2; font-weight:900; letter-spacing:-.035em; }
+.tp-template-card__market { color:#d6d8e2; font-size:1.3rem; font-weight:750; }
+.tp-template-card__market b { color:#9fa6b7; font-weight:650; }
+.tp-template-card__description { display:-webkit-box; min-height:4.8rem; overflow:hidden; color:var(--tp-muted); font-size:1.25rem; line-height:1.5; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+.tp-template-card__footer { display:flex; align-items:flex-end; justify-content:space-between; gap:.8rem; margin-top:auto; padding-top:1.2rem; border-top:1px solid #343342; }
+.tp-template-card__footer>span:first-child { display:flex; flex-direction:column; gap:.25rem; }
+.tp-template-card__footer>span:first-child b { color:#e8ddff; font-size:1.15rem; }
+.tp-template-card__footer>span:first-child small { color:#8991a2; font-size:1.05rem; }
+.tp-template-card__open { display:flex; align-items:center; gap:.6rem; color:#d0baff; font-size:1.2rem; font-weight:850; }
+.tp-template-card__open b { font-size:1.7rem; }
+@media(max-width:620px) {
+ .tp-bot-grid { grid-template-columns:minmax(0,1fr); gap:1.1rem; padding:0 1.6rem 2.5rem; }
+ .tp-template-card { min-height:22rem; padding:1.6rem; }
+ .tp-template-card__name { font-size:1.8rem; }
+}
+@media(min-width:900px) {
+ .tp-bot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

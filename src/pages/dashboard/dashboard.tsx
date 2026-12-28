@@ -362,13 +362,15 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     {['Recommended','All','Digits','Rise/Fall'].map((item, index) => <button key={item} className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}><b>{['☆','▦','#','↕'][index]}</b>{item}</button>)}
                 </div>
                 <div className='tp-catalog__section-head'><div><h2>{category === 'Recommended' ? 'Recommended bots' : category === 'All' ? 'All bots' : category}</h2><p>Tap any strategy to open its dedicated live trading workspace.</p></div><span>{filteredBots.length} bots</span></div>
-                <div className='tp-catalog__list'>
-                    {filteredBots.map(item => <button className='tp-bot-row' key={item.id} onClick={() => openMarketView(item)}>
-                        <span className={`tp-bot-row__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span>
-                        <span className='tp-bot-row__copy'><b>{item.name}</b><small>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</small></span>
-                        <span className='tp-bot-row__meta'><b>{item.category}</b><small>View live ↗</small></span>
+                <div className='tp-bot-grid'>
+                    {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
+                        <span className='tp-template-card__top'><span className={`tp-template-card__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
+                        <span className='tp-template-card__name'>{item.name}</span>
+                        <span className='tp-template-card__market'>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market} <b>· {item.symbol}</b></span>
+                        <span className='tp-template-card__description'>{item.description}</span>
+                        <span className='tp-template-card__footer'><span><b>{item.contract}</b><small>Contract type</small></span><span className='tp-template-card__open'>Open live workspace <b>→</b></span></span>
                     </button>)}
-                    {!filteredBots.length && <div className='tp-catalog__empty'>No matching market views. Try another category or search term.</div>}
+                    {!filteredBots.length && <div className='tp-catalog__empty'>No matching bot templates. Try another category or search term.</div>}
                 </div>
             </section>}
 
