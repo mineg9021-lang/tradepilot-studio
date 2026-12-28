@@ -191,6 +191,10 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
 
 const DashboardComponent = observer(({ handleTabChange }: Props) => {
     const { client, load_modal, run_panel } = useStore();
+    useEffect(() => {
+        document.body.classList.add('tp-dashboard-active');
+        return () => document.body.classList.remove('tp-dashboard-active');
+    }, []);
 
     const [screen, setScreen] = useState<Screen>('bots');
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
