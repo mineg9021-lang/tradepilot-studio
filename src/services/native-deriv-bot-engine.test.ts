@@ -5,6 +5,9 @@ jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { NativeDerivBotEngine, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
 
+// The engine deliberately waits through a five-second signal revalidation window.
+jest.setTimeout(20000);
+
 const symbols = ['R_10', 'R_25', 'R_50', 'R_75', 'R_100', '1HZ10V', '1HZ15V', '1HZ25V', '1HZ30V', '1HZ50V', '1HZ75V', '1HZ90V', '1HZ100V'];
 
 const config = (overrides: Partial<NativeBotConfig> = {}): NativeBotConfig => ({
@@ -148,13 +151,11 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('reports a real Deriv purchase rejection instead of claiming success', async () => {
-        jest.useFakeTimers();
         const { send } = installDerivMock({ buyError: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
         await flushMicrotasks();
-        await jest.advanceTimersByTimeAsync(5000);
         await expect(run).rejects.toThrow(/Insufficient balance/);
         expect(send.mock.calls.some(([request]) => request.buy)).toBe(true);
         expect(updates.some(update => update.status === 'error')).toBe(true);
