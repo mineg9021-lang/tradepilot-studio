@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
-import { validateDigitSignal, type IntelligenceReport } from '@/services/background-digit-intelligence';
+import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
     botId: string;
@@ -244,7 +244,7 @@ export class NativeDerivBotEngine {
                     break;
                 }
                 // Rank only validated signals; prefer target distribution, then timing diversity.
-                const selected = eligible.sort((a, b) => b.validation.rankScore - a.validation.rankScore)[0];
+                const selected = marketRankingEngine(eligible)[0];
                 activeSymbol = selected.symbol;
                 const snapshot = selected;
                 const analysis = snapshot.analysis;
@@ -275,7 +275,7 @@ export class NativeDerivBotEngine {
                     : config.contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
                     : config.contractType === 'DIGITODD' ? freshDigit >= 0 && freshDigit % 2 === 1
                     : true;
-                if (!fresh.validation.accepted || !freshDigitMatches || fresh.validation.signalKey === snapshot.validation.signalKey) {
+                if (!executionReadinessEngine(fresh.validation) || !freshDigitMatches || fresh.validation.signalKey === snapshot.validation.signalKey) {
                     publish('stopped', `NO VALID SIGNAL · Final 5-second recheck failed on ${activeSymbol}. No purchase request was sent.`);
                     break;
                 }
