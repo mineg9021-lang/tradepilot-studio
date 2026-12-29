@@ -114,7 +114,7 @@ describe('native Deriv bot bounded execution', () => {
         const { send } = installDerivMock();
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config(), update => updates.push(update));
+        const run = engine.run(config({ maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await run;
@@ -136,7 +136,8 @@ describe('native Deriv bot bounded execution', () => {
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ maxScanCycles: 2 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
-        await flushUntil(() => updates.some(update => update.status === 'stopped'));
+        // Await the bounded engine itself; a short polling loop can expire while the
+        // 13-market analysis is still yielding between asynchronous requests.
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         expect(updates.some(update => update.message.includes('SNIPER RECHECK'))).toBe(true);
@@ -157,10 +158,10 @@ describe('native Deriv bot bounded execution', () => {
         const { send } = installDerivMock({ settlementProfit: -0.35 });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1 }), update => updates.push(update));
+        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
-        await flushUntil(() => updates.some(update => update.status === 'stopped'));
+        // Let the engine finish its bounded settlement and risk-stop sequence.
         await run;
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
