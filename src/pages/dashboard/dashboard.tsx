@@ -368,7 +368,9 @@ const DashboardComponent = observer((props: Props) => {
         setTradeHistory([]);
         setFloatingResult(null);
         setIsBotRunning(true);
-        setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
+        setRunMessage(bot.id === 'digit-matches'
+            ? 'Digit Matches is starting a bounded target-selection pass. A fresh digit will be sent to Deriv for a one-tick demo contract after quote and risk checks.'
+            : 'Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
             await engine.run({
                 botId: bot.id,
@@ -467,7 +469,7 @@ const DashboardComponent = observer((props: Props) => {
             </header>
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
                 <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
-                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : bot.id === 'digit-matches' ? 'DIGIT MATCHES EXECUTION' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
@@ -545,7 +547,7 @@ const DashboardComponent = observer((props: Props) => {
                 <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
                     <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
                     <div className='tp-flash-dashboard__stats'>
-                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
+                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, (bot.id === 'digit-matches' ? 5 : 20) - (nativeUpdate?.trades || 0))} / {bot.id === 'digit-matches' ? 5 : 20}</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
                         <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
                         <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
