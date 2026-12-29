@@ -159,7 +159,6 @@ describe('native Deriv bot bounded execution', () => {
         const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
-        await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
