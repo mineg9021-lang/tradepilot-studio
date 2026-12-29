@@ -416,6 +416,21 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </div>
             </section>}
 
+
+            {screen === 'bots' && <section className='tp-intelligence'>
+                <div className='tp-intelligence__heading'>
+                    <span className='tp-catalog__eyebrow'>TRADEPILOT INTELLIGENCE</span>
+                    <h2>AI MARKET ANALYSIS ENGINE</h2>
+                    <p>Live-market analysis tools used by the trading engine before it requests a Deriv contract.</p>
+                </div>
+                <div className='tp-intelligence__grid'>
+                    <article><span className='tp-intelligence__icon'>◈</span><b>MARKET SNAPSHOT</b><strong>80 TICKS</strong><small>Reads a fresh bounded sample from the selected Deriv market.</small></article>
+                    <article><span className='tp-intelligence__icon'>◇</span><b>DIGIT RECOGNITION</b><strong>0–9</strong><small>Identifies the latest tick digit and checks the selected contract entry rule.</small></article>
+                    <article><span className='tp-intelligence__icon'>⌁</span><b>MARKET DIRECTION</b><strong>UP · DOWN · SIDEWAYS</strong><small>Evaluates short-term price direction from the market snapshot.</small></article>
+                    <article><span className='tp-intelligence__icon'>✧</span><b>FRESH-SIGNAL GATE</b><strong>VALIDATE FIRST</strong><small>Rejects stale or invalid signals before a live proposal is requested.</small></article>
+                </div>
+            </section>}
+
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
