@@ -34,6 +34,7 @@ export type NativeBotUpdate = {
     message: string;
     profit: number;
     trades: number;
+    wins: number;
     consecutiveLosses: number;
     nextStake: number;
     lastTrade?: NativeTradeResult;
@@ -156,6 +157,7 @@ export class NativeDerivBotEngine {
 
         let sessionProfit = 0;
         let trades = 0;
+        let wins = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
         // Over 2 is the default leg; after a settled loss, alternate to Under 7.
@@ -170,7 +172,7 @@ export class NativeDerivBotEngine {
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
         };
 
         // Each session is finite: at most 30 complete 13-market scan passes.
@@ -287,6 +289,7 @@ export class NativeDerivBotEngine {
                 if (!Number.isFinite(profit)) throw new Error('Deriv settlement did not include a valid profit value.');
                 sessionProfit += profit;
                 trades += 1;
+                if (profit > 0) wins += 1;
                 if (profit < 0) {
                     consecutiveLosses += 1;
                     stake = Math.min(maximumStake, Number((stake * config.lossMultiplier).toFixed(2)));
