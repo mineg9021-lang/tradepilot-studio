@@ -356,7 +356,6 @@ export class NativeDerivBotEngine {
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 NativeDerivBotEngine.lastScanAt = Date.now();
-                await new Promise(resolve => window.setTimeout(resolve, 250));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
