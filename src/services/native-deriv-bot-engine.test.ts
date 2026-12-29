@@ -34,17 +34,22 @@ const flushMicrotasks = async () => {
 const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number } = {}) => {
     let listener: ((message: any) => void) | null = null;
     const historyCalls = new Map<string, number>();
+    const historyData = new Map<string, { prices: number[]; times: number[] }>();
     const send = jest.fn(async (request: Record<string, any>) => {
         if (request.ticks_history) {
             const symbol = String(request.ticks_history);
             const count = (historyCalls.get(symbol) || 0) + 1;
             historyCalls.set(symbol, count);
+            const previous = historyData.get(symbol);
+            if (count > 1 && options.sameFreshTick && previous) return { history: previous };
             const prices = Array.from({ length: 80 }, (_, index) => 100 + (index % 10) / 100);
-            if (count > 1 && !options.sameFreshTick) prices[prices.length - 1] = 100.08;
+            if (count > 1) prices[prices.length - 1] = 100.08;
             const now = Math.floor(Date.now() / 1000);
             const times = Array.from({ length: 80 }, (_, index) => now - 79 + index);
-            if (count > 1 && !options.sameFreshTick) times[times.length - 1] = now + 1;
-            return { history: { prices, times } };
+            if (count > 1) times[times.length - 1] = now + 1;
+            const history = { prices, times };
+            if (count === 1) historyData.set(symbol, history);
+            return { history };
         }
         if (request.proposal) return { proposal: { id: 'proposal-1', ask_price: request.amount } };
         if (request.buy) return options.buyError
@@ -86,14 +91,12 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('waits for the five-second revalidation, then purchases once and records Deriv settlement', async () => {
-        jest.useFakeTimers();
         const { send } = installDerivMock();
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
         await flushMicrotasks();
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
-        await jest.advanceTimersByTimeAsync(5000);
         await run;
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBeGreaterThanOrEqual(14);
         expect(send.mock.calls.filter(([request]) => request.proposal).length).toBe(1);
