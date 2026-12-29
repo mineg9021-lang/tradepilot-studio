@@ -1718,3 +1718,21 @@ body.tp-dashboard-active {
 @keyframes tp-row-win{50%{background:rgba(37,193,137,.12)}}
 @keyframes tp-row-loss{50%{background:rgba(255,91,112,.12)}}
 @media(max-width:620px){.tp-trade-board__head{align-items:flex-start;flex-direction:column}.tp-trade-board__status{text-align:left}.tp-trade-board__table th,.tp-trade-board__table td{padding:.9rem .75rem}.tp-trade-board__table th{font-size:.78rem}.tp-trade-board__spot{font-size:.95rem}.tp-trade-board__money,.tp-trade-board__pnl{font-size:.9rem}.tp-trade-board__footer{flex-direction:column}.tp-result-float{right:1rem;bottom:6rem}}
+
+
+/* Soft off-white theme presets and clockwise/counter-clockwise AI activity. */
+.tp-app{background:var(--tp-bg);color:var(--tp-text);transition:background .25s ease,color .25s ease}
+.tp-app__header,.tp-design4-sidebar,.tp-settings,.tp-detail__topline,.tp-catalog__section-head{background:var(--tp-panel);border-color:var(--tp-border);color:var(--tp-text)}
+.tp-settings__grid input,.tp-settings__market select,.tp-settings__readout,.tp-catalog__search,.tp-catalog__filters button{background:var(--tp-panel-2);border-color:var(--tp-border);color:var(--tp-text)}
+.tp-theme-cycle{display:flex;align-items:center;gap:.6rem;min-height:3.7rem;padding:.4rem .8rem;border:1px solid var(--tp-border);border-radius:999px;background:var(--tp-panel-2);color:var(--tp-text);font-weight:850;cursor:pointer;flex:0 0 auto}
+.tp-theme-cycle>span{font-size:1.5rem;color:var(--tp-violet);text-shadow:0 0 1rem var(--tp-violet)}
+.tp-ai-visualizer{position:relative;display:flex;align-items:center;gap:1.5rem;min-height:9rem;margin:1.4rem auto;padding:1.3rem 1.8rem;width:min(92rem,calc(100% - 2.8rem));overflow:hidden;border:1px solid rgba(128,111,220,.25);border-radius:1.5rem;background:linear-gradient(110deg,rgba(110,78,220,.13),rgba(40,177,191,.1),rgba(225,92,159,.1));box-shadow:0 .8rem 2.5rem rgba(73,67,125,.12)}
+.tp-ai-visualizer__orbit{position:relative;display:grid;place-items:center;flex:0 0 7rem;width:7rem;height:7rem;border:2px solid transparent;border-radius:50%;background:linear-gradient(var(--tp-panel),var(--tp-panel)) padding-box,conic-gradient(#ff7b9b,#ffd166,#62e4c0,#67b8ff,#b48aff,#ff7b9b) border-box;animation:tp-ai-spin 3.4s linear infinite}
+.tp-ai-visualizer__orbit--ccw{position:absolute;left:2.1rem;width:5.8rem;height:5.8rem;animation:tp-ai-spin-reverse 2.5s linear infinite;border-width:1px}
+.tp-ai-visualizer__orbit i{position:absolute;top:-.35rem;left:50%;width:.8rem;height:.8rem;border-radius:50%;background:#ff789c;box-shadow:0 0 1rem #ff789c}
+.tp-ai-visualizer__orbit i:nth-child(2){top:50%;left:auto;right:-.35rem;background:#ffd166}.tp-ai-visualizer__orbit i:nth-child(3){top:auto;bottom:-.35rem;background:#60dfc0}.tp-ai-visualizer__orbit i:nth-child(4){top:50%;left:-.35rem;background:#7bbcff}
+.tp-ai-visualizer__core{position:absolute;left:3.1rem;display:grid;place-items:center;width:4.7rem;height:4.7rem;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff,#a58aff 42%,#5344a9);color:#fff;box-shadow:0 0 2rem #9475ff88}
+.tp-ai-visualizer__copy{display:flex;flex-direction:column;gap:.4rem;min-width:0;margin-left:1rem}.tp-ai-visualizer__copy strong{color:var(--tp-text);font-size:1.1rem;font-weight:1000;letter-spacing:.1em}.tp-ai-visualizer__copy small{color:var(--tp-muted);font-size:.9rem;line-height:1.45}
+.tp-ai-visualizer.is-validating{border-color:#4fcba5;box-shadow:0 0 2rem rgba(79,203,165,.18)}.tp-ai-visualizer.is-validating .tp-ai-visualizer__core{background:radial-gradient(circle at 30% 25%,#fff,#54d8ad 42%,#157f78)}
+@keyframes tp-ai-spin{to{transform:rotate(360deg)}}@keyframes tp-ai-spin-reverse{to{transform:rotate(-360deg)}}
+@media(max-width:620px){.tp-app__header{padding:.8rem 1rem;gap:.6rem}.tp-theme-cycle{min-height:3.2rem;padding:.3rem .5rem}.tp-theme-cycle small{max-width:4rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tp-app__brand b{font-size:1.5rem}.tp-ai-visualizer{min-height:7.5rem;padding:1rem}.tp-ai-visualizer__orbit{flex-basis:5.6rem;width:5.6rem;height:5.6rem}.tp-ai-visualizer__orbit--ccw{left:1.65rem;width:4.6rem;height:4.6rem}.tp-ai-visualizer__core{left:2.5rem;width:3.7rem;height:3.7rem}.tp-ai-visualizer__copy strong{font-size:.85rem}.tp-ai-visualizer__copy small{font-size:.76rem}}
