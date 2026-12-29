@@ -360,9 +360,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'bots' && <section className='tp-overview'>
                 <div className='tp-overview__welcome'>
                     <div>
-                        <span className='tp-overview__eyebrow'>TRADEPILOT · LIVE WORKSPACE</span>
-                        <h1>Trade with a clearer view.</h1>
-                        <p>Monitor Deriv markets, choose a strategy and manage each trading session from one workspace.</p>
+                        <span className='tp-overview__eyebrow'>✦ THE PREMIUM DERIV TRADING EXPERIENCE</span>
+                        <h1>TradePilot <em>Studio</em></h1>
+                        <p>Two focused digit strategies. Live Deriv markets. Signal-led execution with risk controls built into every session.</p>
                     </div>
                     <div className='tp-overview__connection'>
                         <span className={client?.is_logged_in ? 'is-connected' : ''}><i />{client?.is_logged_in ? 'DERIV CONNECTED' : 'ACCOUNT NOT CONNECTED'}</span>
@@ -397,23 +397,37 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label><span>Market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
                     </div>
                     <div className='tp-overview__range'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                    <LiveMarket symbol={selectedMarket} range={chartRange} />
+                    <div className='tp-home-market-layout'>
+                        <div className='tp-home-market-layout__chart'><LiveMarket symbol={selectedMarket} range={chartRange} /></div>
+                        <aside className='tp-home-ai-panel'>
+                            <span className='tp-home-ai-panel__crown'>✦</span>
+                            <span className='tp-home-ai-panel__eyebrow'>TRADEPILOT INTELLIGENCE</span>
+                            <div className={isBotRunning ? 'tp-home-ai-panel__core is-active' : 'tp-home-ai-panel__core'}><i>◆</i></div>
+                            <b>{isBotRunning ? 'SCANNER ACTIVE' : 'SIGNAL ENGINE READY'}</b>
+                            <p>{isBotRunning ? 'Market analysis is continuing in the background.' : 'Launch a strategy to begin live tick analysis. No purchase is made until its entry signal is validated.'}</p>
+                            <span className='tp-home-ai-panel__state'><i />{client?.is_logged_in ? 'DERIV FEED CONNECTED' : 'CONNECT DERIV TO BEGIN'}</span>
+                        </aside>
+                    </div>
                     <div className='tp-overview__market-foot'><span>Selected instrument: <b>{MARKETS.find(market => market.symbol === selectedMarket)?.name || selectedMarket}</b></span><button type='button' onClick={() => openMarketView(BOTS[0])}>Open trading workspace <b>→</b></button></div>
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
             </section>}
-            {screen === 'bots' && <section className='tp-catalog tp-catalog--two-bots'>
-                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
-                <div className='tp-bot-grid'>
-                    {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
-                        <span className='tp-template-card__top'><span className={`tp-template-card__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
+            {screen === 'bots' && <section className='tp-catalog tp-catalog--two-bots tp-temple-catalog'>
+                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>✦ THE ROYAL STRATEGY COLLECTION</span><h2>PREMIUM BOTS</h2><p>Choose a strategy to open its dedicated live chart, analysis engine and Deriv execution controls.</p></div><span>02 · LIVE STRATEGIES</span></div>
+                <div className='tp-bot-grid tp-temple-grid'>
+                    {BOTS.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent} tp-temple-card tp-temple-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Launch ${item.name} trading workspace`}>
+                        <span className='tp-temple-card__arch' aria-hidden='true'><i /><i /><i /></span>
+                        <span className='tp-temple-card__crown' aria-hidden='true'>♛</span>
+                        <span className='tp-temple-card__diamond' aria-hidden='true'>◆</span>
+                        <span className='tp-temple-card__eyebrow'>TRADEPILOT · PREMIUM BOT</span>
+                        <span className='tp-temple-card__symbol'>{item.contract === 'DIGITOVER' ? '>' : '<'}{item.barrier}</span>
                         <span className='tp-template-card__name'>{item.name}</span>
                         <span className='tp-template-card__market'>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</span>
-                        <span className='tp-template-card__description'>{item.description}</span>
-                        <span className='tp-template-card__footer'><span><b>{item.contract}</b><small>Contract type</small></span><span className='tp-template-card__open'>Open live workspace <b>→</b></span></span>
+                        <span className='tp-temple-card__rules'><span>✓ Fresh tick analysis</span><span>✓ Signal-confirmed entry</span><span>✓ Built-in risk controls</span></span>
+                        <span className='tp-temple-card__footer'><b>▶ LAUNCH BOT</b><small>{item.contract} · {item.symbol}</small></span>
                     </button>)}
-                    {!filteredBots.length && <div className='tp-catalog__empty'>No matching bot templates. Try another category or search term.</div>}
                 </div>
+                <div className='tp-temple-catalog__foot'><span>◆ DERIV NATIVE EXECUTION</span><span>✦ LIVE MARKET DATA</span><span>♛ SESSION RISK CONTROLS</span></div>
             </section>}
 
             {screen === 'detail' && <section className='tp-detail'>
@@ -426,6 +440,22 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     {isBotRunning && <p className='tp-native-status__background'>Signal analysis continues in the background. A purchase is sent only after a fresh tick, valid entry digit and Deriv proposal are confirmed.</p>}
                     {runMessage && <p>{runMessage}</p>}
                     {nativeUpdate?.lastTrade && <p className={`tp-native-status__last ${nativeUpdate.lastTrade.profit > 0 ? 'is-profit' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}`}> {nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'SETTLED'} · Contract #{nativeUpdate.lastTrade.contractId} · P/L {nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
+                </section>
+                <section className='tp-execution-board' aria-live='polite'>
+                    <div className='tp-execution-board__heading'><div><span>TRADEPILOT EXECUTION ENGINE</span><h2>Trade activity</h2></div><span className={isBotRunning ? 'tp-execution-board__live is-active' : 'tp-execution-board__live'}><i />{isBotRunning ? 'SESSION ACTIVE' : 'SESSION IDLE'}</span></div>
+                    <div className='tp-execution-board__steps'>
+                        <article className={nativeUpdate?.status === 'analyzing' ? 'is-current' : ''}><i>⌕</i><b>ANALYZING</b><small>Reading fresh Deriv ticks</small></article>
+                        <article className={['proposing','buying','open','settled'].includes(nativeUpdate?.status || '') ? 'is-current' : ''}><i>◆</i><b>SIGNAL FOUND</b><small>Entry digit and contract checked</small></article>
+                        <article className={['buying','open'].includes(nativeUpdate?.status || '') ? 'is-current' : ''}><i>⚡</i><b>PURCHASING</b><small>Deriv purchase confirmation</small></article>
+                        <article className={nativeUpdate?.status === 'settled' ? 'is-current is-result' : ''}><i>{nativeUpdate?.lastTrade?.profit > 0 ? '🏆' : nativeUpdate?.lastTrade?.profit < 0 ? '×' : '✓'}</i><b>TRADE RESULT</b><small>{nativeUpdate?.lastTrade ? (nativeUpdate.lastTrade.profit > 0 ? 'WIN CONFIRMED' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS SETTLED' : 'CONTRACT SETTLED') : 'Waiting for a settled contract'}</small></article>
+                    </div>
+                    <div className='tp-execution-board__result'>
+                        <div><small>SELECTED CONTRACT</small><b>{bot.name} · {bot.contract}</b></div>
+                        <div><small>LIVE ENTRY DIGIT</small><b>{nativeUpdate?.latestDigit ?? '—'}</b></div>
+                        <div><small>LAST SETTLED P/L</small><b className={nativeUpdate?.lastTrade?.profit > 0 ? 'is-profit' : nativeUpdate?.lastTrade?.profit < 0 ? 'is-loss' : ''}>{nativeUpdate?.lastTrade ? `${nativeUpdate.lastTrade.profit > 0 ? '+' : ''}${nativeUpdate.lastTrade.profit.toFixed(2)} ${client?.currency || 'USD'}` : '—'}</b></div>
+                        <div><small>CONTRACT REFERENCE</small><b>{nativeUpdate?.lastTrade?.contractId ? `#${nativeUpdate.lastTrade.contractId}` : 'Awaiting trade'}</b></div>
+                    </div>
+                    <p className='tp-execution-board__disclaimer'>Only confirmed Deriv contract updates are shown here. No sample prices, simulated wins or invented payouts.</p>
                 </section>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
