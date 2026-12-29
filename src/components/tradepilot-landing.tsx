@@ -3,9 +3,9 @@ import { generateOAuthURL } from '@/components/shared';
 import './tradepilot-landing.scss';
 
 const TradePilotLanding = () => {
-    const signIn = async () => {
+    const signIn = async (registration = false) => {
         try {
-            const url = await generateOAuthURL();
+            const url = await generateOAuthURL(registration ? 'registration' : undefined);
             if (url) window.location.assign(url);
         } catch (error) {
             console.error('[TradePilot] Could not start account connection:', error);
@@ -24,7 +24,7 @@ const TradePilotLanding = () => {
                 </nav>
                 <div className='tp-landing__actions'>
                     <button className='tp-landing__login' onClick={signIn}>Log in</button>
-                    <button className='tp-landing__signup' onClick={signIn}>Connect account <span>↗</span></button>
+                    <button className='tp-landing__signup' onClick={() => signIn(true)}>Create account <span>↗</span></button>
                 </div>
             </header>
 
@@ -35,7 +35,7 @@ const TradePilotLanding = () => {
                         <h1>Make every market move <em>more intentional.</em></h1>
                         <p className='tp-hero__lead'>Meet a smarter workspace for building trading strategies, exploring market data and managing your trading activity — all in one place.</p>
                         <div className='tp-hero__buttons'>
-                            <button className='tp-landing__signup tp-landing__signup--large' onClick={signIn}>Connect Deriv account <span>→</span></button>
+                            <button className='tp-landing__signup tp-landing__signup--large' onClick={() => signIn(true)}>Get started <span>→</span></button>
                             <a className='tp-hero__secondary' href='#platform'>Explore the platform <span>↓</span></a>
                         </div>
                         <div className='tp-hero__trust'><span>◆</span> Independent trading technology <b>·</b> You stay in control</div>
@@ -80,7 +80,7 @@ const TradePilotLanding = () => {
                     </div>
                 </section>
 
-                <section className='tp-final-cta'><span>YOUR NEXT STEP STARTS HERE</span><h2>Bring your process into focus.</h2><p>Explore the tools, build your approach and stay in control of your decisions.</p><button className='tp-landing__signup tp-landing__signup--large' onClick={signIn}>Connect your account <span>→</span></button></section>
+                <section className='tp-final-cta'><span>YOUR NEXT STEP STARTS HERE</span><h2>Bring your process into focus.</h2><p>Explore the tools, build your approach and stay in control of your decisions.</p><button className='tp-landing__signup tp-landing__signup--large' onClick={() => signIn(true)}>Join TradePilot Studio <span>→</span></button></section>
             </main>
             <footer className='tp-landing__footer'><a className='tp-landing__brand' href='/'><span className='tp-landing__logo'>T<span>◆</span></span><span><strong>TRADEPILOT</strong><small>STUDIO</small></span></a><p>Independent trading technology. Deriv is a third-party broker connection and is not the owner or operator of TradePilot Studio.</p><small>Trading involves risk. No strategy or tool guarantees profit. © {new Date().getFullYear()} TradePilot Studio.</small></footer>
         </div>
