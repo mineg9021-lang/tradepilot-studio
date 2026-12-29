@@ -190,6 +190,97 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
     );
 });
 
+
+const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
+    const [ticks, setTicks] = useState<number[]>([]);
+    const [prices, setPrices] = useState<number[]>([]);
+    const [connected, setConnected] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        let disposed = false;
+        let api: any = null;
+        let subscriptionId: string | null = null;
+        let messageSubscription: any = null;
+        const appendTick = (raw: any) => {
+            const data = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : raw;
+            if (data?.msg_type !== 'tick' || data?.tick?.symbol !== symbol) return;
+            const quote = Number(data.tick.quote);
+            if (!Number.isFinite(quote)) return;
+            const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+            const digit = Number(quote.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
+            if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
+            setTicks(current => [...current, digit].slice(-1000));
+            setPrices(current => [...current, quote].slice(-1000));
+        };
+        const load = async () => {
+            try {
+                const deadline = Date.now() + 20000;
+                while (!disposed) {
+                    api = (api_base as any)?.api;
+                    if (api?.connection?.readyState === 1 && typeof api.send === 'function') break;
+                    if (Date.now() > deadline) throw new Error('Waiting for Deriv connection.');
+                    await new Promise(resolve => window.setTimeout(resolve, 250));
+                }
+                if (disposed) return;
+                messageSubscription = api.onMessage?.()?.subscribe?.((message: any) => appendTick(message?.data ?? message));
+                const history = await api.send({ ticks_history: symbol, count: 1000, end: 'latest', style: 'ticks' });
+                if (disposed) return;
+                if (history?.error) throw new Error(history.error.message || 'Deriv tick history unavailable.');
+                const prices = (history?.history?.prices || []).map(Number).filter(Number.isFinite);
+                const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+                const digits = prices.map((price: number) => Number(price.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1))).filter((digit: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9);
+                setTicks(digits.slice(-1000));
+                setPrices(prices.slice(-1000));
+                const live = await api.send({ ticks: symbol, subscribe: 1 });
+                if (disposed) {
+                    if (live?.subscription?.id) await api.send({ forget: live.subscription.id }).catch(() => undefined);
+                    return;
+                }
+                if (live?.error) throw new Error(live.error.message || 'Deriv live tick subscription failed.');
+                subscriptionId = live?.subscription?.id ?? null;
+                appendTick(live);
+                setConnected(true);
+            } catch (cause) {
+                if (!disposed) setError(cause instanceof Error ? cause.message : 'Unable to load Deriv digit statistics.');
+            }
+        };
+        void load();
+        return () => {
+            disposed = true;
+            messageSubscription?.unsubscribe?.();
+            if (subscriptionId && api?.send) void api.send({ forget: subscriptionId }).catch(() => undefined);
+        };
+    }, [symbol]);
+    const counts = Array.from({ length: 10 }, (_, digit) => ticks.filter(value => value === digit).length);
+    const total = ticks.length;
+    const maxCount = Math.max(0, ...counts);
+    const minCount = total ? Math.min(...counts) : 0;
+    const latestDigit = ticks[total - 1] ?? -1;
+    const evenCount = counts[0] + counts[2] + counts[4] + counts[6] + counts[8];
+    const oddCount = total - evenCount;
+    let rising = 0, falling = 0, flat = 0;
+    for (let i = 1; i < prices.length; i += 1) {
+        if (prices[i] > prices[i - 1]) rising += 1;
+        else if (prices[i] < prices[i - 1]) falling += 1;
+        else flat += 1;
+    }
+    const directionTotal = rising + falling + flat;
+    return (
+        <section className='tp-digit-analytics' aria-label='Deriv last 1000 tick digit statistics'>
+            <div className='tp-digit-analytics__head'><div><span>LIVE DERIV DATA · {symbol}</span><h3>LAST 1,000 TICKS</h3><p>Digit frequency from Deriv tick history and live updates</p></div><b className={connected ? 'is-live' : ''}><i />{connected ? 'LIVE' : 'CONNECTING'}</b></div>
+            <div className='tp-digit-analytics__parity'><div><small>EVEN DIGITS · 0 2 4 6 8</small><strong>{total ? (evenCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{evenCount} / {total} ticks</span></div><div><small>ODD DIGITS · 1 3 5 7 9</small><strong>{total ? (oddCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{oddCount} / {total} ticks</span></div><div><small>PRICE RISE / FALL</small><strong>{directionTotal ? (rising / directionTotal * 100).toFixed(1) : '0.0'}% / {directionTotal ? (falling / directionTotal * 100).toFixed(1) : '0.0'}%</strong><span>Consecutive Deriv price ticks · indicative only</span></div></div>
+            <div className='tp-digit-analytics__grid'>{counts.map((count, digit) => <div className={'tp-digit-analytics__item' + (digit === latestDigit ? ' is-latest' : '') + (total && count === maxCount ? ' is-most' : '') + (total && count === minCount ? ' is-least' : '')} key={digit}>
+                <div className='tp-digit-analytics__ball'><b>{digit}</b>{digit === latestDigit && <span className='tp-digit-analytics__cursor' aria-label='Latest live tick cursor'>➤</span>}</div>
+                <strong>{total ? (count / total * 100).toFixed(1) : '0.0'}%</strong><small>{count} hits · {digit % 2 === 0 ? 'EVEN' : 'ODD'}</small>
+                <div className='tp-digit-analytics__track'><i style={{ width: total ? (count / total * 100) + '%' : '0%' }} /></div>
+                {total && count === maxCount && <em>MOST</em>}{total && count === minCount && <em>LEAST</em>}
+            </div>)}</div>
+            <div className='tp-digit-analytics__foot'><span>{total} / 1,000 ticks loaded</span><span>{latestDigit >= 0 ? 'LATEST DERIV DIGIT · ' + latestDigit : error || 'Waiting for first tick'}</span></div>
+            <p className='tp-digit-analytics__note'>Percentages show historical frequency, not guaranteed next-tick probabilities. Market movement is measured from live Deriv prices.</p>
+        </section>
+    );
+});
+
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client } = useStore();
     useEffect(() => {
@@ -412,6 +503,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     </div>
                     <div className='tp-overview__range'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                     <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
+                    <DigitAnalytics symbol={selectedMarket} />
                     <div className='tp-overview__market-foot'><span>Selected instrument: <b>{MARKETS.find(market => market.symbol === selectedMarket)?.name || selectedMarket}</b></span><button type='button' onClick={() => openMarketView(BOTS[0])}>Open trading workspace <b>→</b></button></div>
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
@@ -434,16 +526,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
-                <section className='tp-digit-board' aria-label='Live Deriv last digits'><div className='tp-digit-board__head'><div><b>LIVE DERIV DIGITS · 0–9</b><small>Last digit from the selected market's live quote</small></div><span>{liveDigit === null ? 'WAITING FOR TICK' : 'LATEST · ' + liveDigit}</span></div><div className='tp-digit-board__grid'>{Array.from({ length: 10 }, (_, digit) => <div key={digit} className={liveDigit === digit ? 'is-current' : ''}><b>{digit}</b><small>{liveDigit === digit ? 'LATEST' : digit % 2 === 0 ? 'EVEN' : 'ODD'}</small></div>)}</div></section>
-                <section className='tp-design4-analysis'>
-                    <div className='tp-design4-panel-head'><span>◆ AI MARKET ANALYSIS</span><small>LIVE ENGINE READOUT</small></div>
-                    <div className='tp-design4-analysis__grid'>
-                        <article><small>LATEST DIGIT</small><strong>{Number.isInteger(nativeUpdate?.latestDigit) && (nativeUpdate?.latestDigit ?? -1) >= 0 ? nativeUpdate?.latestDigit : '—'}</strong><em>From the latest Deriv tick sample</em></article>
-                        <article><small>MARKET DIRECTION</small><strong className='tp-design4-analysis__direction'>{nativeUpdate?.marketDirection ? nativeUpdate.marketDirection.toUpperCase() : 'WAITING'}</strong><em>Short-term price movement</em></article>
-                        <article><small>ANALYSIS PASSES</small><strong>{nativeUpdate?.analysisAttempts ?? 0}</strong><em>Fresh bounded market snapshots</em></article>
-                    </div>
-                    <p>Digit recognition, repetition checks and entry validation run before a proposal is requested. No confidence score or signal is fabricated.</p>
-                </section>
+                <DigitAnalytics symbol={selectedMarket} />
                 <section className='tp-design4-execution'>
                     <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
                     <div className='tp-design4-execution__steps'>
@@ -455,9 +538,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     </div>
                 </section>
                 <section className='tp-native-status' aria-live='polite'>
-                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BACKGROUND SCANNER ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
+                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BOT RUNNING' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
                     {nativeUpdate?.status === 'analyzing' && <div className='tp-analysis-orbit' aria-hidden='true'><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--cw'/><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--ccw'/><span className='tp-analysis-orbit__core'>◆</span><small>ANALYZING · FILTERING WEAK SIGNALS</small></div>}
-                    {isBotRunning && <p className='tp-native-status__background'>Signal analysis continues in the background. A purchase is sent only after a fresh tick, valid entry digit and Deriv proposal are confirmed.</p>}
                     {runMessage && <p>{runMessage}</p>}
                     {nativeUpdate?.lastTrade && <div className={'tp-trade-result ' + (nativeUpdate.lastTrade.profit > 0 ? 'is-win' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : '')}><div><small>{nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'TRADE LOSS' : 'SETTLED'}</small><b>{nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</b></div><span>ENTRY DIGIT <strong>{nativeUpdate.lastTrade.entryDigit}</strong></span><span>CONTRACT <strong>#{nativeUpdate.lastTrade.contractId}</strong></span><span>PLACED <strong>{nativeUpdate.lastTrade.contractType}</strong></span></div>}
                 </section>
