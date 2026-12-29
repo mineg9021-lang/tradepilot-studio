@@ -31,7 +31,7 @@ const flushMicrotasks = async () => {
     for (let index = 0; index < 30; index += 1) await Promise.resolve();
 };
 
-const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean } = {}) => {
+const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number } = {}) => {
     let listener: ((message: any) => void) | null = null;
     const historyCalls = new Map<string, number>();
     const send = jest.fn(async (request: Record<string, any>) => {
@@ -51,11 +51,12 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             ? { error: { code: 'InsufficientBalance', message: 'Insufficient balance' } }
             : { buy: { contract_id: 12345 } };
         if (request.proposal_open_contract) {
+            const profit = options.settlementProfit ?? 0.2;
             const response = {
                 msg_type: 'proposal_open_contract',
                 proposal_open_contract: {
-                    contract_id: 12345, is_sold: true, status: 'won', profit: 0.2,
-                    buy_price: 0.35, sell_price: 0.55, entry_tick: 100.08, exit_tick: 100.09,
+                    contract_id: 12345, is_sold: true, status: profit > 0 ? 'won' : 'lost', profit,
+                    buy_price: 0.35, sell_price: profit > 0 ? 0.55 : 0, entry_tick: 100.08, exit_tick: 100.09,
                 },
             };
             listener?.({ data: response });
@@ -125,6 +126,22 @@ describe('native Deriv bot bounded execution', () => {
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         expect(updates.some(update => update.message.includes('RISK LIMIT REACHED'))).toBe(true);
+    });
+
+    it('stops after a settled loss reaches the configured session stop-loss and consecutive-loss limit', async () => {
+        jest.useFakeTimers();
+        const { send } = installDerivMock({ settlementProfit: -0.35 });
+        const updates: NativeBotUpdate[] = [];
+        const engine = new NativeDerivBotEngine();
+        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1 }), update => updates.push(update));
+        await flushMicrotasks();
+        expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
+        await jest.advanceTimersByTimeAsync(5000);
+        await run;
+        expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
+        expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
+        expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === -0.35)).toBe(true);
+        expect(updates.some(update => update.status === 'stopped' && /stop-loss reached|consecutive losses reached/i.test(update.message))).toBe(true);
     });
 
     it('reports a real Deriv purchase rejection instead of claiming success', async () => {
