@@ -186,6 +186,11 @@ export const validateDigitSignal = (
         : 'All configured data-quality and signal-agreement gates passed.';
     const dynamicRank = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length)[0]?.score ?? 0;
     const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 + dynamicRank * 0.1 : 0;
+    // Research diagnostics are computed from this bounded sample only; none of these
+    // functions can request a proposal or place a contract.
+    const backtest = backtestingEngine(digits, eligibleDigits);
+    const forwardTest = forwardTestingEngine(digits, eligibleDigits);
+    const randomBaseline = randomBaselineComparator(backtest.hitRate, eligibleDigits.length ? 1 / eligibleDigits.length : 0.1);
     return {
         accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
