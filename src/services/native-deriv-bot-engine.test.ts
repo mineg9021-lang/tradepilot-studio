@@ -183,6 +183,20 @@ describe('native Deriv bot bounded execution', () => {
         expect(updates.some(update => update.status === 'settled')).toBe(true);
     });
 
+    it('selects a target digit, sends a Digit Matches proposal and verifies the Deriv settlement', async () => {
+        const { send } = installDerivMock();
+        const updates: NativeBotUpdate[] = [];
+        const engine = new NativeDerivBotEngine();
+        await engine.run(config({ botId: 'digit-matches', contractType: 'DIGITMATCH', barrier: undefined, maxScanCycles: 1 }), update => updates.push(update));
+        const proposalCall = send.mock.calls.find(([request]) => request.proposal);
+        expect(proposalCall).toBeDefined();
+        expect(proposalCall?.[0].contract_type).toBe('DIGITMATCH');
+        expect(String(proposalCall?.[0].barrier)).toMatch(/^[0-9]$/);
+        expect(send.mock.calls.filter(([request]) => request.buy)).toHaveLength(1);
+        expect(updates.some(update => update.status === 'proposing' && update.message.includes('selected target'))).toBe(true);
+        expect(updates.some(update => update.status === 'settled' && update.lastTrade?.predictionDigit === Number(proposalCall?.[0].barrier))).toBe(true);
+    });
+
     it('reports a real Deriv purchase rejection instead of claiming success', async () => {
         const { send } = installDerivMock({ buyError: true });
         const updates: NativeBotUpdate[] = [];
