@@ -54,6 +54,10 @@ export type NativeBotUpdate = {
     selectedDigits?: number[];
     illustrativeSequence?: number[];
     repetitionPatterns?: IntelligenceReport['repetitionPatterns'];
+    backtest?: IntelligenceReport['backtest'];
+    forwardTest?: IntelligenceReport['forwardTest'];
+    randomBaseline?: IntelligenceReport['randomBaseline'];
+    payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
 };
 
 type Api = {
@@ -181,6 +185,7 @@ export class NativeDerivBotEngine {
         const processedTradeKeys = new Set<string>();
         let activeSymbol = config.symbol;
         let selectedMarketActive = false;
+        let activeIntelligenceReport: IntelligenceReport | undefined;
         let selectedDigits: number[] = [];
         let illustrativeSequence: number[] = [];
         let repetitionPatterns: IntelligenceReport['repetitionPatterns'];
@@ -296,6 +301,7 @@ export class NativeDerivBotEngine {
                 }
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
+                activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
                 const freshDigitMatches = contractType === 'DIGITOVER' ? freshDigit > Number(barrier ?? 2)
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
@@ -353,14 +359,14 @@ export class NativeDerivBotEngine {
                     publish('stopped', 'TRADE VALIDATION REJECTED · Evidence, quote, offered payout or risk budget failed validation. No purchase was sent.');
                     break;
                 }
-                void payoutEvaluation;
+                publish('proposing', `PAYOUT & EXPECTED-VALUE CHECK · Break-even ${Math.round(payoutEvaluation.breakEvenProbability * 100)}% · historical target share ${Math.round(fresh.validation.targetShare * 100)}% · sample diagnostic EV ${Number.isFinite(payoutEvaluation.expectedValue) ? payoutEvaluation.expectedValue.toFixed(3) : 'unavailable'} ${config.currency} (descriptive only, not a forecast).`);
                 if (this.stopped) break;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000)) {
                     publish('stopped', 'RISK LIMIT REACHED · Proposed stake exceeds the configured maximum. No purchase was made.');
                     break;
                 }
 
-                publish('buying', 'PURCHASING · Deriv proposal received; sending the purchase request.');
+                publish('buying', 'PURCHASING · Deriv proposal received, payout and risk validated; sending the purchase request.');
                 const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
                 if (buyResponse?.error) {
                     const apiError = buyResponse.error;
