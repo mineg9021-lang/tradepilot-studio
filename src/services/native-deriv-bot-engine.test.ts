@@ -119,6 +119,8 @@ describe('native Deriv bot bounded execution', () => {
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(updates.some(update => update.status === 'countdown')).toBe(true);
         expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === 0.2)).toBe(true);
+        expect(updates.some(update => Array.isArray(update.selectedDigits) && update.selectedDigits.length > 0)).toBe(true);
+        expect(updates.some(update => Array.isArray(update.illustrativeSequence) && update.illustrativeSequence.length > 0)).toBe(true);
     });
 
     it('rejects an unchanged signal and retries only up to the configured bounded scan-cycle limit', async () => {
