@@ -33,6 +33,14 @@ const BOTS: Bot[] = [
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under' },
 ];
 
+const DASHBOARD_THEMES = [
+    { name: 'Soft ivory', bg: '#e8e9e5', panel: '#f0f1ed', panel2: '#e4e6e1', border: '#d2d6d0', text: '#303a37', muted: '#68736e', accent: '#6874c8' },
+    { name: 'Mist blue', bg: '#e4ebef', panel: '#edf2f4', panel2: '#dce6eb', border: '#cbd8df', text: '#2f3e48', muted: '#647580', accent: '#4d8eae' },
+    { name: 'Sage', bg: '#e5ebe4', panel: '#eff3ed', panel2: '#dce6dc', border: '#cad7c9', text: '#334238', muted: '#68796c', accent: '#4d936d' },
+    { name: 'Lavender', bg: '#ebe7f0', panel: '#f3eff6', panel2: '#e3dceb', border: '#d5cbdc', text: '#40384a', muted: '#756a80', accent: '#8563b6' },
+    { name: 'Warm sand', bg: '#eee9df', panel: '#f6f2e9', panel2: '#e7dfd1', border: '#d9d0c0', text: '#463f34', muted: '#817767', accent: '#a47c45' },
+];
+
 const RANGE_OPTIONS = [
     { label: 'Ticks', value: 'ticks', count: 80 },
     { label: '1 min', value: '60', count: 60 },
@@ -212,6 +220,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     }, []);
 
     const [screen, setScreen] = useState<Screen>('bots');
+    const [themeIndex, setThemeIndex] = useState(0);
+    const dashboardTheme = DASHBOARD_THEMES[themeIndex];
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [stake, setStake] = useState('0.35');
@@ -365,6 +375,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 maxConsecutiveLosses: maxLosses,
                 currency: client.currency || 'USD',
                 scanSymbols: MARKETS.map(market => market.symbol),
+                scanMaxTicks: 80,
+                scanTimeoutMs: 25000,
+                scanCooldownMs: 3000,
+                maxStake: 1000,
             }, update => {
                 setNativeUpdate(update);
                 if (update.status === 'settled' && update.lastTrade) {
@@ -435,7 +449,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     return (
-        <main className='tp-app'>
+        <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
             {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
                 <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
                 <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
@@ -445,9 +459,14 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <em className='tp-intro__substatus'>SECURE CONNECTION · PLEASE WAIT</em>
             </div>}
             <header className='tp-app__header'>
+                <button type='button' className='tp-theme-cycle' onClick={() => setThemeIndex(index => (index + 1) % DASHBOARD_THEMES.length)} aria-label={`Change dashboard colour theme. Current theme: ${dashboardTheme.name}`} title={`Theme: ${dashboardTheme.name} · click to change`}><span aria-hidden='true'>◉</span><small>{dashboardTheme.name}</small></button>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>SELECT ACCOUNT <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
+            {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
+                <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+            </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
                 <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>⌂</span> Home</button>
