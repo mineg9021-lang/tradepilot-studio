@@ -559,7 +559,7 @@ const DashboardComponent = observer((props: Props) => {
                         <label><span className='tp-flash-settings__label'>MAXIMUM CONSECUTIVE LOSSES</span><input aria-label='Maximum Consecutive Losses' type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /><small className='tp-flash-settings__hint'>Pause after this many losses in a row</small></label>
                     </div>
                     {settingsMessage && <p className='tp-flash-settings__message' role='alert'>{settingsMessage}</p>}
-                    <div className='tp-flash-settings__scan-note'><b>BACKGROUND AI SCAN · 13/13 MARKETS</b><span>R_10 · R_25 · R_50 · R_75 · R_100 · 1HZ10V · 1HZ15V · 1HZ25V · 1HZ30V · 1HZ50V · 1HZ75V · 1HZ90V · 1HZ100V</span></div>
+                    <div className='tp-flash-settings__scan-note' aria-live='polite'>{nativeUpdate?.selectedMarket ? <><b>SNIPER SELECTED MARKET</b><span>{nativeUpdate.selectedMarket}</span></> : <><b>SNIPER ENGINE</b><span>Market selection appears only after timing and target validation.</span></>}</div>
                 </section>
                 <section className='tp-trade-board' aria-label='Bot trade results'>
                     <div className='tp-trade-board__head'>
@@ -569,9 +569,9 @@ const DashboardComponent = observer((props: Props) => {
                             <b>{nativeUpdate?.status === 'analyzing' ? 'ANALYZING MARKET…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'CONTRACT OPEN · WAITING FOR RESULT' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'WIN 🏆' : nativeUpdate.lastTrade?.profit < 0 ? 'LOSS' : 'SETTLED') : nativeUpdate?.status === 'error' ? 'EXECUTION ERROR' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : isBotRunning ? 'SCANNING FOR SIGNAL' : 'WAITING TO START'}</b>
                         </div>
                     </div>
-                    {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> ANALYZING MARKET PATTERNS · SCANNING 13 INDICES</div>}
+                    {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> SNIPER ENGINE · FINITE MARKET ANALYSIS</div>}
                     {runMessage && <p className='tp-trade-board__message'>{runMessage}</p>}
-                    <div className='tp-trade-board__table-wrap'>
+                    {tradeHistory.length > 0 && <div className='tp-trade-board__table-wrap'>
                         <table className='tp-trade-board__table'>
                             <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>BUY PRICE AND P/L</th></tr></thead>
                             <tbody>
@@ -579,11 +579,11 @@ const DashboardComponent = observer((props: Props) => {
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
                                     <td><span className='tp-trade-board__money'>{trade.buyPrice.toFixed(2)} {client?.currency || 'USD'}</span><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)} {client?.currency || 'USD'}</span></td>
-                                </tr>) : <tr className='tp-trade-board__empty'><td colSpan={3}>{['buying','proposing'].includes(nativeUpdate?.status || '') ? 'PURCHASING… Waiting for Deriv to confirm the contract.' : nativeUpdate?.status === 'open' ? 'CONTRACT OPEN · Waiting for the settled entry and exit spots.' : 'No settled trades yet. Confirmed wins and losses will appear here.'}</td></tr>}
+                                </tr>) : null}
                             </tbody>
                         </table>
-                    </div>
-                    <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>
+                    </div>}
+                    {tradeHistory.length > 0 && <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>}
                 </section>
                 {floatingResult && <div key={floatingResult.contractId} className={'tp-result-float ' + (floatingResult.profit > 0 ? 'is-win' : floatingResult.profit < 0 ? 'is-loss' : '')} role='status'>
                     <strong>{floatingResult.profit > 0 ? '🏆 WIN' : floatingResult.profit < 0 ? 'LOSS' : 'SETTLED'}</strong>

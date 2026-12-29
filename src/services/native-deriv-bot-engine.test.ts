@@ -27,6 +27,7 @@ const config = (overrides: Partial<NativeBotConfig> = {}): NativeBotConfig => ({
     scanTimeoutMs: 25000,
     scanCooldownMs: 0,
     maxStake: 1000,
+    maxScanCycles: 20,
     ...overrides,
 });
 
@@ -108,17 +109,18 @@ describe('native Deriv bot bounded execution', () => {
         expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === 0.2)).toBe(true);
     });
 
-    it('rejects an unchanged signal after countdown and does not send a proposal', async () => {
+    it('rejects an unchanged signal and retries only up to the configured bounded scan-cycle limit', async () => {
         jest.useFakeTimers();
         const { send } = installDerivMock({ sameFreshTick: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config(), update => updates.push(update));
+        const run = engine.run(config({ maxScanCycles: 2 }), update => updates.push(update));
         await flushMicrotasks();
-        await jest.advanceTimersByTimeAsync(5000);
+        await jest.advanceTimersByTimeAsync(10000);
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
-        expect(updates.some(update => update.message.includes('Final 5-second recheck failed'))).toBe(true);
+        expect(updates.some(update => update.message.includes('SNIPER RECHECK'))).toBe(true);
+        expect(updates.some(update => update.status === 'stopped' && update.message.includes('2 bounded passes'))).toBe(true);
     });
 
     it('enforces the configured maximum stake before requesting a proposal', async () => {

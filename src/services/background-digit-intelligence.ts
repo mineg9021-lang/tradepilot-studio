@@ -131,3 +131,24 @@ export const validateDigitSignal = (
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
     };
 };
+
+
+/** Sniper timing gate: require an accepted, fresh, complete snapshot before proposing. */
+export const sniperTimingAnalysisEngine = (
+    report: Pick<IntelligenceReport, 'accepted' | 'sampleSize' | 'latestDigit' | 'signalKey'>,
+    nowEpoch = Math.floor(Date.now() / 1000)
+) => {
+    const epoch = Number(String(report.signalKey).split(':')[0]);
+    const fresh = Number.isFinite(epoch) && epoch > 0 && nowEpoch - epoch <= 15 && epoch <= nowEpoch + 2;
+    const ready = report.accepted && report.sampleSize >= 30 && report.latestDigit >= 0 && fresh;
+    return { ready, fresh, reason: !report.accepted ? 'Signal quality gate rejected this snapshot.' : !fresh ? 'Tick snapshot is stale; wait for a fresh tick.' : !ready ? 'Insufficient complete data for sniper timing.' : 'Fresh tick timing passed.' };
+};
+
+/** Sniper target gate: score the target distribution and recent agreement independently. */
+export const sniperTargetAnalysisEngine = (
+    report: Pick<IntelligenceReport, 'accepted' | 'targetShare' | 'recentTargetShare' | 'uniqueRecentDigits' | 'repetitionRun' | 'rankScore'>
+) => {
+    const ready = report.accepted && report.targetShare >= 0.5 && report.recentTargetShare >= 0.5 &&
+        report.uniqueRecentDigits >= 5 && report.repetitionRun <= 2 && report.rankScore > 0;
+    return { ready, score: report.rankScore, reason: ready ? 'Target distribution and recent agreement passed.' : 'Target distribution or recent agreement is below the execution threshold.' };
+};
