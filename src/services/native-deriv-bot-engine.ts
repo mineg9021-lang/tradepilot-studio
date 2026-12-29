@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
-import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
+import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
     botId: string;
@@ -18,6 +18,7 @@ export type NativeBotConfig = {
     scanMaxTicks?: number;
     scanTimeoutMs?: number;
     scanCooldownMs?: number;
+    maxScanCycles?: number;
     maxStake?: number;
 };
 
@@ -48,6 +49,7 @@ export type NativeBotUpdate = {
     latestDigit?: number;
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
+    selectedMarket?: string | null;
 };
 
 type Api = {
@@ -168,11 +170,12 @@ export class NativeDerivBotEngine {
         let stake = config.stake;
         // Over 2 is the default leg; after a settled loss, alternate to Under 7.
         let analysisAttempts = 0;
-        const maximumAnalysisAttempts = 20;
+        const maximumAnalysisAttempts = Math.max(1, Math.min(40, Math.floor(config.maxScanCycles ?? 20)));
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
         let activeSymbol = config.symbol;
+        let selectedMarketActive = false;
         const requestedScanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
         const scanSymbols = requestedScanSymbols.filter(symbol => !Array.isArray(apiBase.active_symbols) || apiBase.active_symbols.length === 0 || apiBase.active_symbols.some((market: any) => market?.symbol === symbol));
         const maximumStake = Math.min(1000, Number(config.maxStake ?? 1000), config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
@@ -180,10 +183,11 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null });
         };
 
-        // One session performs exactly one bounded pass across the configured 13 markets.
+        // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
+        // after cooldown; the session stops after maxScanCycles or a risk/session limit.
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
@@ -216,7 +220,7 @@ export class NativeDerivBotEngine {
                 if (this.stopped) break;
                 analysisAttempts += 1;
                 if (analysisAttempts > maximumAnalysisAttempts) {
-                    publish('stopped', 'SCAN LIMIT REACHED · 20 bounded scan cycles completed. Start a new session when ready.');
+                    publish('stopped', `SCAN CYCLE LIMIT REACHED · ${maximumAnalysisAttempts} bounded passes completed. Start a new session when ready.`);
                     break;
                 }
                 if (scanSymbols.length !== 13) throw new Error(`A complete scan requires all 13 Volatility Indices; only ${scanSymbols.length} are available. No trade was attempted.`);
@@ -227,12 +231,13 @@ export class NativeDerivBotEngine {
                 if (!snapshotResults) throw new Error('Market scan timed out. No trade was attempted.');
                 const snapshots = snapshotResults.filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot !== null);
                 if (snapshots.length !== 13) {
-                    publish('stopped', `NO VALID SIGNAL · Only ${snapshots.length}/13 markets returned complete fresh Deriv data. No purchase was attempted.`);
-                    break;
+                    publish('analyzing', `SNIPER FILTER · ${snapshots.length}/13 markets returned complete fresh data. Discarding this pass and retrying after cooldown.`);
+                    NativeDerivBotEngine.lastScanAt = Date.now();
+                    continue;
                 }
                 const eligible = snapshots.filter(snapshot => {
                     const candidate = snapshot.analysis;
-                    if (candidate.decision !== 'ready' || !snapshot.validation.accepted) return false;
+                    if (candidate.decision !== 'ready' || !snapshot.validation.accepted || !sniperTimingAnalysisEngine(snapshot.validation, Math.floor(Date.now() / 1000)).ready || !sniperTargetAnalysisEngine(snapshot.validation).ready) return false;
                     if (config.botId === 'over-two') return isOverTwoEntryDigit(candidate.latestDigit);
                     if (config.botId === 'over-three') return candidate.latestDigit >= 4 && candidate.latestDigit <= 9;
                     if (config.botId === 'under-seven') return candidate.latestDigit >= 0 && candidate.latestDigit <= 6;
@@ -243,12 +248,14 @@ export class NativeDerivBotEngine {
                 if (!eligible.length) {
                     const readyCount = snapshots.filter(snapshot => snapshot.analysis.decision === 'ready').length;
                     const bestReason = snapshots.find(snapshot => !snapshot.validation.accepted)?.validation.reason || 'No market passed the complete validation pipeline.';
-                    publish('stopped', `NO VALID SIGNAL · Completed one pass across all 13 markets. ${readyCount} passed basic analysis; none passed all background validation engines. ${bestReason}`);
-                    break;
+                    publish('analyzing', `SNIPER FILTER · ${readyCount}/13 candidates passed initial analysis; target/timing checks rejected the rest. ${bestReason} Retrying with a fresh bounded sample.`);
+                    NativeDerivBotEngine.lastScanAt = Date.now();
+                    continue;
                 }
                 // Rank only validated signals; prefer target distribution, then timing diversity.
                 const selected = marketRankingEngine(eligible)[0];
                 activeSymbol = selected.symbol;
+                selectedMarketActive = true;
                 const snapshot = selected;
                 const analysis = snapshot.analysis;
                 latestDigit = analysis.latestDigit;
@@ -258,8 +265,10 @@ export class NativeDerivBotEngine {
                 }
                 const signalKey = `${activeSymbol}:${snapshot.validation.signalKey}`;
                 if (signalKey === lastProcessedSignalKey) {
-                    publish('stopped', 'NO VALID SIGNAL · Duplicate market data detected. No second purchase will be made from the same signal.');
-                    break;
+                    selectedMarketActive = false;
+                    publish('analyzing', 'SNIPER TIMING · Duplicate tick snapshot rejected. Waiting for a new market update before the next bounded pass.');
+                    NativeDerivBotEngine.lastScanAt = Date.now();
+                    continue;
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
@@ -272,17 +281,22 @@ export class NativeDerivBotEngine {
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 const freshDigit = fresh.validation.latestDigit;
-                const freshDigitMatches = config.contractType === 'DIGITOVER' ? isOverTwoEntryDigit(freshDigit)
-                    : config.contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
-                    : config.contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
-                    : config.contractType === 'DIGITODD' ? freshDigit >= 0 && freshDigit % 2 === 1
+                const freshDigitMatches = contractType === 'DIGITOVER' ? freshDigit > Number(barrier ?? 2)
+                    : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
+                    : contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
+                    : contractType === 'DIGITODD' ? freshDigit >= 0 && freshDigit % 2 === 1
                     : true;
-                if (!executionReadinessEngine(fresh.validation) || !freshDigitMatches || fresh.validation.signalKey === snapshot.validation.signalKey) {
-                    publish('stopped', `NO VALID SIGNAL · Final 5-second recheck failed on ${activeSymbol}. No purchase request was sent.`);
-                    break;
+                const freshTiming = sniperTimingAnalysisEngine(fresh.validation, Math.floor(Date.now() / 1000));
+                const freshTarget = sniperTargetAnalysisEngine(fresh.validation);
+                if (!executionReadinessEngine(fresh.validation) || !freshTiming.ready || !freshTarget.ready || !freshDigitMatches || fresh.validation.signalKey === snapshot.validation.signalKey) {
+                    selectedMarketActive = false;
+                    publish('analyzing', `SNIPER RECHECK · ${activeSymbol} no longer meets the entry timing/target gates. No purchase was sent; returning to the next bounded scan.`);
+                    NativeDerivBotEngine.lastScanAt = Date.now();
+                    continue;
                 }
                 latestDigit = freshDigit;
                 lastProcessedSignalKey = `${activeSymbol}:${fresh.validation.signalKey}`;
+                selectedMarketActive = false;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000) || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
                     publish('stopped', 'RISK LIMIT REACHED · Stake or session risk check failed. No purchase request was sent.');
                     break;
@@ -354,6 +368,7 @@ export class NativeDerivBotEngine {
                     entrySpot: Number(contract?.entry_tick ?? contract?.entry_tick_display ?? contract?.entry_spot ?? NaN),
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
                 };
+                selectedMarketActive = false;
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 NativeDerivBotEngine.lastScanAt = Date.now();
             }
