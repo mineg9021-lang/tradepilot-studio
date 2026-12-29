@@ -180,7 +180,8 @@ export const validateDigitSignal = (
         : !noExcessiveRepeat ? 'Repeated-digit run is too long.'
         : !noConflictingPattern ? 'Conflicting alternating pattern detected.'
         : 'All configured data-quality and signal-agreement gates passed.';
-    const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 : 0;
+    const dynamicRank = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length)[0]?.score ?? 0;
+    const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 + dynamicRank * 0.1 : 0;
     return {
         accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
