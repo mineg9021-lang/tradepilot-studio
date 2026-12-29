@@ -18,6 +18,11 @@ export type IntelligenceReport = {
     selectedDigits?: number[];
     illustrativeSequence?: number[];
     repetitionPatterns?: { run: number; repeatedPairs: number; unique: number; alternating: boolean; cycleLength: number; longestRun: number };
+    digitCandidates?: number[];
+    illustrativeSequence?: number[];
+    backtest?: { observations: number; hits: number; hitRate: number };
+    forwardTest?: { observations: number; matched: number; matchRate: number };
+    randomBaseline?: { baselineRate: number; observedRate: number; lift: number };
 };
 
 export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
@@ -185,7 +190,8 @@ export const validateDigitSignal = (
     return {
         accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
-        marketDirection: processed.direction, rankScore,
+        marketDirection: processed.direction, rankScore, digitCandidates, illustrativeSequence, repetitionPatterns: patterns,
+        backtest, forwardTest, randomBaseline,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
         selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
     };
@@ -210,4 +216,84 @@ export const sniperTargetAnalysisEngine = (
     const ready = report.accepted && report.targetShare >= 0.5 && report.recentTargetShare >= 0.5 &&
         report.uniqueRecentDigits >= 5 && report.repetitionRun <= 2 && report.rankScore > 0;
     return { ready, score: report.rankScore, reason: ready ? 'Target distribution and recent agreement passed.' : 'Target distribution or recent agreement is below the execution threshold.' };
+};
+
+
+/** Walk-forward historical replay. It evaluates a ranking rule against later observed ticks; it never sends orders. */
+export const backtestingEngine = (digitsInput: number[], eligibleDigits: number[]) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-250);
+    let observations = 0;
+    let hits = 0;
+    for (let index = 20; index < digits.length; index += 1) {
+        const ranked = dynamicDigitSelectionEngine(digits.slice(Math.max(0, index - 20), index), eligibleDigits, 1);
+        if (!ranked.length) continue;
+        observations += 1;
+        if (digits[index] === ranked[0].digit) hits += 1;
+    }
+    return { observations, hits, hitRate: observations ? hits / observations : 0 };
+};
+
+/** Forward evaluation records new live tick outcomes only; this function has no trading/API capability. */
+export const forwardTestingEngine = (digitsInput: number[], eligibleDigits: number[]) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-80);
+    const ranked = dynamicDigitSelectionEngine(digits.slice(0, -1), eligibleDigits, 1);
+    const observations = digits.length > 1 && ranked.length ? 1 : 0;
+    const matched = observations && digits[digits.length - 1] === ranked[0].digit ? 1 : 0;
+    return { observations, matched, matchRate: observations ? matched / observations : 0 };
+};
+
+/** Compare a measured sample hit rate with a caller-supplied random baseline; not a significance test. */
+export const randomBaselineComparator = (observedRate: number, baselineRate: number) => ({
+    baselineRate,
+    observedRate,
+    lift: baselineRate > 0 ? observedRate / baselineRate : 0,
+});
+
+/** Deriv payout math. payout is gross return including returned stake. */
+export const payoutExpectedValueCalculator = (stake: number, payout: number, estimatedWinRate: number) => {
+    const valid = Number.isFinite(stake) && stake > 0 && Number.isFinite(payout) && payout > stake &&
+        Number.isFinite(estimatedWinRate) && estimatedWinRate >= 0 && estimatedWinRate <= 1;
+    const breakEvenProbability = valid ? stake / payout : 1;
+    const expectedValue = valid ? estimatedWinRate * (payout - stake) - (1 - estimatedWinRate) * stake : NaN;
+    return { valid, breakEvenProbability, expectedValue, estimatedWinRate, isPositive: valid && expectedValue > 0 };
+};
+
+export const lossProtectionEngine = (sessionProfit: number, stopLoss: number, consecutiveLosses: number, maxConsecutiveLosses: number) => ({
+    allowed: Number.isFinite(sessionProfit) && Number.isFinite(stopLoss) && stopLoss > 0 &&
+        sessionProfit > -stopLoss && consecutiveLosses < maxConsecutiveLosses,
+    stopLossReached: sessionProfit <= -stopLoss,
+    consecutiveLimitReached: consecutiveLosses >= maxConsecutiveLosses,
+});
+
+/** In-memory per-session duplicate guard. A key is reserved once and never silently reused. */
+export const duplicateTradePreventionEngine = (seenKeys: Set<string>, signalKey: string) => {
+    if (!signalKey || seenKeys.has(signalKey)) return { allowed: false, duplicate: true };
+    seenKeys.add(signalKey);
+    return { allowed: true, duplicate: false };
+};
+
+export const tradeValidationEngine = (input: {
+    evidenceAccepted: boolean; quote: number; payout: number; stake: number; maxStake: number; remainingLossBudget: number;
+}) => {
+    const checks = {
+        evidence: input.evidenceAccepted,
+        quote: Number.isFinite(input.quote) && input.quote > 0,
+        payout: Number.isFinite(input.payout) && input.payout > input.stake,
+        stake: Number.isFinite(input.stake) && input.stake > 0 && input.stake <= input.maxStake,
+        lossBudget: Number.isFinite(input.remainingLossBudget) && input.remainingLossBudget > 0,
+    };
+    return { accepted: Object.values(checks).every(Boolean), checks };
+};
+
+export const executionConfirmationEngine = (response: any) => {
+    const contractId = Number(response?.buy?.contract_id);
+    return { confirmed: Number.isSafeInteger(contractId) && contractId > 0, contractId };
+};
+
+export const independentResultVerificationEngine = (expectedContractId: number, contract: any) => {
+    const actualId = Number(contract?.contract_id);
+    const verified = actualId === expectedContractId && Boolean(contract?.is_sold) &&
+        Number.isFinite(Number(contract?.profit)) &&
+        Number.isFinite(Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot));
+    return { verified, contractIdMatches: actualId === expectedContractId, settled: Boolean(contract?.is_sold), hasProfit: Number.isFinite(Number(contract?.profit)), hasExitQuote: Number.isFinite(Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot)) };
 };
