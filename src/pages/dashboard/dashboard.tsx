@@ -191,96 +191,6 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 });
 
 
-const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
-    const [ticks, setTicks] = useState<number[]>([]);
-    const [prices, setPrices] = useState<number[]>([]);
-    const [connected, setConnected] = useState(false);
-    const [error, setError] = useState('');
-    useEffect(() => {
-        let disposed = false;
-        let api: any = null;
-        let subscriptionId: string | null = null;
-        let messageSubscription: any = null;
-        const appendTick = (raw: any) => {
-            const data = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : raw;
-            if (data?.msg_type !== 'tick' || data?.tick?.symbol !== symbol) return;
-            const quote = Number(data.tick.quote);
-            if (!Number.isFinite(quote)) return;
-            const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-            const digit = Number(quote.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
-            if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
-            setTicks(current => [...current, digit].slice(-1000));
-            setPrices(current => [...current, quote].slice(-1000));
-        };
-        const load = async () => {
-            try {
-                const deadline = Date.now() + 20000;
-                while (!disposed) {
-                    api = (api_base as any)?.api;
-                    if (api?.connection?.readyState === 1 && typeof api.send === 'function') break;
-                    if (Date.now() > deadline) throw new Error('Waiting for Deriv connection.');
-                    await new Promise(resolve => window.setTimeout(resolve, 250));
-                }
-                if (disposed) return;
-                messageSubscription = api.onMessage?.()?.subscribe?.((message: any) => appendTick(message?.data ?? message));
-                const history = await api.send({ ticks_history: symbol, count: 1000, end: 'latest', style: 'ticks' });
-                if (disposed) return;
-                if (history?.error) throw new Error(history.error.message || 'Deriv tick history unavailable.');
-                const prices = (history?.history?.prices || []).map(Number).filter(Number.isFinite);
-                const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-                const digits = prices.map((price: number) => Number(price.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1))).filter((digit: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9);
-                setTicks(digits.slice(-1000));
-                setPrices(prices.slice(-1000));
-                const live = await api.send({ ticks: symbol, subscribe: 1 });
-                if (disposed) {
-                    if (live?.subscription?.id) await api.send({ forget: live.subscription.id }).catch(() => undefined);
-                    return;
-                }
-                if (live?.error) throw new Error(live.error.message || 'Deriv live tick subscription failed.');
-                subscriptionId = live?.subscription?.id ?? null;
-                appendTick(live);
-                setConnected(true);
-            } catch (cause) {
-                if (!disposed) setError(cause instanceof Error ? cause.message : 'Unable to load Deriv digit statistics.');
-            }
-        };
-        void load();
-        return () => {
-            disposed = true;
-            messageSubscription?.unsubscribe?.();
-            if (subscriptionId && api?.send) void api.send({ forget: subscriptionId }).catch(() => undefined);
-        };
-    }, [symbol]);
-    const counts = Array.from({ length: 10 }, (_, digit) => ticks.filter(value => value === digit).length);
-    const total = ticks.length;
-    const maxCount = Math.max(0, ...counts);
-    const minCount = total ? Math.min(...counts) : 0;
-    const latestDigit = ticks[total - 1] ?? -1;
-    const evenCount = counts[0] + counts[2] + counts[4] + counts[6] + counts[8];
-    const oddCount = total - evenCount;
-    let rising = 0, falling = 0, flat = 0;
-    for (let i = 1; i < prices.length; i += 1) {
-        if (prices[i] > prices[i - 1]) rising += 1;
-        else if (prices[i] < prices[i - 1]) falling += 1;
-        else flat += 1;
-    }
-    const directionTotal = rising + falling + flat;
-    return (
-        <section className='tp-digit-analytics' aria-label='Deriv last 1000 tick digit statistics'>
-            <div className='tp-digit-analytics__head'><div><span>LIVE DERIV DATA · {symbol}</span><h3>LAST 1,000 TICKS</h3><p>Digit frequency from Deriv tick history and live updates</p></div><b className={connected ? 'is-live' : ''}><i />{connected ? 'LIVE' : 'CONNECTING'}</b></div>
-            <div className='tp-digit-analytics__parity'><div><small>EVEN DIGITS · 0 2 4 6 8</small><strong>{total ? (evenCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{evenCount} / {total} ticks</span></div><div><small>ODD DIGITS · 1 3 5 7 9</small><strong>{total ? (oddCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{oddCount} / {total} ticks</span></div><div><small>PRICE RISE / FALL</small><strong>{directionTotal ? (rising / directionTotal * 100).toFixed(1) : '0.0'}% / {directionTotal ? (falling / directionTotal * 100).toFixed(1) : '0.0'}%</strong><span>Consecutive Deriv price ticks · indicative only</span></div></div>
-            <div className='tp-digit-analytics__grid'>{counts.map((count, digit) => <div className={'tp-digit-analytics__item' + (digit === latestDigit ? ' is-latest' : '') + (total && count === maxCount ? ' is-most' : '') + (total && count === minCount ? ' is-least' : '')} key={digit}>
-                <div className='tp-digit-analytics__ball'><b>{digit}</b>{digit === latestDigit && <span className='tp-digit-analytics__cursor' aria-label='Latest live tick cursor'>➤</span>}</div>
-                <strong>{total ? (count / total * 100).toFixed(1) : '0.0'}%</strong><small>{count} hits · {digit % 2 === 0 ? 'EVEN' : 'ODD'}</small>
-                <div className='tp-digit-analytics__track'><i style={{ width: total ? (count / total * 100) + '%' : '0%' }} /></div>
-                {total && count === maxCount && <em>MOST</em>}{total && count === minCount && <em>LEAST</em>}
-            </div>)}</div>
-            <div className='tp-digit-analytics__foot'><span>{total} / 1,000 ticks loaded</span><span>{latestDigit >= 0 ? 'LATEST DERIV DIGIT · ' + latestDigit : error || 'Waiting for first tick'}</span></div>
-            <p className='tp-digit-analytics__note'>Percentages show historical frequency, not guaranteed next-tick probabilities. Market movement is measured from live Deriv prices.</p>
-        </section>
-    );
-});
-
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client } = useStore();
     useEffect(() => {
@@ -310,7 +220,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
-    const [liveDigit, setLiveDigit] = useState<number | null>(null);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -328,7 +237,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
-            setSessionStopLoss(String(saved.sessionStopLoss ?? 5));
+            setSessionStopLoss(String(saved.sessionStopLoss ?? 25));
             setSettingsMessage('');
         } catch {
             setSettingsMessage('Saved settings could not be read. Defaults are shown.');
@@ -448,7 +357,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </div>}
             <header className='tp-app__header'>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
-                {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
+                {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>SELECT ACCOUNT <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
@@ -479,8 +388,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
-                <DigitAnalytics symbol={selectedMarket} />
+                <LiveMarket symbol={selectedMarket} range={chartRange} />
                 <section className='tp-design4-execution'>
                     <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
                     <div className='tp-design4-execution__steps'>
@@ -497,24 +405,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     {runMessage && <p>{runMessage}</p>}
                     {nativeUpdate?.lastTrade && <div className={'tp-trade-result ' + (nativeUpdate.lastTrade.profit > 0 ? 'is-win' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : '')}><div><small>{nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'TRADE LOSS' : 'SETTLED'}</small><b>{nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</b></div><span>ENTRY DIGIT <strong>{nativeUpdate.lastTrade.entryDigit}</strong></span><span>CONTRACT <strong>#{nativeUpdate.lastTrade.contractId}</strong></span><span>PLACED <strong>{nativeUpdate.lastTrade.contractType}</strong></span></div>}
                 </section>
-                <section className='tp-detail-account-metrics'><article><small>LIVE ACCOUNT BALANCE</small><b>{client?.is_logged_in ? (client.currency || 'USD') + ' ' + Number(client.balance || 0).toFixed(2) : '—'}</b><span>Reported by Deriv</span></article><article><small>SESSION PROFIT / LOSS</small><b className={(nativeUpdate?.profit || 0) >= 0 ? 'is-profit' : 'is-loss'}>{nativeUpdate ? (nativeUpdate.profit > 0 ? '+' : '') + nativeUpdate.profit.toFixed(2) + ' ' + (client?.currency || 'USD') : '0.00'}</b><span>{nativeUpdate?.trades ?? 0} settled trades</span></article><article><small>ENTRY DIGIT</small><b>{nativeUpdate?.lastTrade?.entryDigit ?? nativeUpdate?.latestDigit ?? '—'}</b><span>Actual last digit at signal / entry</span></article></section>
-                <section className='tp-settings tp-market-selector'>
-                    <h2>Settings</h2>
-                    <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
-                    <div className='tp-settings__grid'>
-                        <label>First stake<input type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
-                        <label>Duration (ticks)<input type='number' min='1' max='10' step='1' value={durationTicks} onChange={event => setDurationTicks(event.target.value)} /></label>
-                        <label>After a loss ×<input type='number' min='1' max='10' step='0.1' value={lossMultiplier} onChange={event => setLossMultiplier(event.target.value)} /></label>
-                        <label>Take profit<input type='number' min='0.01' max='100000' step='0.01' value={takeProfit} onChange={event => setTakeProfit(event.target.value)} /></label>
-                        <label>Max consecutive losses<input type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /></label>
-                        <label>Stop loss<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
-                    </div>
-                    <button type='button' className='tp-settings__save' onClick={saveBotSettings}>Save settings</button>
-                    <button type='button' className='tp-settings__run' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={() => isBotRunning ? stopNativeBot() : void prepareAndRunBot()}>{isBotRunning ? 'Stop bot' : 'Start bot'}</button>
-                    {runMessage && <p className='tp-settings__notice' role='status'>{runMessage}</p>}
-                    {settingsMessage && <p className='tp-settings__notice' role='status'>{settingsMessage}</p>}
-                    {!client?.is_logged_in && <button type='button' className='tp-settings__save tp-settings__connect' onClick={() => void connectDeriv()}>Connect Deriv account</button>}
-                </section>
+                <div className='tp-sticky-actions' role='group' aria-label='Bot settings and execution controls'>
+                    <button type='button' className='tp-sticky-actions__save' onClick={saveBotSettings}>SAVE SETTINGS</button>
+                    <button type='button' className='tp-sticky-actions__start' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={() => isBotRunning ? stopNativeBot() : void prepareAndRunBot()}>{isBotRunning ? 'STOP BOT' : 'START BOT'}</button>
+                </div>      </section>
             </section>}
 
             {showTargetProfitModal && <div className='tp-target-modal' role='presentation'>
