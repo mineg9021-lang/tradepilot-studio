@@ -225,6 +225,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [stake, setStake] = useState('0.35');
+    const [maxStake, setMaxStake] = useState('1000');
     const [durationTicks, setDurationTicks] = useState('5');
     const [lossMultiplier, setLossMultiplier] = useState('3.5');
     const [takeProfit, setTakeProfit] = useState('10');
@@ -258,6 +259,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         try {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
             setStake(String(saved.stake ?? 0.35));
+            setMaxStake(String(saved.maxStake ?? 1000));
             setDurationTicks(String(saved.durationTicks ?? 5));
             setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
@@ -270,10 +272,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     }, [bot.id]);
     const saveBotSettings = () => {
         const stakeValue = Number(stake);
+        const maxStakeValue = Number(maxStake);
         const durationValue = Number(durationTicks);
         const lossesValue = Number(maxConsecutiveLosses);
         const stopLossValue = Number(sessionStopLoss);
         if (!Number.isFinite(stakeValue) || stakeValue <= 0 || stakeValue > 1000) return setSettingsMessage('Stake must be greater than 0 and no more than 1,000.');
+        if (!Number.isFinite(maxStakeValue) || maxStakeValue < stakeValue || maxStakeValue > 1000) return setSettingsMessage('Maximum permitted stake must be at least the base stake and no more than 1,000.');
         if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) return setSettingsMessage('Duration must be 1–10 ticks.');
         const multiplierValue = Number(lossMultiplier);
         const takeProfitValue = Number(takeProfit);
@@ -281,7 +285,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         if (!Number.isFinite(takeProfitValue) || takeProfitValue <= 0 || takeProfitValue > 100000) return setSettingsMessage('Take profit must be greater than 0.');
         if (!Number.isInteger(lossesValue) || lossesValue < 1 || lossesValue > 20) return setSettingsMessage('Maximum consecutive losses must be 1–20.');
         if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) return setSettingsMessage('Session stop-loss must be greater than 0.');
-        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
+        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, maxStake: maxStakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
         setSettingsMessage('');
     };
     const filteredBots = BOTS;
@@ -337,6 +341,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         if (isBotRunning) return;
         if (!client.is_virtual && !window.confirm('You selected REAL Deriv account ' + client.loginid + '. This bot will purchase real-money contracts through Deriv. Continue?')) return;
         const baseStake = Number(stake);
+        const maxStakeValue = Number(maxStake);
         const lossFactor = Number(lossMultiplier);
         const maxLosses = Number(maxConsecutiveLosses);
         const durationValue = Number(durationTicks);
@@ -344,6 +349,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const stopLossValue = Number(sessionStopLoss);
         const validationError =
             !Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000 ? 'Enter a valid stake between 0.01 and 1,000.' :
+            !Number.isFinite(maxStakeValue) || maxStakeValue < baseStake || maxStakeValue > 1000 ? 'Maximum permitted stake must be at least the base stake and no more than 1,000.' :
             !Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10 ? 'Loss multiplier must be between 1 and 10.' :
             !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20 ? 'Maximum consecutive losses must be 1–20.' :
             !Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10 ? 'Duration must be 1–10 ticks.' :
@@ -378,7 +384,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 scanMaxTicks: 80,
                 scanTimeoutMs: 25000,
                 scanCooldownMs: 3000,
-                maxStake: 1000,
+                maxStake: maxStakeValue,
             }, update => {
                 setNativeUpdate(update);
                 if (update.status === 'settled' && update.lastTrade) {
@@ -511,6 +517,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     <p className='tp-flash-settings__intro'>Configure your stake and risk limits before starting the 13-market scanner.</p>
                     <div className='tp-flash-settings__grid'>
                         <label><span className='tp-flash-settings__label'>STAKE AMOUNT ({client?.currency || 'USD'})</span><input aria-label={`Stake Amount in ${client?.currency || 'USD'}`} type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /><small className='tp-flash-settings__hint'>Amount used for each trade</small></label>
+                        <label><span className='tp-flash-settings__label'>MAXIMUM PERMITTED STAKE ({client?.currency || 'USD'})</span><input aria-label='Maximum Permitted Stake' type='number' min={stake} max='1000' step='0.01' value={maxStake} onChange={event => setMaxStake(event.target.value)} /><small className='tp-flash-settings__hint'>Hard cap for every stake, including Martingale increases.</small></label>
                         <label><span className='tp-flash-settings__label'>MARTINGALE LEVEL</span><input aria-label='Martingale Level' type='number' min='1' max='10' step='0.1' value={lossMultiplier} onChange={event => setLossMultiplier(event.target.value)} /><small className='tp-flash-settings__hint'>Multiplier after a settled loss; capped by the configured loss limit.</small></label>
                         <label><span className='tp-flash-settings__label'>TAKE PROFIT (OPTIONAL)</span><input aria-label='Take Profit' type='number' min='0.01' max='100000' step='0.01' value={takeProfit} onChange={event => setTakeProfit(event.target.value)} /><small className='tp-flash-settings__hint'>Stop trading when session profit reaches this amount</small></label>
                         <label><span className='tp-flash-settings__label'>STOP LOSS (OPTIONAL)</span><input aria-label='Stop Loss' type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /><small className='tp-flash-settings__hint'>Stop trading when session loss reaches this amount</small></label>
