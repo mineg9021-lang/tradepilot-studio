@@ -456,6 +456,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     </div>
                     <p className='tp-execution-board__disclaimer'>Only confirmed Deriv contract updates are shown here. No sample prices, simulated wins or invented payouts.</p>
                 </section>
+                <section className='tp-analysis-tools'>
+                    <div className='tp-analysis-tools__head'><div><span>MARKET INTELLIGENCE</span><h2>Signal analysis tools</h2></div><b>{nativeUpdate?.analysis?.decision === 'ready' ? 'SAMPLE READY' : 'COLLECTING TICKS'}</b></div>
+                    <div className='tp-analysis-tools__grid'>
+                        <article><i>◉</i><span>DIGIT RECOGNITION</span><b>{nativeUpdate?.analysis?.latestDigit ?? '—'}</b><small>Latest tick digit</small></article>
+                        <article><i>⌁</i><span>REPETITION PATTERN</span><b>{nativeUpdate?.analysis?.repetitionRun ?? '—'}</b><small>Consecutive repeat run</small></article>
+                        <article><i>◆</i><span>DIGIT PROCESSOR</span><b>{nativeUpdate?.analysis?.dominantDigit ?? '—'}</b><small>Most frequent in sample</small></article>
+                        <article><i>◷</i><span>ENTRY TIMING</span><b>{nativeUpdate?.analysis ? Math.round(nativeUpdate.analysis.timingScore) : '—'}</b><small>Timing score · model scale</small></article>
+                        <article><i>⌖</i><span>MARKET DIRECTION</span><b>{nativeUpdate?.analysis?.marketDirection?.toUpperCase() ?? '—'}</b><small>Short-term tick direction</small></article>
+                        <article><i>▦</i><span>DATA PROCESSOR</span><b>{nativeUpdate?.analysis?.sampleSize ?? '—'} / 80</b><small>Fresh tick sample</small></article>
+                    </div>
+                    <p>{nativeUpdate?.analysis?.reason || 'Analysis metrics will appear after the first complete Deriv tick-history sample.'} These are rule-based signal measurements, not a guarantee of a winning trade.</p>
+                </section>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
