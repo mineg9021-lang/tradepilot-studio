@@ -1926,3 +1926,93 @@ body.tp-dashboard-active {
 @media (prefers-reduced-motion: reduce) {
     .tp-home__market-card,.tp-home__market-photo img { transition:none; }
 }
+
+
+/* Readability pass: keep every homepage label visible at desktop and mobile widths. */
+.tp-home__hero,
+.tp-home__ribbon,
+.tp-home__section-head,
+.tp-home__market-list { color:#fff; }
+.tp-home__hero { overflow:visible; }
+.tp-home__hero-copy { min-width:0; }
+.tp-home__eyebrow,
+.tp-home__hero h1,
+.tp-home__hero-copy>p,
+.tp-home__trust { text-shadow:0 2px 12px rgba(0,0,0,.32); }
+.tp-home__hero-chip {
+    max-width:calc(100% - 1rem);
+    min-height:4.8rem;
+    padding:1rem 1.25rem;
+    border:1px solid rgba(255,255,255,.48);
+    background:rgba(8,12,35,.94);
+    color:#fff;
+    box-shadow:0 1rem 2.8rem rgba(0,0,0,.42);
+    backdrop-filter:blur(14px);
+}
+.tp-home__hero-chip--top { top:1rem;right:.4rem; }
+.tp-home__hero-chip--top>b { flex:0 0 auto;color:#ffe08a;font-size:2.8rem;line-height:1; }
+.tp-home__hero-chip--top span { color:#fff;font-size:.95rem;font-weight:950;line-height:1.3; }
+.tp-home__hero-chip--bottom { bottom:.8rem;left:.4rem;flex-wrap:wrap;color:#fff;font-size:.92rem;line-height:1.35; }
+.tp-home__hero-chip--bottom b { color:#75f0c5;font-weight:1000; }
+.tp-home__ribbon {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    align-items:stretch;
+    gap:.8rem;
+    padding:1.2rem 0;
+    color:#fff;
+    letter-spacing:.06em;
+}
+.tp-home__ribbon span {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:4.6rem;
+    padding:.9rem 1rem;
+    border:1px solid rgba(255,220,143,.35);
+    border-radius:1rem;
+    background:linear-gradient(135deg,rgba(43,35,83,.98),rgba(15,48,70,.98));
+    color:#fff;
+    font-size:clamp(.82rem,1vw,1.02rem);
+    font-weight:950;
+    line-height:1.35;
+    text-align:center;
+    text-shadow:0 1px 8px rgba(0,0,0,.55);
+}
+.tp-home__ribbon b { display:none; }
+.tp-home__section-head { gap:1.5rem; }
+.tp-home__section-head>div { min-width:0; }
+.tp-home__section-head>div>span { display:inline-block;color:#ffe08a;font-size:1rem;font-weight:1000;text-shadow:0 1px 8px #000; }
+.tp-home__section-head h2 { color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.48);line-height:1.18; }
+.tp-home__section-head p { color:#f0f2ff;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.5); }
+.tp-home__section-head>button { color:#fff;background:linear-gradient(120deg,#49318e,#125c78);border-color:#ffe08a;text-shadow:0 1px 5px rgba(0,0,0,.4); }
+.tp-home__market-card { grid-template-columns:minmax(20rem,31rem) minmax(0,1fr) minmax(16rem,19rem); }
+.tp-home__market-photo { min-height:27rem; }
+.tp-home__market-photo img { object-position:center 28%; }
+.tp-home__market-photo>span { font-size:1rem;color:#fff;background:rgba(8,12,35,.94);border-color:rgba(255,255,255,.6); }
+.tp-home__market-copy { padding:2rem 0; }
+.tp-home__market-copy>small { color:#ffe08a;font-size:1.05rem; }
+.tp-home__market-copy h3 { color:#fff;line-height:1.16;text-shadow:0 2px 10px rgba(0,0,0,.4); }
+.tp-home__market-copy p { color:#f1f3ff;font-weight:550; }
+.tp-home__market-meta span { color:#fff;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3); }
+.tp-home__market-action { border-left-color:rgba(255,255,255,.28); }
+.tp-home__market-action small { color:#f0f2ff; }
+@media(max-width:1100px) {
+    .tp-home__market-card { grid-template-columns:minmax(17rem,26rem) minmax(0,1fr); }
+}
+@media(max-width:760px) {
+    .tp-home__ribbon { grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem; }
+    .tp-home__ribbon span { min-height:4.2rem;padding:.8rem .55rem;font-size:.82rem; }
+    .tp-home__hero-chip--top { top:.2rem;right:.1rem; }
+    .tp-home__hero-chip--bottom { left:.1rem;bottom:.2rem; }
+    .tp-home__market-photo { height:28rem;min-height:28rem; }
+    .tp-home__market-photo img { object-position:center 24%; }
+    .tp-home__market-copy { padding:1.6rem; }
+}
+@media(max-width:380px) {
+    .tp-home__ribbon { grid-template-columns:minmax(0,1fr); }
+    .tp-home__hero-chip { padding:.75rem .85rem; }
+    .tp-home__hero-chip--top>b { font-size:2.2rem; }
+    .tp-home__hero-chip--top span { font-size:.78rem; }
+    .tp-home__hero-chip--bottom { font-size:.76rem; }
+}
