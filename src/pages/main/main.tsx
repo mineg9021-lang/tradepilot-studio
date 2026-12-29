@@ -366,6 +366,20 @@ const AppWrapper = observer(() => {
     // [/AI]
     return (
         <React.Fragment>
+            {active_tab !== DASHBOARD && (
+                <nav className='tp-platform-nav' aria-label='TradePilot Studio navigation'>
+                    <div className='tp-platform-nav__brand'><span>◆</span><strong>TRADEPILOT</strong><small>.STUDIO</small></div>
+                    <span className='tp-platform-nav__caption'>WORKSPACE</span>
+                    <button type='button' className={active_tab === DASHBOARD ? 'is-active' : ''} onClick={() => handleTabChange(DASHBOARD)}><span>⌂</span> Home</button>
+                    <button type='button' onClick={() => handleTabChange(DASHBOARD)}><span>◇</span> Bots</button>
+                    <button type='button' className={active_tab === 1 ? 'is-active' : ''} onClick={() => handleTabChange(1)}><span>▥</span> Live charts</button>
+                    <button type='button' className={active_tab === 2 ? 'is-active' : ''} onClick={() => handleTabChange(2)}><span>▤</span> Tutorials</button>
+                    <div className='tp-platform-nav__divider' />
+                    <span className='tp-platform-nav__caption'>ACCOUNT</span>
+                    <div className='tp-platform-nav__connection'><i className={connectionStatus === CONNECTION_STATUS.OPENED ? 'is-connected' : ''} />{connectionStatus === CONNECTION_STATUS.OPENED ? 'DERIV CONNECTED' : 'DERIV DISCONNECTED'}</div>
+                    <small className='tp-platform-nav__foot'>Secure market data · Native Deriv execution</small>
+                </nav>
+            )}
             <div className='main'>
                 <div
                     className={classNames('main__container', {
