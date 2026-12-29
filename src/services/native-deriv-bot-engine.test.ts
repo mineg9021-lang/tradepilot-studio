@@ -47,6 +47,7 @@ const flushUntil = async (predicate: () => boolean) => {
 
 const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number } = {}) => {
     let listener: ((message: any) => void) | null = null;
+    let proposalBarrier = 9;
     const historyCalls = new Map<string, number>();
     const historyData = new Map<string, { prices: number[]; times: number[] }>();
     const send = jest.fn(async (request: Record<string, any>) => {
@@ -67,7 +68,10 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             if (count === 1) historyData.set(symbol, history);
             return { history };
         }
-        if (request.proposal) return { proposal: { id: 'proposal-1', ask_price: request.amount, payout: Number(request.amount) * 2 } };
+        if (request.proposal) {
+            if (request.contract_type === 'DIGITMATCH') proposalBarrier = Number(request.barrier);
+            return { proposal: { id: 'proposal-1', ask_price: request.amount, payout: Number(request.amount) * 2 } };
+        }
         if (request.buy) return options.buyError
             ? { error: { code: 'InsufficientBalance', message: 'Insufficient balance' } }
             : { buy: { contract_id: 12345 } };
@@ -77,7 +81,7 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
                 msg_type: 'proposal_open_contract',
                 proposal_open_contract: {
                     contract_id: 12345, is_sold: true, status: profit > 0 ? 'won' : 'lost', profit,
-                    buy_price: 0.35, sell_price: profit > 0 ? 0.55 : 0, entry_tick: 100.08, exit_tick: profit > 0 ? 100.09 : 100.01,
+                    buy_price: 0.35, sell_price: profit > 0 ? 0.55 : 0, entry_tick: 100.08, exit_tick: profit > 0 ? Number((100 + proposalBarrier / 100).toFixed(2)) : 100.01,
                 },
             };
             listener?.({ data: response });
@@ -162,6 +166,21 @@ describe('native Deriv bot bounded execution', () => {
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
         expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === -0.35)).toBe(true);
         expect(updates.some(update => update.status === 'stopped' && /stop-loss reached|consecutive losses reached/i.test(update.message))).toBe(true);
+    });
+
+    it('selects a changing target digit, requests a Digit Matches proposal and verifies its settlement on demo', async () => {
+        const { send } = installDerivMock();
+        const updates: NativeBotUpdate[] = [];
+        const engine = new NativeDerivBotEngine();
+        await engine.run(config({ botId: 'digit-matches', contractType: 'DIGITMATCH', barrier: undefined, maxScanCycles: 1 }), update => updates.push(update));
+        const proposalCall = send.mock.calls.find(([request]) => request.proposal);
+        expect(proposalCall).toBeDefined();
+        expect(proposalCall?.[0].contract_type).toBe('DIGITMATCH');
+        expect(String(proposalCall?.[0].barrier)).toMatch(/^[0-9]$/);
+        expect(send.mock.calls.filter(([request]) => request.buy)).toHaveLength(1);
+        expect(updates.some(update => update.status === 'proposing' && update.message.includes('selected target'))).toBe(true);
+        expect(updates.some(update => update.status === 'settled' && update.lastTrade?.predictionDigit === Number(proposalCall?.[0].barrier))).toBe(true);
+        expect(updates.some(update => update.status === 'settled')).toBe(true);
     });
 
     it('reports a real Deriv purchase rejection instead of claiming success', async () => {
