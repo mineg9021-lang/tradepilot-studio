@@ -61,5 +61,8 @@ describe('background digit intelligence pipeline', () => {
         expect(fresh.sampleSize).toBe(80);
         expect(typeof fresh.reason).toBe('string');
         expect(fresh.signalKey).toContain('1000');
+        expect(fresh.backtest?.observations).toBe(60);
+        expect(fresh.forwardTest?.observations).toBe(1);
+        expect(fresh.randomBaseline?.baselineRate).toBeCloseTo(1 / 7);
     });
 });
