@@ -15,6 +15,9 @@ export type IntelligenceReport = {
     marketDirection: 'up' | 'down' | 'sideways';
     rankScore: number;
     signalKey: string;
+    selectedDigits?: number[];
+    illustrativeSequence?: number[];
+    repetitionPatterns?: { run: number; repeatedPairs: number; unique: number; alternating: boolean; cycleLength: number; longestRun: number };
 };
 
 export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
@@ -29,13 +32,60 @@ export const digitProcessingEngine = (quotes: number[], pipSize: number) => {
 export const digitRecognitionEngine = (digits: number[]) => digits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
 
 export const repetitionPatternEngine = (digits: number[]) => {
+    const clean = digitRecognitionEngine(digits);
     let run = 0;
-    const last = digits[digits.length - 1];
-    for (let index = digits.length - 1; index >= 0 && digits[index] === last; index -= 1) run += 1;
+    const last = clean[clean.length - 1];
+    for (let index = clean.length - 1; index >= 0 && clean[index] === last; index -= 1) run += 1;
     let repeatedPairs = 0;
-    for (let index = 1; index < digits.length; index += 1) if (digits[index] === digits[index - 1]) repeatedPairs += 1;
-    return { run, repeatedPairs, unique: new Set(digits.slice(-12)).size };
+    let longestRun = 0;
+    let currentRun = 0;
+    for (let index = 0; index < clean.length; index += 1) {
+        if (index > 0 && clean[index] === clean[index - 1]) repeatedPairs += 1;
+        currentRun = index > 0 && clean[index] === clean[index - 1] ? currentRun + 1 : 1;
+        longestRun = Math.max(longestRun, currentRun);
+    }
+    const recent = clean.slice(-12);
+    const alternating = recent.length >= 6 && recent.every((digit, index) => index < 2 || digit === recent[index % 2]);
+    let cycleLength = 0;
+    for (let period = 2; period <= 5 && period * 2 <= recent.length; period += 1) {
+        const tail = recent.slice(-period * 2);
+        if (tail.every((digit, index) => digit === tail[index % period])) { cycleLength = period; break; }
+    }
+    return { run, repeatedPairs, unique: new Set(recent).size, alternating, cycleLength, longestRun };
 };
+
+/**
+ * Ranks observed digits from a rolling sample. Frequency, recency and repetition
+ * are descriptive statistics only; this is not a forecast or win-probability model.
+ */
+export const dynamicDigitSelectionEngine = (
+    digitsInput: number[],
+    eligibleDigits: number[] = Array.from({ length: 10 }, (_, digit) => digit),
+    sequenceLength = 10
+) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-80);
+    const allowed = Array.from(new Set(eligibleDigits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9)));
+    const patterns = repetitionPatternEngine(digits);
+    const recent = digits.slice(-20);
+    const candidates = allowed.map(digit => {
+        const count = digits.filter(value => value === digit).length;
+        const recentCount = recent.filter(value => value === digit).length;
+        const lastSeen = digits.lastIndexOf(digit);
+        const recency = lastSeen < 0 ? 0 : (lastSeen + 1) / Math.max(1, digits.length);
+        const repeatPenalty = digit === digits[digits.length - 1] ? Math.max(0, patterns.run - 1) * 4 : 0;
+        const score = (digits.length ? count / digits.length : 0) * 55 +
+            (recent.length ? recentCount / recent.length : 0) * 30 + recency * 15 - repeatPenalty;
+        return { digit, count, recentCount, recency: Number(recency.toFixed(3)), score: Number(score.toFixed(3)) };
+    }).sort((a, b) => b.score - a.score || b.recentCount - a.recentCount || a.digit - b.digit);
+    return candidates.slice(0, Math.max(1, Math.min(10, Math.floor(sequenceLength))));
+};
+
+/** Human-readable ordered illustration of the current rolling digit ranking. */
+export const illustrativeDigitSequenceEngine = (
+    digits: number[],
+    eligibleDigits: number[] = Array.from({ length: 10 }, (_, digit) => digit),
+    sequenceLength = 7
+) => dynamicDigitSelectionEngine(digits, eligibleDigits, sequenceLength).map(candidate => candidate.digit);
 
 export const digitPickerAlgorithmEngine = (digits: number[]) => {
     const counts = Array.from({ length: 10 }, (_, digit) => digits.filter(value => value === digit).length);
@@ -100,6 +150,13 @@ export const validateDigitSignal = (
     const detected = detectionPatternEngine(digits);
     const processed = dataProcessingEngine(quotes);
     const picked = digitPickerAlgorithmEngine(digits);
+    const eligibleDigits = contract === 'DIGITOVER' ? [3, 4, 5, 6, 7, 8, 9]
+        : contract === 'DIGITUNDER' ? [0, 1, 2, 3, 4, 5, 6]
+        : contract === 'DIGITEVEN' ? [0, 2, 4, 6, 8]
+        : contract === 'DIGITODD' ? [1, 3, 5, 7, 9]
+        : Array.from({ length: 10 }, (_, digit) => digit);
+    const selectedDigits = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length).map(candidate => candidate.digit);
+    const illustrativeSequence = illustrativeDigitSequenceEngine(digits, eligibleDigits, Math.min(7, eligibleDigits.length));
     const targetCount = digits.filter(digit => targetMatches(digit, contract, barrier)).length;
     const recent = digits.slice(-12);
     const recentTargetCount = recent.filter(digit => targetMatches(digit, contract, barrier)).length;
@@ -129,6 +186,7 @@ export const validateDigitSignal = (
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
         marketDirection: processed.direction, rankScore,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
+        selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
     };
 };
 
