@@ -251,7 +251,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
         setSettingsMessage('');
     };
-    const filteredBots = BOTS;
     const connectDeriv = async (prompt?: 'registration') => {
         setDerivAuthMessage('');
         try {
@@ -447,7 +446,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <article className={nativeUpdate?.status === 'analyzing' ? 'is-current' : ''}><i>⌕</i><b>ANALYZING</b><small>Reading fresh Deriv ticks</small></article>
                         <article className={['proposing','buying','open','settled'].includes(nativeUpdate?.status || '') ? 'is-current' : ''}><i>◆</i><b>SIGNAL FOUND</b><small>Entry digit and contract checked</small></article>
                         <article className={['buying','open'].includes(nativeUpdate?.status || '') ? 'is-current' : ''}><i>⚡</i><b>PURCHASING</b><small>Deriv purchase confirmation</small></article>
-                        <article className={nativeUpdate?.status === 'settled' ? 'is-current is-result' : ''}><i>{nativeUpdate?.lastTrade?.profit > 0 ? '🏆' : nativeUpdate?.lastTrade?.profit < 0 ? '×' : '✓'}</i><b>TRADE RESULT</b><small>{nativeUpdate?.lastTrade ? (nativeUpdate.lastTrade.profit > 0 ? 'WIN CONFIRMED' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS SETTLED' : 'CONTRACT SETTLED') : 'Waiting for a settled contract'}</small></article>
+                        <article className={nativeUpdate?.status === 'settled' ? 'is-current is-result' : ''}><i>{(nativeUpdate?.lastTrade?.profit ?? 0) > 0 ? '🏆' : (nativeUpdate?.lastTrade?.profit ?? 0) < 0 ? '×' : '✓'}</i><b>TRADE RESULT</b><small>{nativeUpdate?.lastTrade ? (nativeUpdate.lastTrade.profit > 0 ? 'WIN CONFIRMED' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS SETTLED' : 'CONTRACT SETTLED') : 'Waiting for a settled contract'}</small></article>
                     </div>
                     <div className='tp-execution-board__result'>
                         <div><small>SELECTED CONTRACT</small><b>{bot.name} · {bot.contract}</b></div>
