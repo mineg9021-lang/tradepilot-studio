@@ -58,10 +58,6 @@ export type NativeBotUpdate = {
     forwardTest?: IntelligenceReport['forwardTest'];
     randomBaseline?: IntelligenceReport['randomBaseline'];
     payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
-    backtest?: IntelligenceReport['backtest'];
-    forwardTest?: IntelligenceReport['forwardTest'];
-    randomBaseline?: IntelligenceReport['randomBaseline'];
-    payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
 };
 
 type Api = {
