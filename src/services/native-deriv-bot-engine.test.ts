@@ -5,7 +5,6 @@ jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { NativeDerivBotEngine, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
 
-// The engine deliberately waits through a five-second signal revalidation window.
 jest.setTimeout(20000);
 
 const symbols = ['R_10', 'R_25', 'R_50', 'R_75', 'R_100', '1HZ10V', '1HZ15V', '1HZ25V', '1HZ30V', '1HZ50V', '1HZ75V', '1HZ90V', '1HZ100V'];
@@ -32,7 +31,14 @@ const config = (overrides: Partial<NativeBotConfig> = {}): NativeBotConfig => ({
 });
 
 const flushMicrotasks = async () => {
-    for (let index = 0; index < 30; index += 1) await Promise.resolve();
+    for (let index = 0; index < 100; index += 1) await Promise.resolve();
+};
+
+// Wait for the async 13-market scan to reach a known state before advancing fake time.
+// Advancing timers before the five-second countdown is scheduled makes these tests flaky.
+const flushUntil = async (predicate: () => boolean) => {
+    for (let index = 0; index < 2000 && !predicate(); index += 1) await Promise.resolve();
+    if (!predicate()) throw new Error('Timed out waiting for the bot to reach the expected test state.');
 };
 
 const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number } = {}) => {
@@ -46,6 +52,8 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             historyCalls.set(symbol, count);
             const previous = historyData.get(symbol);
             if (count > 1 && options.sameFreshTick && previous) return { history: previous };
+            // A complete, varied sample: 70% of digits satisfy Over 2, with no long
+            // repeated run or alternating pattern. The final recheck gets a new tick.
             const prices = Array.from({ length: 80 }, (_, index) => 100 + (index % 10) / 100);
             if (count > 1) prices[prices.length - 1] = 100.08;
             const now = Math.floor(Date.now() / 1000);
@@ -99,7 +107,7 @@ describe('native Deriv bot bounded execution', () => {
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
-        await flushMicrotasks();
+        await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await run;
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBeGreaterThanOrEqual(14);
@@ -115,8 +123,9 @@ describe('native Deriv bot bounded execution', () => {
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ maxScanCycles: 2 }), update => updates.push(update));
-        await flushMicrotasks();
-        await jest.advanceTimersByTimeAsync(10000);
+        await flushUntil(() => updates.some(update => update.status === 'countdown'));
+        await jest.advanceTimersByTimeAsync(5000);
+        await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         expect(updates.some(update => update.message.includes('SNIPER RECHECK'))).toBe(true);
@@ -124,14 +133,10 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('enforces the configured maximum stake before requesting a proposal', async () => {
-        jest.useFakeTimers();
         const { send } = installDerivMock();
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config({ maxStake: 0.1 }), update => updates.push(update));
-        await flushMicrotasks();
-        await jest.advanceTimersByTimeAsync(5000);
-        await run;
+        await engine.run(config({ maxStake: 0.1 }), update => updates.push(update));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         expect(updates.some(update => update.message.includes('RISK LIMIT REACHED'))).toBe(true);
     });
@@ -142,9 +147,10 @@ describe('native Deriv bot bounded execution', () => {
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1 }), update => updates.push(update));
-        await flushMicrotasks();
+        await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await jest.advanceTimersByTimeAsync(5000);
+        await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
@@ -157,7 +163,7 @@ describe('native Deriv bot bounded execution', () => {
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
-        await flushMicrotasks();
+        await flushUntil(() => updates.some(update => update.status === 'countdown'));
         await expect(run).rejects.toThrow(/Insufficient balance/);
         expect(send.mock.calls.some(([request]) => request.buy)).toBe(true);
         expect(updates.some(update => update.status === 'error')).toBe(true);
