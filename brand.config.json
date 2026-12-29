@@ -7,32 +7,32 @@
     },
     "domain_name": "YourBrand.com",
     "colors": {
-        "primary": "#159FD5",
-        "secondary": "#0B5D7A",
-        "tertiary": "#073B50",
+        "primary": "#3b82f6",
+        "secondary": "#64748b",
+        "tertiary": "#8b5cf6",
         "success": "#10b981",
         "danger": "#ef4444",
         "warning": "#f59e0b",
-        "info": "#159FD5",
-        "neutral": "#7B858D",
-        "black": "#0B0B0D",
+        "info": "#0ea5e9",
+        "neutral": "#6b7280",
+        "black": "#0f172a",
         "white": "#ffffff",
         "grey": {
-            "50": "#F4F7F8",
-            "100": "#E6ECEF",
-            "200": "#CAD4DA",
-            "300": "#AAB8C0",
-            "400": "#7F919B",
-            "500": "#5A6A73",
-            "600": "#3E4B52",
-            "700": "#293238",
-            "800": "#171D21",
-            "900": "#0B0B0D"
+            "50": "#F8FAFC",
+            "100": "#F1F5F9",
+            "200": "#E2E8F0",
+            "300": "#CBD5E1",
+            "400": "#94A3B8",
+            "500": "#64748B",
+            "600": "#475569",
+            "700": "#334155",
+            "800": "#1E293B",
+            "900": "#0F172A"
         }
     },
     "typography": {
         "font_family": {
-            "primary": "Inter, Arial, sans-serif",
+            "primary": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
             "secondary": "Georgia, 'Times New Roman', Times, serif",
             "monospace": "'Courier New', Courier, monospace"
         },
@@ -48,33 +48,12 @@
         }
     },
     "color_variants": {
-        "light_variants": [
-            100,
-            200,
-            300,
-            400,
-            500
-        ],
-        "dark_variants": [
-            600,
-            700,
-            800,
-            900
-        ],
-        "opacity_variants": [
-            10,
-            20,
-            30,
-            40,
-            50,
-            60,
-            70,
-            80,
-            90
-        ]
+        "light_variants": [100, 200, 300, 400, 500],
+        "dark_variants": [600, 700, 800, 900],
+        "opacity_variants": [10, 20, 30, 40, 50, 60, 70, 80, 90]
     },
     "theme_config": {
-        "enable_dynamic_themes": true,
+        "enable_dynamic_themes": false,
         "auto_generate_variants": true,
         "css_variable_prefix": "--brand"
     },
