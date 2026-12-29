@@ -2,7 +2,6 @@ jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
     api_base: { api: null, is_authorized: true, active_symbols: [], pip_sizes: {} },
 }));
 
-import { setImmediate as yieldToEventLoop } from 'node:timers';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { NativeDerivBotEngine, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
 
@@ -41,7 +40,7 @@ const flushUntil = async (predicate: () => boolean) => {
     // Promise-only spinning starves the event loop and can leave async scan continuations
     // pending indefinitely. Yield one real event-loop turn between state checks.
     for (let index = 0; index < 200 && !predicate(); index += 1) {
-        await new Promise<void>(resolve => yieldToEventLoop(resolve));
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     if (!predicate()) throw new Error('Timed out waiting for the bot to reach the expected test state.');
 };
@@ -68,7 +67,7 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             if (count === 1) historyData.set(symbol, history);
             return { history };
         }
-        if (request.proposal) return { proposal: { id: 'proposal-1', ask_price: request.amount } };
+        if (request.proposal) return { proposal: { id: 'proposal-1', ask_price: request.amount, payout: Number(request.amount) * 2 } };
         if (request.buy) return options.buyError
             ? { error: { code: 'InsufficientBalance', message: 'Insufficient balance' } }
             : { buy: { contract_id: 12345 } };
@@ -123,13 +122,12 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('rejects an unchanged signal and retries only up to the configured bounded scan-cycle limit', async () => {
-        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        
         const { send } = installDerivMock({ sameFreshTick: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ maxScanCycles: 2 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
-        await jest.advanceTimersByTimeAsync(5000);
         await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
@@ -147,7 +145,7 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('stops after a settled loss reaches the configured session stop-loss and consecutive-loss limit', async () => {
-        jest.useFakeTimers();
+        
         const { send } = installDerivMock({ settlementProfit: -0.35 });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
