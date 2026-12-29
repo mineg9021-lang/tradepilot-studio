@@ -1,4 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
 import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
@@ -50,6 +51,13 @@ export type NativeBotUpdate = {
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
     selectedMarket?: string | null;
+    selectedDigits?: number[];
+    illustrativeSequence?: number[];
+    repetitionPatterns?: IntelligenceReport['repetitionPatterns'];
+    backtest?: IntelligenceReport['backtest'];
+    forwardTest?: IntelligenceReport['forwardTest'];
+    randomBaseline?: IntelligenceReport['randomBaseline'];
+    payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
 };
 
 type Api = {
@@ -174,8 +182,14 @@ export class NativeDerivBotEngine {
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
+        const processedTradeKeys = new Set<string>();
         let activeSymbol = config.symbol;
         let selectedMarketActive = false;
+        let activeIntelligenceReport: IntelligenceReport | undefined;
+        let latestPayoutEvaluation: NativeBotUpdate['payoutEvaluation'];
+        let selectedDigits: number[] = [];
+        let illustrativeSequence: number[] = [];
+        let repetitionPatterns: IntelligenceReport['repetitionPatterns'];
         const requestedScanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
         const scanSymbols = requestedScanSymbols.filter(symbol => !Array.isArray(apiBase.active_symbols) || apiBase.active_symbols.length === 0 || apiBase.active_symbols.some((market: any) => market?.symbol === symbol));
         const maximumStake = Math.min(1000, Number(config.maxStake ?? 1000), config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
@@ -183,7 +197,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -205,11 +219,11 @@ export class NativeDerivBotEngine {
                     publish('stopped', 'Session take-profit reached. No further contracts will be purchased.');
                     break;
                 }
-                if (sessionProfit <= -config.stopLoss) {
+                if (lossProtectionEngine(sessionProfit, config.stopLoss, consecutiveLosses, config.maxConsecutiveLosses).stopLossReached) {
                     publish('stopped', 'Session stop-loss reached. No further contracts will be purchased.');
                     break;
                 }
-                if (consecutiveLosses >= config.maxConsecutiveLosses) {
+                if (lossProtectionEngine(sessionProfit, config.stopLoss, consecutiveLosses, config.maxConsecutiveLosses).consecutiveLimitReached) {
                     publish('stopped', 'Maximum consecutive losses reached. Trading has stopped.');
                     break;
                 }
@@ -262,6 +276,9 @@ export class NativeDerivBotEngine {
                 activeSymbol = selected.symbol;
                 selectedMarketActive = true;
                 const snapshot = selected;
+                selectedDigits = snapshot.validation.digitCandidates ?? snapshot.validation.selectedDigits ?? [];
+                illustrativeSequence = snapshot.validation.illustrativeSequence ?? [];
+                repetitionPatterns = snapshot.validation.repetitionPatterns;
                 const analysis = snapshot.analysis;
                 latestDigit = analysis.latestDigit;
                 marketDirection = analysis.marketDirection;
@@ -285,6 +302,7 @@ export class NativeDerivBotEngine {
                 }
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
+                activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
                 const freshDigitMatches = contractType === 'DIGITOVER' ? freshDigit > Number(barrier ?? 2)
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
@@ -299,8 +317,15 @@ export class NativeDerivBotEngine {
                     NativeDerivBotEngine.lastScanAt = Date.now();
                     continue;
                 }
+                const freshSignalKey = `${activeSymbol}:${fresh.validation.signalKey}`;
+                const duplicateGuard = duplicateTradePreventionEngine(processedTradeKeys, freshSignalKey);
+                if (!duplicateGuard.allowed) {
+                    selectedMarketActive = false;
+                    publish('analyzing', 'DUPLICATE TRADE PREVENTION · This signal was already processed; no purchase was sent.');
+                    continue;
+                }
                 latestDigit = freshDigit;
-                lastProcessedSignalKey = `${activeSymbol}:${fresh.validation.signalKey}`;
+                lastProcessedSignalKey = freshSignalKey;
                 selectedMarketActive = false;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000) || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
                     publish('stopped', 'RISK LIMIT REACHED · Stake or session risk check failed. No purchase request was sent.');
@@ -328,25 +353,37 @@ export class NativeDerivBotEngine {
                 if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) {
                     throw new Error('Deriv returned an incomplete contract proposal. No purchase was made.');
                 }
+                const offeredPayout = Number(proposal.payout);
+                const payoutEvaluation = payoutExpectedValueCalculator(stake, offeredPayout, fresh.validation.targetShare);
+                latestPayoutEvaluation = { breakEvenProbability: payoutEvaluation.breakEvenProbability, expectedValue: payoutEvaluation.expectedValue, estimatedWinRate: payoutEvaluation.estimatedWinRate, isPositive: payoutEvaluation.isPositive };
+                const tradeValidation = tradeValidationEngine({ evidenceAccepted: fresh.validation.accepted && freshTiming.ready && freshTarget.ready, quote: Number(fresh.latestPrice), payout: offeredPayout, stake, maxStake: Math.min(maximumStake, Number(config.maxStake ?? 1000)), remainingLossBudget: config.stopLoss + sessionProfit });
+                if (!tradeValidation.accepted) {
+                    publish('stopped', 'TRADE VALIDATION REJECTED · Evidence, quote, offered payout or risk budget failed validation. No purchase was sent.');
+                    break;
+                }
+                publish('proposing', `PAYOUT & EXPECTED-VALUE CHECK · Break-even ${Math.round(payoutEvaluation.breakEvenProbability * 100)}% · historical target share ${Math.round(fresh.validation.targetShare * 100)}% · sample diagnostic EV ${Number.isFinite(payoutEvaluation.expectedValue) ? payoutEvaluation.expectedValue.toFixed(3) : 'unavailable'} ${config.currency} (descriptive only, not a forecast).`);
                 if (this.stopped) break;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000)) {
                     publish('stopped', 'RISK LIMIT REACHED · Proposed stake exceeds the configured maximum. No purchase was made.');
                     break;
                 }
 
-                publish('buying', 'PURCHASING · Deriv proposal received; sending the purchase request.');
+                publish('buying', 'PURCHASING · Deriv proposal received, payout and risk validated; sending the purchase request.');
                 const buyResponse = await api.send({ buy: proposal.id, price: Number(proposal.ask_price) });
                 if (buyResponse?.error) {
                     const apiError = buyResponse.error;
                     throw new Error(`Deriv rejected the contract purchase${apiError.code ? ` (${apiError.code})` : ''}: ${apiError.message || 'Unknown API error'}`);
                 }
-                const contractId = Number(buyResponse?.buy?.contract_id);
-                if (!Number.isFinite(contractId)) throw new Error('Deriv did not return a valid contract ID.');
+                const executionConfirmation = executionConfirmationEngine(buyResponse);
+                if (!executionConfirmation.confirmed) throw new Error('Deriv did not confirm the purchase with a valid contract ID.');
+                const contractId = executionConfirmation.contractId;
 
                 publish('open', `Contract #${contractId} is open. Waiting for Deriv settlement.`);
                 const contract = await waitForSettlement(api, contractId, () => {
                     publish('open', `Contract #${contractId} is open on Deriv.`);
                 });
+                const independentVerification = independentResultVerificationEngine(contractId, contract, contractType, Number(barrier ?? 2), Number((api_base as any)?.pip_sizes?.[activeSymbol] ?? 2));
+                if (!independentVerification.verified) throw new Error('Independent result verification failed: Deriv settlement ID, sold status, profit, or exit quote did not match.');
                 const profit = Number(contract?.profit);
                 if (!Number.isFinite(profit)) throw new Error('Deriv settlement did not include a valid profit value.');
                 sessionProfit += profit;

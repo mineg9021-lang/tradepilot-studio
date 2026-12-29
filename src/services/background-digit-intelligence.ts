@@ -15,6 +15,13 @@ export type IntelligenceReport = {
     marketDirection: 'up' | 'down' | 'sideways';
     rankScore: number;
     signalKey: string;
+    selectedDigits?: number[];
+    illustrativeSequence?: number[];
+    repetitionPatterns?: { run: number; repeatedPairs: number; unique: number; alternating: boolean; cycleLength: number; longestRun: number };
+    digitCandidates?: number[];
+    backtest?: { observations: number; hits: number; hitRate: number };
+    forwardTest?: { observations: number; matched: number; matchRate: number };
+    randomBaseline?: { baselineRate: number; observedRate: number; lift: number };
 };
 
 export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
@@ -29,13 +36,60 @@ export const digitProcessingEngine = (quotes: number[], pipSize: number) => {
 export const digitRecognitionEngine = (digits: number[]) => digits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
 
 export const repetitionPatternEngine = (digits: number[]) => {
+    const clean = digitRecognitionEngine(digits);
     let run = 0;
-    const last = digits[digits.length - 1];
-    for (let index = digits.length - 1; index >= 0 && digits[index] === last; index -= 1) run += 1;
+    const last = clean[clean.length - 1];
+    for (let index = clean.length - 1; index >= 0 && clean[index] === last; index -= 1) run += 1;
     let repeatedPairs = 0;
-    for (let index = 1; index < digits.length; index += 1) if (digits[index] === digits[index - 1]) repeatedPairs += 1;
-    return { run, repeatedPairs, unique: new Set(digits.slice(-12)).size };
+    let longestRun = 0;
+    let currentRun = 0;
+    for (let index = 0; index < clean.length; index += 1) {
+        if (index > 0 && clean[index] === clean[index - 1]) repeatedPairs += 1;
+        currentRun = index > 0 && clean[index] === clean[index - 1] ? currentRun + 1 : 1;
+        longestRun = Math.max(longestRun, currentRun);
+    }
+    const recent = clean.slice(-12);
+    const alternating = recent.length >= 6 && recent.every((digit, index) => index < 2 || digit === recent[index % 2]);
+    let cycleLength = 0;
+    for (let period = 2; period <= 5 && period * 2 <= recent.length; period += 1) {
+        const tail = recent.slice(-period * 2);
+        if (tail.every((digit, index) => digit === tail[index % period])) { cycleLength = period; break; }
+    }
+    return { run, repeatedPairs, unique: new Set(recent).size, alternating, cycleLength, longestRun };
 };
+
+/**
+ * Ranks observed digits from a rolling sample. Frequency, recency and repetition
+ * are descriptive statistics only; this is not a forecast or win-probability model.
+ */
+export const dynamicDigitSelectionEngine = (
+    digitsInput: number[],
+    eligibleDigits: number[] = Array.from({ length: 10 }, (_, digit) => digit),
+    sequenceLength = 10
+) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-80);
+    const allowed = Array.from(new Set(eligibleDigits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9)));
+    const patterns = repetitionPatternEngine(digits);
+    const recent = digits.slice(-20);
+    const candidates = allowed.map(digit => {
+        const count = digits.filter(value => value === digit).length;
+        const recentCount = recent.filter(value => value === digit).length;
+        const lastSeen = digits.lastIndexOf(digit);
+        const recency = lastSeen < 0 ? 0 : (lastSeen + 1) / Math.max(1, digits.length);
+        const repeatPenalty = digit === digits[digits.length - 1] ? Math.max(0, patterns.run - 1) * 4 : 0;
+        const score = (digits.length ? count / digits.length : 0) * 55 +
+            (recent.length ? recentCount / recent.length : 0) * 30 + recency * 15 - repeatPenalty;
+        return { digit, count, recentCount, recency: Number(recency.toFixed(3)), score: Number(score.toFixed(3)) };
+    }).sort((a, b) => b.score - a.score || b.recentCount - a.recentCount || a.digit - b.digit);
+    return candidates.slice(0, Math.max(1, Math.min(10, Math.floor(sequenceLength))));
+};
+
+/** Human-readable ordered illustration of the current rolling digit ranking. */
+export const illustrativeDigitSequenceEngine = (
+    digits: number[],
+    eligibleDigits: number[] = Array.from({ length: 10 }, (_, digit) => digit),
+    sequenceLength = 7
+) => dynamicDigitSelectionEngine(digits, eligibleDigits, sequenceLength).map(candidate => candidate.digit);
 
 export const digitPickerAlgorithmEngine = (digits: number[]) => {
     const counts = Array.from({ length: 10 }, (_, digit) => digits.filter(value => value === digit).length);
@@ -100,6 +154,13 @@ export const validateDigitSignal = (
     const detected = detectionPatternEngine(digits);
     const processed = dataProcessingEngine(quotes);
     const picked = digitPickerAlgorithmEngine(digits);
+    const eligibleDigits = contract === 'DIGITOVER' ? [3, 4, 5, 6, 7, 8, 9]
+        : contract === 'DIGITUNDER' ? [0, 1, 2, 3, 4, 5, 6]
+        : contract === 'DIGITEVEN' ? [0, 2, 4, 6, 8]
+        : contract === 'DIGITODD' ? [1, 3, 5, 7, 9]
+        : Array.from({ length: 10 }, (_, digit) => digit);
+    const selectedDigits = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length).map(candidate => candidate.digit);
+    const illustrativeSequence = illustrativeDigitSequenceEngine(digits, eligibleDigits, Math.min(7, eligibleDigits.length));
     const targetCount = digits.filter(digit => targetMatches(digit, contract, barrier)).length;
     const recent = digits.slice(-12);
     const recentTargetCount = recent.filter(digit => targetMatches(digit, contract, barrier)).length;
@@ -123,11 +184,14 @@ export const validateDigitSignal = (
         : !noExcessiveRepeat ? 'Repeated-digit run is too long.'
         : !noConflictingPattern ? 'Conflicting alternating pattern detected.'
         : 'All configured data-quality and signal-agreement gates passed.';
-    const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 : 0;
+    const dynamicRank = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length)[0]?.score ?? 0;
+    const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 + dynamicRank * 0.1 : 0;
     return {
         accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
-        marketDirection: processed.direction, rankScore,
+        marketDirection: processed.direction, rankScore, digitCandidates: selectedDigits,
+        selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
+        backtest, forwardTest, randomBaseline,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
     };
 };
@@ -151,4 +215,100 @@ export const sniperTargetAnalysisEngine = (
     const ready = report.accepted && report.targetShare >= 0.5 && report.recentTargetShare >= 0.5 &&
         report.uniqueRecentDigits >= 5 && report.repetitionRun <= 2 && report.rankScore > 0;
     return { ready, score: report.rankScore, reason: ready ? 'Target distribution and recent agreement passed.' : 'Target distribution or recent agreement is below the execution threshold.' };
+};
+
+
+/** Walk-forward historical replay. It evaluates a ranking rule against later observed ticks; it never sends orders. */
+export const backtestingEngine = (digitsInput: number[], eligibleDigits: number[]) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-250);
+    let observations = 0;
+    let hits = 0;
+    for (let index = 20; index < digits.length; index += 1) {
+        const ranked = dynamicDigitSelectionEngine(digits.slice(Math.max(0, index - 20), index), eligibleDigits, 1);
+        if (!ranked.length) continue;
+        observations += 1;
+        if (digits[index] === ranked[0].digit) hits += 1;
+    }
+    return { observations, hits, hitRate: observations ? hits / observations : 0 };
+};
+
+/** Forward evaluation records new live tick outcomes only; this function has no trading/API capability. */
+export const forwardTestingEngine = (digitsInput: number[], eligibleDigits: number[]) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-80);
+    const ranked = dynamicDigitSelectionEngine(digits.slice(0, -1), eligibleDigits, 1);
+    const observations = digits.length > 1 && ranked.length ? 1 : 0;
+    const matched = observations && digits[digits.length - 1] === ranked[0].digit ? 1 : 0;
+    return { observations, matched, matchRate: observations ? matched / observations : 0 };
+};
+
+/** Compare a measured sample hit rate with a caller-supplied random baseline; not a significance test. */
+export const randomBaselineComparator = (observedRate: number, baselineRate: number) => ({
+    baselineRate,
+    observedRate,
+    lift: baselineRate > 0 ? observedRate / baselineRate : 0,
+});
+
+/** Deriv payout math. payout is gross return including returned stake. */
+export const payoutExpectedValueCalculator = (stake: number, payout: number, estimatedWinRate: number) => {
+    const valid = Number.isFinite(stake) && stake > 0 && Number.isFinite(payout) && payout > stake &&
+        Number.isFinite(estimatedWinRate) && estimatedWinRate >= 0 && estimatedWinRate <= 1;
+    const breakEvenProbability = valid ? stake / payout : 1;
+    const expectedValue = valid ? estimatedWinRate * (payout - stake) - (1 - estimatedWinRate) * stake : NaN;
+    return { valid, breakEvenProbability, expectedValue, estimatedWinRate, isPositive: valid && expectedValue > 0 };
+};
+
+export const lossProtectionEngine = (sessionProfit: number, stopLoss: number, consecutiveLosses: number, maxConsecutiveLosses: number) => ({
+    allowed: Number.isFinite(sessionProfit) && Number.isFinite(stopLoss) && stopLoss > 0 &&
+        sessionProfit > -stopLoss && consecutiveLosses < maxConsecutiveLosses,
+    stopLossReached: sessionProfit <= -stopLoss,
+    consecutiveLimitReached: consecutiveLosses >= maxConsecutiveLosses,
+});
+
+/** In-memory per-session duplicate guard. A key is reserved once and never silently reused. */
+export const duplicateTradePreventionEngine = (seenKeys: Set<string>, signalKey: string) => {
+    if (!signalKey || seenKeys.has(signalKey)) return { allowed: false, duplicate: true };
+    seenKeys.add(signalKey);
+    return { allowed: true, duplicate: false };
+};
+
+export const tradeValidationEngine = (input: {
+    evidenceAccepted: boolean; quote: number; payout: number; stake: number; maxStake: number; remainingLossBudget: number;
+}) => {
+    const checks = {
+        evidence: input.evidenceAccepted,
+        quote: Number.isFinite(input.quote) && input.quote > 0,
+        payout: Number.isFinite(input.payout) && input.payout > input.stake,
+        stake: Number.isFinite(input.stake) && input.stake > 0 && input.stake <= input.maxStake,
+        lossBudget: Number.isFinite(input.remainingLossBudget) && input.remainingLossBudget >= input.stake,
+    };
+    return { accepted: Object.values(checks).every(Boolean), checks };
+};
+
+export const executionConfirmationEngine = (response: any) => {
+    const contractId = Number(response?.buy?.contract_id);
+    return { confirmed: Number.isSafeInteger(contractId) && contractId > 0, contractId };
+};
+
+export const independentResultVerificationEngine = (
+    expectedContractId: number,
+    contract: any,
+    contractType?: IntelligenceContract,
+    barrier = 2,
+    pipSize = 2
+) => {
+    const actualId = Number(contract?.contract_id);
+    const profit = Number(contract?.profit);
+    const exitQuote = Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot);
+    const hasExitQuote = Number.isFinite(exitQuote);
+    const exitDigit = hasExitQuote ? digitProcessingEngine([exitQuote], pipSize)[0] : -1;
+    const status = String(contract?.status ?? '').toLowerCase();
+    const reportedWon = status === 'won' || (status !== 'lost' && profit > 0);
+    let outcomeMatches = Number.isFinite(profit) && (profit === 0 || (reportedWon ? profit > 0 : profit < 0));
+    if (exitDigit >= 0 && contractType === 'DIGITOVER') outcomeMatches = outcomeMatches && ((exitDigit > barrier) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITUNDER') outcomeMatches = outcomeMatches && ((exitDigit < barrier) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITEVEN') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 0) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITODD') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 1) === (profit > 0));
+    const verified = actualId === expectedContractId && Boolean(contract?.is_sold) &&
+        Number.isFinite(profit) && hasExitQuote && outcomeMatches;
+    return { verified, contractIdMatches: actualId === expectedContractId, settled: Boolean(contract?.is_sold), hasProfit: Number.isFinite(profit), hasExitQuote, exitDigit, outcomeMatches };
 };
