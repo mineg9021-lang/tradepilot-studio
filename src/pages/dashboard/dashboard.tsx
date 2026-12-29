@@ -401,7 +401,7 @@ const DashboardComponent = observer((props: Props) => {
                         void winAudio.play().catch(() => setRunMessage('A win was confirmed, but this browser blocked the win sound. Tap Start Bot again after checking your sound settings.'));
                     }
                 }
-                setRunMessage(/^NO VALID SIGNAL\\b/.test(update.message) ? '' : update.message);
+                setRunMessage(/^NO VALID SIGNAL\b/.test(update.message) ? '' : update.message);
                 if (update.status === 'stopped' && update.profit >= targetValue) setShowTargetProfitModal(true);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
@@ -561,7 +561,7 @@ const DashboardComponent = observer((props: Props) => {
                     {settingsMessage && <p className='tp-flash-settings__message' role='alert'>{settingsMessage}</p>}
                     {nativeUpdate?.symbol && nativeUpdate.status === 'countdown' && <div className='tp-flash-settings__scan-note tp-flash-settings__scan-note--selected'><b>AI SELECTED MARKET</b><span>{nativeUpdate.symbol}</span></div>}
                 </section>
-                {(tradeHistory.length > 0 || ['proposing','buying','open'].includes(nativeUpdate?.status || '')) && <section className='tp-trade-board' aria-label='Bot trade results'>
+                {(tradeHistory.length > 0 || ['proposing','buying','open'].includes(nativeUpdate?.status || '') || Boolean(runMessage)) && <section className='tp-trade-board' aria-label='Bot trade results'>
                     <div className='tp-trade-board__head'>
                         <div><span>LIVE EXECUTION</span><h2>TRADE RESULTS</h2></div>
                         <div className={'tp-trade-board__status ' + (['buying','proposing','open'].includes(nativeUpdate?.status || '') ? 'is-active' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'is-win' : 'is-loss') : '')}>
