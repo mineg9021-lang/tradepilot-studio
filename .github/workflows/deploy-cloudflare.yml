@@ -39,6 +39,9 @@ jobs:
       - name: Test premium bot XML templates
         run: npm test -- --runInBand src/pages/premium-bots/premium-bot-xml.test.ts
 
+      - name: Run complete TradePilot test suite
+        run: npm test -- --runInBand
+
       - name: Type-check TradePilot Studio
         run: npm run type-check
 
