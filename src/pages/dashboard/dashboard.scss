@@ -1782,7 +1782,7 @@ body.tp-dashboard-active {
 .tp-template-card__market { font-size:1.2rem; }
 .tp-template-card__description { min-height:5rem; }
 .tp-template-card__footer { margin-top:auto; }
-.tp-template-card:hover @media(max-width:1050px) { .tp-home__feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.tp-home__hero { grid-template-columns:1fr 0.8fr; } }
+@media(max-width:1050px) { .tp-home__feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.tp-home__hero { grid-template-columns:1fr 0.8fr; } }
 @media(max-width:760px) {
   .tp-home { padding:1.2rem 1rem 3rem; }
   .tp-home__hero { grid-template-columns:1fr;gap:1rem;padding:2rem 1.7rem;border-radius:1.6rem; }
@@ -1818,6 +1818,7 @@ body.tp-dashboard-active {
 .tp-home__hero h1 { max-width: 70rem; font-size: clamp(3.8rem, 5.4vw, 6.8rem); }
 .tp-home__hero-copy>p { max-width: 60rem; color: #f0efff; font-size: 1.55rem; line-height: 1.75; }
 .tp-home__hero-art { min-height: 34rem; padding: 1rem; }
+.tp-home__hero-chip { position:absolute;z-index:3;display:flex;align-items:center;gap:.8rem;padding:1rem 1.3rem;border:1px solid rgba(255,255,255,.25);border-radius:1.2rem;color:#fff;background:rgba(13,18,48,.75);box-shadow:0 1rem 2.5rem rgba(0,0,0,.2);backdrop-filter:blur(12px); }
 .tp-home__hero-image-frame {
     position: relative;
     z-index: 1;
