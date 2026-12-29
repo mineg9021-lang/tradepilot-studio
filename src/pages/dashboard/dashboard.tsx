@@ -356,6 +356,17 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>{client.currency || 'USD'} {Number(client.balance || 0).toFixed(2)} <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span><strong>{account.currency || client.currency} {Number(account.balance || 0).toFixed(2)}</strong></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
+            <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
+                <div className='tp-design4-sidebar__label'>WORKSPACE</div>
+                <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>⌂</span> Home</button>
+                <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); document.getElementById('tp-bot-catalogue')?.scrollIntoView({ behavior: 'smooth' }); }}><span>◆</span> Bots</button>
+                <button type='button' onClick={() => _handleTabChange(1)}><span>▥</span> Live charts</button>
+                <button type='button' onClick={() => _handleTabChange(2)}><span>▤</span> Tutorials</button>
+                <div className='tp-design4-sidebar__divider' />
+                <div className='tp-design4-sidebar__label'>ACCOUNT</div>
+                <div className='tp-design4-sidebar__connection'><i className={client?.is_logged_in ? 'is-connected' : ''} /><span>{client?.is_logged_in ? 'DERIV CONNECTED' : 'DERIV NOT CONNECTED'}</span></div>
+                <small>Live market data and execution are supplied by Deriv.</small>
+            </nav>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
             {screen === 'bots' && <section className='tp-overview'>
                 <div className='tp-overview__welcome'>
@@ -402,7 +413,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
             </section>}
-            {screen === 'bots' && <section className='tp-catalog tp-catalog--two-bots'>
+            {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--two-bots'>
                 <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
@@ -420,6 +431,25 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
+                <section className='tp-design4-analysis'>
+                    <div className='tp-design4-panel-head'><span>◆ AI MARKET ANALYSIS</span><small>LIVE ENGINE READOUT</small></div>
+                    <div className='tp-design4-analysis__grid'>
+                        <article><small>LATEST DIGIT</small><strong>{Number.isInteger(nativeUpdate?.latestDigit) && (nativeUpdate?.latestDigit ?? -1) >= 0 ? nativeUpdate?.latestDigit : '—'}</strong><em>From the latest Deriv tick sample</em></article>
+                        <article><small>MARKET DIRECTION</small><strong className='tp-design4-analysis__direction'>{nativeUpdate?.marketDirection ? nativeUpdate.marketDirection.toUpperCase() : 'WAITING'}</strong><em>Short-term price movement</em></article>
+                        <article><small>ANALYSIS PASSES</small><strong>{nativeUpdate?.analysisAttempts ?? 0}</strong><em>Fresh bounded market snapshots</em></article>
+                    </div>
+                    <p>Digit recognition, repetition checks and entry validation run before a proposal is requested. No confidence score or signal is fabricated.</p>
+                </section>
+                <section className='tp-design4-execution'>
+                    <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
+                    <div className='tp-design4-execution__steps'>
+                        {['ANALYZING', 'SIGNAL FOUND', 'PURCHASING', 'RESULT'].map((step, index) => {
+                            const status = nativeUpdate?.status || '';
+                            const active = status === 'analyzing' ? 0 : status === 'proposing' ? 1 : ['buying', 'open'].includes(status) ? 2 : status === 'settled' ? 3 : -1;
+                            return <div key={step} className={index === active ? 'is-active' : index < active ? 'is-complete' : ''}><i>{index < active ? '✓' : index + 1}</i><b>{step}</b></div>;
+                        })}
+                    </div>
+                </section>
                 <section className='tp-native-status' aria-live='polite'>
                     <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BACKGROUND SCANNER ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
                     {showScannerAnimation && isBotRunning && <div className='tp-ai-scanner' aria-hidden='true'><span className='tp-ai-scanner__ring'/><span className='tp-ai-scanner__diamond'>◆</span><b>SCANNING LIVE MARKET</b></div>}
