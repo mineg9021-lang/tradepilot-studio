@@ -209,40 +209,36 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 
 
 
-const RobotArtwork = ({ accent }: { accent: string }) => (
-    <span className={`tp-robot-art tp-robot-art--${accent}`} aria-hidden='true'>
-        <svg viewBox='0 0 240 190' role='presentation'>
-            <defs>
-                <linearGradient id={`robot-shell-${accent}`} x1='0' y1='0' x2='1' y2='1'>
-                    <stop offset='0' stopColor='#ffffff' stopOpacity='.98' />
-                    <stop offset='.48' stopColor='#dce7ff' />
-                    <stop offset='1' stopColor='#8da4d8' />
-                </linearGradient>
-                <linearGradient id={`robot-face-${accent}`} x1='0' y1='0' x2='1' y2='1'>
-                    <stop offset='0' stopColor='#202b55' />
-                    <stop offset='1' stopColor='#10172f' />
-                </linearGradient>
-            </defs>
-            <ellipse cx='120' cy='174' rx='65' ry='9' fill='#142044' opacity='.14' />
-            <path d='M120 22V38' stroke='#dce8ff' strokeWidth='8' strokeLinecap='round' />
-            <circle cx='120' cy='16' r='9' className='tp-robot-art__signal' />
-            <path d='M75 82Q68 48 93 43H147Q172 48 165 82L159 110H81Z' fill={`url(#robot-shell-${accent})`} stroke='#fff' strokeWidth='3' />
-            <rect x='78' y='65' width='84' height='55' rx='19' fill={`url(#robot-face-${accent})`} stroke='#fff' strokeOpacity='.9' strokeWidth='3' />
-            <ellipse cx='101' cy='91' rx='7' ry='9' className='tp-robot-art__eye' />
-            <ellipse cx='139' cy='91' rx='7' ry='9' className='tp-robot-art__eye' />
-            <path d='M105 105Q120 114 135 105' fill='none' stroke='#dbe8ff' strokeWidth='3' strokeLinecap='round' />
-            <path d='M89 122L77 135L83 157Q120 169 157 157L163 135L151 122' fill={`url(#robot-shell-${accent})`} stroke='#fff' strokeWidth='3' strokeLinejoin='round' />
-            <rect x='99' y='128' width='42' height='24' rx='9' className='tp-robot-art__chest' />
-            <path d='M78 132L58 144L52 163M162 132L182 144L188 163' fill='none' stroke='#dce7ff' strokeWidth='11' strokeLinecap='round' />
-            <circle cx='51' cy='166' r='8' fill='#fff' /><circle cx='189' cy='166' r='8' fill='#fff' />
-            <path d='M103 160L98 171M137 160L142 171' stroke='#dce7ff' strokeWidth='10' strokeLinecap='round' />
-            <path d='M87 55L75 48M153 55L165 48' stroke='#fff' strokeOpacity='.85' strokeWidth='4' strokeLinecap='round' />
-        </svg>
-        <span className='tp-robot-art__orbit tp-robot-art__orbit--one' />
-        <span className='tp-robot-art__orbit tp-robot-art__orbit--two' />
-        <b className='tp-robot-art__badge'>{accent === 'under' ? 'U7' : 'O2'}</b>
-    </span>
-);
+const StrategyWomanArtwork = ({ accent }: { accent: string }) => {
+    const palette = accent === 'under'
+        ? { skin: '#a96545', hair: '#171326', outfit: '#35b7c9', glow: '#62d8f0', detail: '#f4d47d' }
+        : accent === 'hero'
+            ? { skin: '#d99b72', hair: '#392047', outfit: '#8a5be8', glow: '#b89aff', detail: '#f6d77e' }
+            : { skin: '#8d553e', hair: '#24182e', outfit: '#d45d87', glow: '#f4a3c1', detail: '#f7d17c' };
+    return (
+        <span className={`tp-woman-art tp-woman-art--${accent}`} aria-hidden='true'>
+            <svg viewBox='0 0 260 220' role='presentation'>
+                <ellipse cx='130' cy='207' rx='74' ry='8' fill='#090d22' opacity='.2' />
+                <circle cx='130' cy='105' r='84' fill={palette.glow} opacity='.16' />
+                <path d='M53 215Q58 161 93 151H167Q202 161 207 215Z' fill={palette.outfit} />
+                <path d='M83 111Q68 45 119 34Q174 23 187 82L180 146Q169 173 130 177Q89 172 78 143Z' fill={palette.hair} />
+                <path d='M92 88Q94 49 130 48Q167 48 169 91L164 133Q157 158 130 161Q103 158 96 132Z' fill={palette.skin} />
+                <path d='M91 91Q88 48 126 39Q170 34 181 83Q155 70 139 64Q121 84 91 91Z' fill={palette.hair} />
+                <path d='M95 102Q106 96 116 102M144 102Q154 96 165 102' fill='none' stroke='#40252a' strokeWidth='3.5' strokeLinecap='round' />
+                <ellipse cx='108' cy='111' rx='4' ry='5' fill='#231c2b' /><ellipse cx='153' cy='111' rx='4' ry='5' fill='#231c2b' />
+                <path d='M122 128Q130 134 139 128' fill='none' stroke='#8f4c4d' strokeWidth='3' strokeLinecap='round' />
+                <path d='M105 151Q130 168 155 151L169 173Q130 196 91 173Z' fill={palette.outfit} />
+                <path d='M112 157L130 179L148 157' fill='none' stroke={palette.detail} strokeWidth='4' strokeLinecap='round' />
+                <circle cx='91' cy='124' r='6' fill={palette.detail}/><circle cx='169' cy='124' r='6' fill={palette.detail}/>
+                <path d={accent === 'under' ? 'M83 83Q55 121 78 163Q54 145 60 101Q63 58 103 39Z' : 'M91 80Q59 111 75 157Q48 133 61 84Q73 42 111 35Z'} fill={palette.hair} />
+                <path d='M173 83Q204 114 183 159Q210 140 199 91Q190 48 154 36Z' fill={palette.hair} />
+                <path d='M108 48Q130 21 153 47' fill='none' stroke={palette.detail} strokeWidth='6' strokeLinecap='round' />
+            </svg>
+            <span className='tp-woman-art__glow' />
+            <b className='tp-woman-art__badge'>{accent === 'under' ? 'U7' : accent === 'hero' ? 'TP' : 'O2'}</b>
+        </span>
+    );
+};
 
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client } = useStore();
@@ -512,42 +508,59 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'home' && <section className='tp-home' aria-label='TradePilot Trading Studio home'>
                 <div className='tp-home__hero'>
                     <div className='tp-home__hero-copy'>
-                        <span className='tp-home__eyebrow'><i /> TRADEPILOT TRADING STUDIO</span>
-                        <h1>Build your strategy.<br /><em>Own your process.</em></h1>
-                        <p>Explore focused trading tools, review market information and manage your trading workflow from one organised workspace.</p>
+                        <span className='tp-home__eyebrow'><i /> THE TRADEPILOT TRADING STUDIO</span>
+                        <h1>Trade with a plan.<br /><em>Stay in control.</em></h1>
+                        <p>A modern trading workspace for exploring digit strategies, following live market prices and managing every trade with clear risk controls.</p>
                         <div className='tp-home__actions'>
                             <button type='button' className='tp-home__primary' onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Explore trading bots <b>→</b></button>
-                            <button type='button' className='tp-home__secondary' onClick={() => _handleTabChange(1)}>View live charts <b>↗</b></button>
+                            <button type='button' className='tp-home__secondary' onClick={() => _handleTabChange(1)}>Explore live charts <b>↗</b></button>
                         </div>
-                        <div className='tp-home__trust'><span>◆</span> Independent trading workspace <i /> Account connection is optional until execution</div>
+                        <div className='tp-home__trust'><span>◆</span> Built for clarity <i /> Your account stays in your control</div>
                     </div>
                     <div className='tp-home__hero-art' aria-hidden='true'>
                         <div className='tp-home__halo tp-home__halo--outer' /><div className='tp-home__halo tp-home__halo--inner' />
                         <div className='tp-home__hero-chip tp-home__hero-chip--top'><b>13</b><span>SUPPORTED<br />MARKETS</span></div>
-                        <div className='tp-home__mascot'><RobotArtwork accent='over' /></div>
-                        <div className='tp-home__hero-chip tp-home__hero-chip--bottom'><span className='tp-home__pulse' /> STRATEGY TOOLS <b>READY</b></div>
+                        <div className='tp-home__mascot'><StrategyWomanArtwork accent='hero' /></div>
+                        <div className='tp-home__hero-chip tp-home__hero-chip--bottom'><span className='tp-home__pulse' /> STRATEGY WORKSPACE <b>READY</b></div>
                     </div>
                 </div>
-                <div className='tp-home__ribbon'><span>PLAN</span><b>◆</b><span>ANALYSE</span><b>◆</b><span>CONFIGURE</span><b>◆</b><span>REVIEW</span></div>
-                <div className='tp-home__section-head'><div><span>THE WORKSPACE</span><h2>Everything starts with a clear plan.</h2><p>Move through your trading workflow with practical tools and clear controls.</p></div><button type='button' onClick={() => setScreen('bots')}>Browse bots <b>→</b></button></div>
+                <div className='tp-home__stats' aria-label='Platform highlights'>
+                    <div><b>13</b><span>Volatility markets supported</span></div><div><b>2</b><span>Digit strategies available</span></div><div><b>24/7</b><span>Market access through Deriv</span></div><div><b>100%</b><span>You control your risk settings</span></div>
+                </div>
+                <div className='tp-home__section-head'><div><span>CHOOSE YOUR STRATEGY</span><h2>Meet your trading assistants.</h2><p>Each strategy has its own workspace, market selector and risk settings.</p></div><button type='button' onClick={() => setScreen('bots')}>View all bots <b>→</b></button></div>
+                <div className='tp-home__strategy-grid'>
+                    {BOTS.map(item => <button type='button' className={`tp-home__strategy-card tp-home__strategy-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)}>
+                        <span className='tp-home__strategy-top'><small>{item.category} STRATEGY</small><b>↗</b></span>
+                        <StrategyWomanArtwork accent={item.accent} />
+                        <span className='tp-home__strategy-title'>{item.name}</span>
+                        <span className='tp-home__strategy-desc'>{item.description}</span>
+                        <span className='tp-home__strategy-bottom'><b>{item.contract}</b><span>Open strategy <strong>→</strong></span></span>
+                    </button>)}
+                </div>
+                <div className='tp-home__section-head tp-home__section-head--tools'><div><span>YOUR WORKSPACE</span><h2>Everything you need, in one place.</h2><p>Move from market research to trade review with a clear, connected workflow.</p></div></div>
                 <div className='tp-home__feature-grid'>
-                    <article className='tp-home__feature tp-home__feature--violet'><span>⌘</span><small>01 / BUILD</small><h3>Strategy builder</h3><p>Open the visual bot workspace and customise rule-based trading strategies.</p></article>
-                    <article className='tp-home__feature tp-home__feature--blue'><span>⌁</span><small>02 / EXPLORE</small><h3>Live market charts</h3><p>Follow supported market prices and review the information available to you.</p></article>
-                    <article className='tp-home__feature tp-home__feature--gold'><span>◈</span><small>03 / CONTROL</small><h3>Risk settings</h3><p>Set stake amounts, limits and stop conditions before choosing to execute.</p></article>
-                    <article className='tp-home__feature tp-home__feature--mint'><span>▤</span><small>04 / REVIEW</small><h3>Trading journal</h3><p>Keep track of activity and outcomes to review your decisions over time.</p></article>
+                    <article className='tp-home__feature tp-home__feature--violet'><span>⌘</span><small>01 / BUILD</small><h3>Strategy workspace</h3><p>Choose a bot and configure its market, stake and contract settings.</p></article>
+                    <article className='tp-home__feature tp-home__feature--blue'><span>⌁</span><small>02 / EXPLORE</small><h3>Live market charts</h3><p>Follow supported market prices and inspect live chart information.</p></article>
+                    <article className='tp-home__feature tp-home__feature--gold'><span>◈</span><small>03 / CONTROL</small><h3>Risk management</h3><p>Set stake amounts, profit targets, loss limits and trade boundaries.</p></article>
+                    <article className='tp-home__feature tp-home__feature--mint'><span>▤</span><small>04 / REVIEW</small><h3>Trading journal</h3><p>Review recorded activity and outcomes to understand your decisions.</p></article>
                 </div>
-                <div className='tp-home__bots-callout'>
-                    <div><span>TRADEPILOT STRATEGIES</span><h2>Two focused digit strategies. One clear starting point.</h2><p>Open the bot library to review each template and enter its existing trading workspace.</p></div>
-                    <button type='button' onClick={() => setScreen('bots')}>View all bots <b>→</b></button>
+                <div className='tp-home__steps'>
+                    <div><span>01</span><b>Choose a strategy</b><p>Open the bot that matches the contract type you want to explore.</p></div>
+                    <div><span>02</span><b>Configure your limits</b><p>Review the market, stake and session risk controls before starting.</p></div>
+                    <div><span>03</span><b>Monitor and review</b><p>Follow execution status and review the recorded results in your workspace.</p></div>
                 </div>
-                <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider of supported market data and trade execution. Trading involves risk; no tool or strategy guarantees profit.</p>
+                <div className='tp-home__closing'>
+                    <div><span>READY TO EXPLORE?</span><h2>Your next step starts with a clear strategy.</h2><p>Open the bot library and review the available trading workspaces.</p></div>
+                    <button type='button' onClick={() => setScreen('bots')}>Explore TradePilot bots <b>→</b></button>
+                </div>
+                <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider of supported market data and trade execution. Trading involves risk; no tool or strategy guarantees profit. Availability of trading features depends on your account and region.</p>
             </section>}
             {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--two-bots'>
                 <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
                         <span className='tp-template-card__top'><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
-                        <RobotArtwork accent={item.accent} />
+                        <StrategyWomanArtwork accent={item.accent} />
                         <span className='tp-template-card__name'>{item.name}</span>
                         <span className='tp-template-card__market'>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</span>
                         <span className='tp-template-card__description'>{item.description}</span>
