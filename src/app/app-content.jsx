@@ -23,6 +23,7 @@ import BotStopped from '../components/bot-stopped';
 import BotBuilder from '../pages/bot-builder';
 import Main from '../pages/main';
 import TradePilotShell from '../components/tradepilot-shell';
+import TradePilotLanding from '../components/tradepilot-landing';
 import './app.scss';
 import '../components/bot-notification/bot-notification.scss';
 
@@ -35,7 +36,7 @@ const PreviewBranding =
 
 const AppContent = observer(() => {
     const [is_api_initialized, setIsApiInitialized] = React.useState(false);
-    const [is_loading, setIsLoading] = React.useState(true);
+    const [is_loading, setIsLoading] = React.useState(false);
     const [startupWarning, setStartupWarning] = React.useState('');
 
     const store = useStore();
@@ -167,7 +168,6 @@ const AppContent = observer(() => {
         };
 
         init();
-        setIsLoading(true);
 
         const retrieveActiveSymbols = async () => {
             const activeSymbols = ApiHelpers?.instance?.active_symbols;
