@@ -8,7 +8,7 @@ import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
 
 type Props = { handleTabChange: (active_number: number) => void };
-type Screen = 'bots' | 'detail';
+type Screen = 'home' | 'bots' | 'detail';
 type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string; barrier?: number };
 type Point = { quote: number; epoch: number };
 
@@ -208,18 +208,50 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 });
 
 
+
+const RobotArtwork = ({ accent }: { accent: string }) => (
+    <span className={`tp-robot-art tp-robot-art--${accent}`} aria-hidden='true'>
+        <svg viewBox='0 0 240 190' role='presentation'>
+            <defs>
+                <linearGradient id={`robot-shell-${accent}`} x1='0' y1='0' x2='1' y2='1'>
+                    <stop offset='0' stopColor='#ffffff' stopOpacity='.98' />
+                    <stop offset='.48' stopColor='#dce7ff' />
+                    <stop offset='1' stopColor='#8da4d8' />
+                </linearGradient>
+                <linearGradient id={`robot-face-${accent}`} x1='0' y1='0' x2='1' y2='1'>
+                    <stop offset='0' stopColor='#202b55' />
+                    <stop offset='1' stopColor='#10172f' />
+                </linearGradient>
+            </defs>
+            <ellipse cx='120' cy='174' rx='65' ry='9' fill='#142044' opacity='.14' />
+            <path d='M120 22V38' stroke='#dce8ff' strokeWidth='8' strokeLinecap='round' />
+            <circle cx='120' cy='16' r='9' className='tp-robot-art__signal' />
+            <path d='M75 82Q68 48 93 43H147Q172 48 165 82L159 110H81Z' fill={`url(#robot-shell-${accent})`} stroke='#fff' strokeWidth='3' />
+            <rect x='78' y='65' width='84' height='55' rx='19' fill={`url(#robot-face-${accent})`} stroke='#fff' strokeOpacity='.9' strokeWidth='3' />
+            <ellipse cx='101' cy='91' rx='7' ry='9' className='tp-robot-art__eye' />
+            <ellipse cx='139' cy='91' rx='7' ry='9' className='tp-robot-art__eye' />
+            <path d='M105 105Q120 114 135 105' fill='none' stroke='#dbe8ff' strokeWidth='3' strokeLinecap='round' />
+            <path d='M89 122L77 135L83 157Q120 169 157 157L163 135L151 122' fill={`url(#robot-shell-${accent})`} stroke='#fff' strokeWidth='3' strokeLinejoin='round' />
+            <rect x='99' y='128' width='42' height='24' rx='9' className='tp-robot-art__chest' />
+            <path d='M78 132L58 144L52 163M162 132L182 144L188 163' fill='none' stroke='#dce7ff' strokeWidth='11' strokeLinecap='round' />
+            <circle cx='51' cy='166' r='8' fill='#fff' /><circle cx='189' cy='166' r='8' fill='#fff' />
+            <path d='M103 160L98 171M137 160L142 171' stroke='#dce7ff' strokeWidth='10' strokeLinecap='round' />
+            <path d='M87 55L75 48M153 55L165 48' stroke='#fff' strokeOpacity='.85' strokeWidth='4' strokeLinecap='round' />
+        </svg>
+        <span className='tp-robot-art__orbit tp-robot-art__orbit--one' />
+        <span className='tp-robot-art__orbit tp-robot-art__orbit--two' />
+        <b className='tp-robot-art__badge'>{accent === 'under' ? 'U7' : 'O2'}</b>
+    </span>
+);
+
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
-        const introTimer = window.setTimeout(() => setShowIntroAnimation(false), 2400);
-        return () => {
-            window.clearTimeout(introTimer);
-            document.body.classList.remove('tp-dashboard-active');
-        };
+        return () => document.body.classList.remove('tp-dashboard-active');
     }, []);
 
-    const [screen, setScreen] = useState<Screen>('bots');
+    const [screen, setScreen] = useState<Screen>('home');
     const [themeIndex, setThemeIndex] = useState(0);
     const dashboardTheme = DASHBOARD_THEMES[themeIndex];
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
@@ -245,7 +277,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-    const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -456,14 +487,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     return (
         <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
-            {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
-                <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
-                <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
-                <div className='tp-intro__core'><b>TP</b><i>◆</i></div>
-                <strong>TRADEPILOT<span>.STUDIO</span></strong>
-                <small className='tp-intro__status'>INITIALIZING DERIV ACCOUNT</small>
-                <em className='tp-intro__substatus'>SECURE CONNECTION · PLEASE WAIT</em>
-            </div>}
+            
             <header className='tp-app__header'>
                 <button type='button' className='tp-theme-cycle' onClick={() => setThemeIndex(index => (index + 1) % DASHBOARD_THEMES.length)} aria-label={`Change dashboard colour theme. Current theme: ${dashboardTheme.name}`} title={`Theme: ${dashboardTheme.name} · click to change`}><span aria-hidden='true'>◉</span><small>{dashboardTheme.name}</small></button>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
@@ -475,8 +499,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
-                <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>⌂</span> Home</button>
-                <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); document.getElementById('tp-bot-catalogue')?.scrollIntoView({ behavior: 'smooth' }); }}><span>◆</span> Bots</button>
+                <button type='button' className={screen === 'home' ? 'is-active' : ''} onClick={() => { setScreen('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>⌂</span> Home</button>
+                <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>◆</span> Bots</button>
                 <button type='button' onClick={() => _handleTabChange(1)}><span>▥</span> Live charts</button>
                 <button type='button' onClick={() => _handleTabChange(2)}><span>▤</span> Tutorials</button>
                 <div className='tp-design4-sidebar__divider' />
@@ -485,11 +509,45 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <small>Live market data and execution are supplied by Deriv.</small>
             </nav>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
+            {screen === 'home' && <section className='tp-home' aria-label='TradePilot Trading Studio home'>
+                <div className='tp-home__hero'>
+                    <div className='tp-home__hero-copy'>
+                        <span className='tp-home__eyebrow'><i /> TRADEPILOT TRADING STUDIO</span>
+                        <h1>Build your strategy.<br /><em>Own your process.</em></h1>
+                        <p>Explore focused trading tools, review market information and manage your trading workflow from one organised workspace.</p>
+                        <div className='tp-home__actions'>
+                            <button type='button' className='tp-home__primary' onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Explore trading bots <b>→</b></button>
+                            <button type='button' className='tp-home__secondary' onClick={() => _handleTabChange(1)}>View live charts <b>↗</b></button>
+                        </div>
+                        <div className='tp-home__trust'><span>◆</span> Independent trading workspace <i /> Account connection is optional until execution</div>
+                    </div>
+                    <div className='tp-home__hero-art' aria-hidden='true'>
+                        <div className='tp-home__halo tp-home__halo--outer' /><div className='tp-home__halo tp-home__halo--inner' />
+                        <div className='tp-home__hero-chip tp-home__hero-chip--top'><b>13</b><span>SUPPORTED<br />MARKETS</span></div>
+                        <div className='tp-home__mascot'><RobotArtwork accent='over' /></div>
+                        <div className='tp-home__hero-chip tp-home__hero-chip--bottom'><span className='tp-home__pulse' /> STRATEGY TOOLS <b>READY</b></div>
+                    </div>
+                </div>
+                <div className='tp-home__ribbon'><span>PLAN</span><b>◆</b><span>ANALYSE</span><b>◆</b><span>CONFIGURE</span><b>◆</b><span>REVIEW</span></div>
+                <div className='tp-home__section-head'><div><span>THE WORKSPACE</span><h2>Everything starts with a clear plan.</h2><p>Move through your trading workflow with practical tools and clear controls.</p></div><button type='button' onClick={() => setScreen('bots')}>Browse bots <b>→</b></button></div>
+                <div className='tp-home__feature-grid'>
+                    <article className='tp-home__feature tp-home__feature--violet'><span>⌘</span><small>01 / BUILD</small><h3>Strategy builder</h3><p>Open the visual bot workspace and customise rule-based trading strategies.</p></article>
+                    <article className='tp-home__feature tp-home__feature--blue'><span>⌁</span><small>02 / EXPLORE</small><h3>Live market charts</h3><p>Follow supported market prices and review the information available to you.</p></article>
+                    <article className='tp-home__feature tp-home__feature--gold'><span>◈</span><small>03 / CONTROL</small><h3>Risk settings</h3><p>Set stake amounts, limits and stop conditions before choosing to execute.</p></article>
+                    <article className='tp-home__feature tp-home__feature--mint'><span>▤</span><small>04 / REVIEW</small><h3>Trading journal</h3><p>Keep track of activity and outcomes to review your decisions over time.</p></article>
+                </div>
+                <div className='tp-home__bots-callout'>
+                    <div><span>TRADEPILOT STRATEGIES</span><h2>Two focused digit strategies. One clear starting point.</h2><p>Open the bot library to review each template and enter its existing trading workspace.</p></div>
+                    <button type='button' onClick={() => setScreen('bots')}>View all bots <b>→</b></button>
+                </div>
+                <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider of supported market data and trade execution. Trading involves risk; no tool or strategy guarantees profit.</p>
+            </section>}
             {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--two-bots'>
                 <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
-                        <span className='tp-template-card__top'><span className={`tp-template-card__icon tp-bot-row__icon--${item.accent}`}>{item.contract === 'DIGITOVER' ? '>' + item.barrier : item.contract === 'DIGITUNDER' ? '<' + item.barrier : item.contract === 'DIGITEVEN' ? 'E' : item.contract === 'DIGITODD' ? 'O' : item.contract === 'CALL' ? '↗' : '↘'}</span><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
+                        <span className='tp-template-card__top'><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
+                        <RobotArtwork accent={item.accent} />
                         <span className='tp-template-card__name'>{item.name}</span>
                         <span className='tp-template-card__market'>{MARKETS.find(market => market.symbol === item.symbol)?.name || item.market}</span>
                         <span className='tp-template-card__description'>{item.description}</span>
