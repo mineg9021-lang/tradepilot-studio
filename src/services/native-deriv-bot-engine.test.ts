@@ -156,7 +156,7 @@ describe('native Deriv bot bounded execution', () => {
         const { send } = installDerivMock({ settlementProfit: -0.35 });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
+        const run = engine.run(config({ stopLoss: 0.35, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await run;
