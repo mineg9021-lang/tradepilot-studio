@@ -220,9 +220,9 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [takeProfit, setTakeProfit] = useState('10');
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('25');
-    const [chartRange, setChartRange] = useState('ticks');
     const [isBotRunning, setIsBotRunning] = useState(false);
     const [nativeUpdate, setNativeUpdate] = useState<NativeBotUpdate | null>(null);
+    const [tradeResults, setTradeResults] = useState<NativeTradeResult[]>([]);
     const engineRef = useRef<NativeDerivBotEngine | null>(null);
     const winAudioRef = useRef<HTMLAudioElement | null>(null);
     const lastWinSoundContractRef = useRef<number | null>(null);
@@ -314,6 +314,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const engine = new NativeDerivBotEngine();
         engineRef.current = engine;
         setNativeUpdate(null);
+        setTradeResults([]);
         setIsBotRunning(true);
         setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
@@ -332,6 +333,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 scanSymbols: MARKETS.map(market => market.symbol),
             }, update => {
                 setNativeUpdate(update);
+                if (update.status === 'settled' && update.lastTrade) {
+                    const settledResult = update.lastTrade;
+                    setTradeResults(current => current.some(item => item.contractId === settledResult.contractId) ? current : [settledResult, ...current].slice(0, 50));
+                }
                 if (update.status === 'settled' && update.lastTrade && update.lastTrade.profit > 0 && lastWinSoundContractRef.current !== update.lastTrade.contractId) {
                     lastWinSoundContractRef.current = update.lastTrade.contractId;
                     const winAudio = winAudioRef.current;
@@ -379,7 +384,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         setSelectedBotId(item.id);
         setSelectedMarket(item.symbol);
         setScreen('detail');
-        setChartRange('ticks');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     return (
@@ -449,22 +453,26 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     {settingsMessage && <p className='tp-flash-settings__message' role='alert'>{settingsMessage}</p>}
                     <div className='tp-flash-settings__scan-note'><b>BACKGROUND AI SCAN · 13/13 MARKETS</b><span>R_10 · R_25 · R_50 · R_75 · R_100 · 1HZ10V · 1HZ15V · 1HZ25V · 1HZ30V · 1HZ50V · 1HZ75V · 1HZ90V · 1HZ100V</span></div>
                 </section>
-                <LiveMarket symbol={selectedMarket} range={chartRange} />
-                <section className='tp-design4-execution'>
-                    <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
-                    <div className='tp-design4-execution__steps'>
-                        {['ANALYZING', 'SIGNAL FOUND', 'PURCHASING', 'RESULT'].map((step, index) => {
-                            const status = nativeUpdate?.status || '';
-                            const active = status === 'analyzing' ? 0 : status === 'proposing' ? 1 : ['buying', 'open'].includes(status) ? 2 : status === 'settled' ? 3 : -1;
-                            return <div key={step} className={index === active ? 'is-active' : index < active ? 'is-complete' : ''}><i>{index === active && index === 0 ? <span className='tp-execution-orb' aria-hidden='true' /> : index < active ? '✓' : index + 1}</i><b>{step === 'RESULT' ? 'RESULTS' : step}</b></div>;
-                        })}
+                <section className='tp-trade-history' aria-label='Settled trade results'>
+                    <div className='tp-trade-history__heading'>
+                        <h2>TRADE RESULTS</h2>
+                        <span>{tradeResults.length} SETTLED {tradeResults.length === 1 ? 'TRADE' : 'TRADES'}</span>
                     </div>
-                </section>
-                <section className='tp-native-status' aria-live='polite'>
-                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BOT RUNNING' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
-                    {nativeUpdate?.status === 'analyzing' && <div className='tp-analysis-orbit' aria-hidden='true'><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--cw'/><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--ccw'/><span className='tp-analysis-orbit__core'>◆</span><small>ANALYZING · FILTERING WEAK SIGNALS</small></div>}
-                    {runMessage && <p>{runMessage}</p>}
-                    {nativeUpdate?.lastTrade && <div className={'tp-trade-result ' + (nativeUpdate.lastTrade.profit > 0 ? 'is-win' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : '')}><div><small>{nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'TRADE LOSS' : 'SETTLED'}</small><b>{nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</b></div><span>ENTRY DIGIT <strong>{nativeUpdate.lastTrade.entryDigit}</strong></span><span>CONTRACT <strong>#{nativeUpdate.lastTrade.contractId}</strong></span><span>PLACED <strong>{nativeUpdate.lastTrade.contractType}</strong></span></div>}
+                    <div className='tp-trade-history__scroll'>
+                        <table className='tp-trade-history__table'>
+                            <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>BUY PRICE AND P/L</th></tr></thead>
+                            <tbody>
+                                {tradeResults.map(result => (
+                                    <tr key={result.contractId}>
+                                        <td><div className='tp-trade-history__type'><span className='tp-trade-history__market-icon'>▥</span><span className='tp-trade-history__direction'>{result.contractType === 'DIGITUNDER' || result.contractType === 'PUT' ? '↘' : '↗'}</span><small>{result.contractType === 'DIGITOVER' ? 'OVER 2' : result.contractType === 'DIGITUNDER' ? 'UNDER 7' : result.contractType}</small></div></td>
+                                        <td><div className='tp-trade-history__spots'><span><i className='is-entry' />{result.entrySpot > 0 ? result.entrySpot.toFixed(2) : '—'}</span><span><i />{result.exitSpot > 0 ? result.exitSpot.toFixed(2) : '—'}</span></div></td>
+                                        <td><div className='tp-trade-history__money'><span>{result.buyPrice.toFixed(2)} {client?.currency || 'USD'}</span><b className={result.profit > 0 ? 'is-profit' : result.profit < 0 ? 'is-loss' : ''}>{result.profit > 0 ? '+' : ''}{result.profit.toFixed(2)} {client?.currency || 'USD'}</b></div></td>
+                                    </tr>
+                                ))}
+                                {!tradeResults.length && <tr><td colSpan={3} className='tp-trade-history__empty'>Settled Deriv trades will appear here with their entry and exit prices, buy price and realized P/L.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
                 <div className='tp-sticky-actions' role='group' aria-label='Bot settings and execution controls'>
                     <button type='button' className='tp-sticky-actions__save' onClick={saveBotSettings}>SAVE SETTINGS</button>
