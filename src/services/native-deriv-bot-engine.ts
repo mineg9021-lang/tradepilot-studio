@@ -165,7 +165,8 @@ export class NativeDerivBotEngine {
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
         let activeSymbol = config.symbol;
-        const scanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
+        const requestedScanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
+        const scanSymbols = requestedScanSymbols.filter(symbol => !Array.isArray(apiBase.active_symbols) || apiBase.active_symbols.length === 0 || apiBase.active_symbols.some((market: any) => market?.symbol === symbol));
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
@@ -202,7 +203,8 @@ export class NativeDerivBotEngine {
                     break;
                 }
                 publish('analyzing', `ANALYZING · Scanning all ${scanSymbols.length} Volatility Indices · pass #${analysisAttempts}/${maximumAnalysisAttempts}.`);
-                const snapshots = await Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol }))));
+                const snapshotResults = await Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol })).catch(() => null)));
+                const snapshots = snapshotResults.filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot !== null);
                 const eligible = snapshots.filter(snapshot => {
                     const candidate = snapshot.analysis;
                     if (candidate.decision !== 'ready') return false;
