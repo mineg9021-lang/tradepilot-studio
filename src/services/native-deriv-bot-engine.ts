@@ -246,7 +246,9 @@ export class NativeDerivBotEngine {
                     break;
                 }
                 if (scanSymbols.length !== 13) throw new Error(`A complete scan requires all 13 Volatility Indices; only ${scanSymbols.length} are available. No trade was attempted.`);
-                publish('analyzing', `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
+                publish('analyzing', config.botId === 'digit-matches'
+                    ? `DIGIT MATCHES · One bounded ${scanMaxTicks}-tick selection pass across 13 markets; a fresh target is sent to Deriv for a one-tick proposal.`
+                    : `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
                 let timeoutHandle: number | undefined;
                 const scanPromise = Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol })).catch(() => null)));
                 const snapshotResults = await Promise.race([scanPromise, new Promise<null>((_, reject) => { timeoutHandle = window.setTimeout(() => reject(new Error('Market scan timed out. No trade was attempted.')), scanTimeoutMs); })]).finally(() => { if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle); });
