@@ -279,7 +279,7 @@ export const tradeValidationEngine = (input: {
         quote: Number.isFinite(input.quote) && input.quote > 0,
         payout: Number.isFinite(input.payout) && input.payout > input.stake,
         stake: Number.isFinite(input.stake) && input.stake > 0 && input.stake <= input.maxStake,
-        lossBudget: Number.isFinite(input.remainingLossBudget) && input.remainingLossBudget > 0,
+        lossBudget: Number.isFinite(input.remainingLossBudget) && input.remainingLossBudget >= input.stake,
     };
     return { accepted: Object.values(checks).every(Boolean), checks };
 };
