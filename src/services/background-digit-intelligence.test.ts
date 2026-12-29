@@ -32,10 +32,12 @@ describe('background digit intelligence pipeline', () => {
     });
     it('detects repeated runs, repeated pairs, alternation and short repeating cycles', () => {
         const patterns = repetitionPatternEngine([1, 2, 1, 2, 1, 2, 4, 4, 4]);
+        const alternating = repetitionPatternEngine([1, 2, 1, 2, 1, 2]);
         expect(patterns.run).toBe(3);
         expect(patterns.repeatedPairs).toBeGreaterThan(0);
         expect(patterns.longestRun).toBe(3);
-        expect(patterns.cycleLength).toBe(2);
+        expect(alternating.alternating).toBe(true);
+        expect(alternating.cycleLength).toBe(2);
     });
     it('requires all validation gates before accepting a fresh candidate', () => {
         const fresh = validateDigitSignal(quotes, 0.01, 'DIGITOVER', 2, 1000, 1000);
