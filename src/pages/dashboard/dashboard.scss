@@ -1681,3 +1681,28 @@ body.tp-dashboard-active {
 
 /* Settled profit and win counters on the green bot dashboard. */
 .tp-flash-dashboard__stats article .is-profit{color:#07883a!important}.tp-flash-dashboard__stats article .is-loss{color:#c62845!important}.tp-flash-dashboard__stats article>i{flex-shrink:0}
+
+
+/* Settled Deriv trade history styled to match the supplied compact results table. */
+.tp-trade-history{margin:1.6rem 0 8.5rem;border:1px solid rgba(255,255,255,.07);border-radius:1.35rem;background:#151918;color:#d5d8d7;overflow:hidden}
+.tp-trade-history__heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem 1.8rem;border-bottom:1px solid rgba(255,255,255,.07)}
+.tp-trade-history__heading h2{margin:0;color:#e8ecea;font-size:1.35rem;font-weight:900;letter-spacing:.09em}
+.tp-trade-history__heading>span{color:#8f9b96;font-size:1.05rem;font-weight:800;letter-spacing:.06em}
+.tp-trade-history__scroll{width:100%;overflow-x:auto}
+.tp-trade-history__table{width:100%;min-width:56rem;border-collapse:collapse;text-align:left}
+.tp-trade-history__table th{padding:1.65rem 1.8rem;color:#c7cdca;font-size:1.25rem;font-weight:850;white-space:nowrap}
+.tp-trade-history__table td{padding:1.25rem 1.8rem;border-top:1px solid rgba(255,255,255,.055);vertical-align:middle}
+.tp-trade-history__type{display:flex;align-items:center;gap:1rem;min-width:10rem}
+.tp-trade-history__market-icon{color:#48a9a1;font-size:2rem}
+.tp-trade-history__direction{color:#e35b69;font-size:2rem;font-weight:900}
+.tp-trade-history__type small{color:#9da7a2;font-size:.95rem;font-weight:850;letter-spacing:.04em}
+.tp-trade-history__spots{display:grid;gap:.65rem}
+.tp-trade-history__spots>span{display:flex;align-items:center;gap:1.1rem;color:#cbd0ce;font-size:1.55rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tp-trade-history__spots i{width:1.05rem;height:1.05rem;border:2px solid #929b97;border-radius:50%;display:inline-block;flex:0 0 auto}
+.tp-trade-history__spots i.is-entry{border:0;background:#e45b69;box-shadow:0 0 0 3px rgba(228,91,105,.17)}
+.tp-trade-history__money{display:grid;gap:.55rem;text-align:right;white-space:nowrap}
+.tp-trade-history__money>span{color:#cbd0ce;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.tp-trade-history__money>b{color:#43aaa0;font-size:1.45rem;font-weight:750;font-variant-numeric:tabular-nums}
+.tp-trade-history__money>b.is-loss{color:#e56b78}
+.tp-trade-history__empty{text-align:center!important;padding:3rem 1.8rem!important;color:#8e9993;font-size:1.2rem;line-height:1.6}
+@media(max-width:680px){.tp-trade-history{margin-top:1.2rem;border-radius:1rem}.tp-trade-history__heading{padding:1.2rem}.tp-trade-history__table th,.tp-trade-history__table td{padding:1.1rem 1.2rem}.tp-trade-history__table th{font-size:1.1rem}.tp-trade-history__spots>span{font-size:1.35rem}.tp-trade-history__money>span,.tp-trade-history__money>b{font-size:1.25rem}}

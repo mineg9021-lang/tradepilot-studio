@@ -27,6 +27,8 @@ export type NativeTradeResult = {
     sellPrice: number;
     settledAt: number;
     entryDigit: number;
+    entrySpot: number;
+    exitSpot: number;
 };
 
 export type NativeBotUpdate = {
@@ -308,6 +310,8 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                     entryDigit: latestDigit,
+                    entrySpot: Number(contract?.entry_tick ?? contract?.entry_spot ?? 0),
+                    exitSpot: Number(contract?.exit_tick ?? contract?.exit_spot ?? 0),
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 await new Promise(resolve => window.setTimeout(resolve, 900));
