@@ -125,12 +125,21 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
                 if (Array.isArray(quotes)) {
                     setPoints(quotes.map((quote: any, index: number) => ({ quote: Number(quote), epoch: Number(times?.[index]) || index })).filter((p: Point) => Number.isFinite(p.quote)));
                     if (quotes.length) {
-                        const latestQuote = Number(quotes[quotes.length - 1]);
-                        setPrice(latestQuote);
                         const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-                        const latestDigit = Number(latestQuote.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
-                        if (Number.isInteger(latestDigit) && latestDigit >= 0 && latestDigit <= 9) onDigit?.(latestDigit);
+                        setPrice(Number(quotes[quotes.length - 1]));
                     }
+                }
+                // Seed the digit-frequency board from actual Deriv ticks, independent of the chart range.
+                const digitHistoryResponse = await api.send({ ticks_history: symbol, end: 'latest', count: 1000, style: 'ticks' });
+                if (disposed) return;
+                if (digitHistoryResponse?.error) throw new Error(digitHistoryResponse.error.message || 'Deriv digit history request failed.');
+                const historicalPrices = digitHistoryResponse?.history?.prices;
+                if (Array.isArray(historicalPrices)) {
+                    const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+                    historicalPrices.forEach((value: any) => {
+                        const digit = Number(Number(value).toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
+                        if (Number.isInteger(digit) && digit >= 0 && digit <= 9) onDigit?.(digit);
+                    });
                 }
                 const tickResponse = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
@@ -213,6 +222,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [sessionStopLoss, setSessionStopLoss] = useState('25');
     const [chartRange, setChartRange] = useState('ticks');
     const [liveDigit, setLiveDigit] = useState<number | null>(null);
+    const [digitHistory, setDigitHistory] = useState<number[]>([]);
     const [isBotRunning, setIsBotRunning] = useState(false);
     const [nativeUpdate, setNativeUpdate] = useState<NativeBotUpdate | null>(null);
     const engineRef = useRef<NativeDerivBotEngine | null>(null);
@@ -261,6 +271,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         setSettingsMessage('');
     };
     const filteredBots = BOTS;
+    const digitStats = useMemo(() => {
+        const counts = Array.from({ length: 10 }, (_, digit) => digitHistory.filter(value => value === digit).length);
+        const total = digitHistory.length;
+        const highest = total ? Math.max(...counts) : 0;
+        const observedCounts = counts.filter(count => count > 0);
+        const lowest = observedCounts.length ? Math.min(...observedCounts) : 0;
+        return counts.map((count, digit) => ({ digit, count, percent: total ? (count / total) * 100 : 0, isMost: total > 0 && count === highest, isLeast: total > 0 && count > 0 && count === lowest }));
+    }, [digitHistory]);
+    const handleLiveDigit = (digit: number) => {
+        setLiveDigit(digit);
+        setDigitHistory(current => [...current, digit].slice(-1000));
+    };
     const connectDeriv = async (prompt?: 'registration') => {
         setDerivAuthMessage('');
         try {
@@ -389,10 +411,14 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
-                <section className='tp-digit-board' aria-label='Latest live Deriv digit'>
-                    <div className='tp-digit-board__head'><div><b>LATEST DERIV DIGIT · {selectedMarket}</b><small>Live last digit from the selected market quote</small></div><span>{liveDigit === null ? 'WAITING FOR TICK' : 'LIVE DIGIT'}</span></div>
-                    <div className='tp-digit-board__grid'>{Array.from({ length: 10 }, (_, digit) => <div key={digit} className={digit === liveDigit ? 'is-current' : ''} aria-label={digit === liveDigit ? 'Latest digit ' + digit : 'Digit ' + digit}><b>{digit}</b><small>{digit === liveDigit ? 'LATEST' : ' '}</small></div>)}</div>
+                <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={handleLiveDigit} />
+                <section className='tp-digit-board' aria-label='Live Deriv digit frequency board'>
+                    <div className='tp-digit-board__head'><div><b>LIVE DIGIT FREQUENCY · {selectedMarket}</b><small>Rolling sample of up to 1,000 actual Deriv ticks · {digitHistory.length} observed</small></div><span>{liveDigit === null ? 'WAITING FOR TICK' : 'LIVE DERIV FEED'}</span></div>
+                    <div className='tp-digit-board__grid'>{digitStats.map(stat => <div key={stat.digit} className={[stat.digit === liveDigit ? 'is-current' : '', stat.isMost ? 'is-most' : '', stat.isLeast ? 'is-least' : ''].filter(Boolean).join(' ')} aria-label={`Digit ${stat.digit}, ${stat.percent.toFixed(1)} percent of observed ticks`}>
+                        <b className='tp-digit-board__ball'>{stat.digit}</b><strong>{stat.percent.toFixed(1)}%</strong><small>{stat.digit === liveDigit ? 'LATEST' : stat.isMost ? 'MOST FREQUENT' : stat.isLeast ? 'LEAST SEEN' : `${stat.count} TICKS`}</small>
+                        <span className='tp-digit-board__track'><i style={{ width: `${stat.percent}%` }} /></span>
+                    </div>)}</div>
+                    <p className='tp-digit-board__note'>Percentages are measured from received Deriv ticks only. They describe recent frequency, not the probability or direction of the next tick.</p>
                 </section>
                 <section className='tp-design4-execution'>
                     <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
