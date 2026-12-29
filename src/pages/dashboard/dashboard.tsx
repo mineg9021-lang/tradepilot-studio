@@ -524,7 +524,7 @@ const DashboardComponent = observer((props: Props) => {
                 </div>
                 <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider for account connection, market data and trade execution. Trading involves risk; no tool or strategy guarantees profit. Photography: Pexels.</p>
             </section>}
-            {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--two-bots'>
+            {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--three-bots'>
                 <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Three focused digit strategies. Select one to open its live trading workspace.</p></div><span>03 BOTS</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
