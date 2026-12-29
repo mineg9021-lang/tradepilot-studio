@@ -248,11 +248,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const { client } = useStore();
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
-        const introTimer = window.setTimeout(() => setShowIntroAnimation(false), 2400);
-        return () => {
-            window.clearTimeout(introTimer);
-            document.body.classList.remove('tp-dashboard-active');
-        };
+        return () => document.body.classList.remove('tp-dashboard-active');
     }, []);
 
     const [screen, setScreen] = useState<Screen>('home');
@@ -281,7 +277,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-    const [showIntroAnimation, setShowIntroAnimation] = useState(true);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -492,14 +487,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     return (
         <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
-            {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
-                <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
-                <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
-                <div className='tp-intro__core'><b>TP</b><i>◆</i></div>
-                <strong>TRADEPILOT<span>.STUDIO</span></strong>
-                <small className='tp-intro__status'>INITIALIZING DERIV ACCOUNT</small>
-                <em className='tp-intro__substatus'>SECURE CONNECTION · PLEASE WAIT</em>
-            </div>}
+            
             <header className='tp-app__header'>
                 <button type='button' className='tp-theme-cycle' onClick={() => setThemeIndex(index => (index + 1) % DASHBOARD_THEMES.length)} aria-label={`Change dashboard colour theme. Current theme: ${dashboardTheme.name}`} title={`Theme: ${dashboardTheme.name} · click to change`}><span aria-hidden='true'>◉</span><small>{dashboardTheme.name}</small></button>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
