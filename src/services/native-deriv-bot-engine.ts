@@ -39,6 +39,7 @@ export type NativeTradeResult = {
 export type NativeBotUpdate = {
     status: 'connecting' | 'analyzing' | 'countdown' | 'proposing' | 'buying' | 'open' | 'settled' | 'stopped' | 'error';
     message: string;
+    symbol?: string;
     profit: number;
     trades: number;
     wins: number;
@@ -180,7 +181,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
+            onUpdate({ status, message, symbol: activeSymbol, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
         };
 
         // One session performs exactly one bounded pass across the configured 13 markets.
