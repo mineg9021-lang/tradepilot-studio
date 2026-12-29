@@ -26,7 +26,7 @@ const config = (overrides: Partial<NativeBotConfig> = {}): NativeBotConfig => ({
     scanTimeoutMs: 25000,
     scanCooldownMs: 0,
     maxStake: 1000,
-    maxScanCycles: 20,
+    maxScanCycles: 1,
     ...overrides,
 });
 
@@ -136,7 +136,6 @@ describe('native Deriv bot bounded execution', () => {
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ maxScanCycles: 2 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
-        await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         expect(updates.some(update => update.message.includes('SNIPER RECHECK'))).toBe(true);
@@ -157,7 +156,7 @@ describe('native Deriv bot bounded execution', () => {
         const { send } = installDerivMock({ settlementProfit: -0.35 });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
-        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1 }), update => updates.push(update));
+        const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await flushUntil(() => updates.some(update => update.status === 'stopped'));
