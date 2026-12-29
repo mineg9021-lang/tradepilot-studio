@@ -221,8 +221,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [maxConsecutiveLosses, setMaxConsecutiveLosses] = useState('3');
     const [sessionStopLoss, setSessionStopLoss] = useState('25');
     const [chartRange, setChartRange] = useState('ticks');
-    const [liveDigit, setLiveDigit] = useState<number | null>(null);
-    const [digitHistory, setDigitHistory] = useState<number[]>([]);
     const [isBotRunning, setIsBotRunning] = useState(false);
     const [nativeUpdate, setNativeUpdate] = useState<NativeBotUpdate | null>(null);
     const engineRef = useRef<NativeDerivBotEngine | null>(null);
@@ -271,18 +269,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         setSettingsMessage('');
     };
     const filteredBots = BOTS;
-    const digitStats = useMemo(() => {
-        const counts = Array.from({ length: 10 }, (_, digit) => digitHistory.filter(value => value === digit).length);
-        const total = digitHistory.length;
-        const highest = total ? Math.max(...counts) : 0;
-        const observedCounts = counts.filter(count => count > 0);
-        const lowest = observedCounts.length ? Math.min(...observedCounts) : 0;
-        return counts.map((count, digit) => ({ digit, count, percent: total ? (count / total) * 100 : 0, isMost: total > 0 && count === highest, isLeast: total > 0 && count > 0 && count === lowest }));
-    }, [digitHistory]);
-    const handleLiveDigit = (digit: number) => {
-        setLiveDigit(digit);
-        setDigitHistory(current => [...current, digit].slice(-1000));
-    };
     const connectDeriv = async (prompt?: 'registration') => {
         setDerivAuthMessage('');
         try {
@@ -341,6 +327,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 stopLoss: stopLossValue,
                 maxConsecutiveLosses: maxLosses,
                 currency: client.currency || 'USD',
+                scanSymbols: MARKETS.map(market => market.symbol),
             }, update => {
                 setNativeUpdate(update);
                 setRunMessage(update.status === 'stopped' && !update.message.includes('No contract was purchased') ? '' : update.message);
@@ -410,16 +397,29 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
 
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
-                <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={handleLiveDigit} />
-                <section className='tp-digit-board' aria-label='Live Deriv digit frequency board'>
-                    <div className='tp-digit-board__head'><div><b>LIVE DIGIT FREQUENCY · {selectedMarket}</b><small>Rolling sample of up to 1,000 actual Deriv ticks · {digitHistory.length} observed</small></div><span>{liveDigit === null ? 'WAITING FOR TICK' : 'LIVE DERIV FEED'}</span></div>
-                    <div className='tp-digit-board__grid'>{digitStats.map(stat => <div key={stat.digit} className={[stat.digit === liveDigit ? 'is-current' : '', stat.isMost ? 'is-most' : '', stat.isLeast ? 'is-least' : ''].filter(Boolean).join(' ')} aria-label={`Digit ${stat.digit}, ${stat.percent.toFixed(1)} percent of observed ticks`}>
-                        <b className='tp-digit-board__ball'>{stat.digit}</b><strong>{stat.percent.toFixed(1)}%</strong><small>{stat.digit === liveDigit ? 'LATEST' : stat.isMost ? 'MOST FREQUENT' : stat.isLeast ? 'LEAST SEEN' : `${stat.count} TICKS`}</small>
-                        <span className='tp-digit-board__track'><i style={{ width: `${stat.percent}%` }} /></span>
-                    </div>)}</div>
-                    <p className='tp-digit-board__note'>Percentages are measured from received Deriv ticks only. They describe recent frequency, not the probability or direction of the next tick.</p>
+                <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
+                    <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
+                    <div className='tp-flash-dashboard__stats'>
+                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
+                        <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
+                        <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
+                    </div>
                 </section>
+                <section className='tp-flash-settings' aria-label='Trading bot configuration'>
+                    <h2><span>✿</span> TRADING BOT</h2>
+                    <p className='tp-flash-settings__intro'>Configure your stake and risk limits before starting the 13-market scanner.</p>
+                    <div className='tp-flash-settings__grid'>
+                        <label>Stake Amount ({client?.currency || 'USD'})<input type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /></label>
+                        <label>Martingale Level<input type='number' min='1' max='10' step='0.1' value={lossMultiplier} onChange={event => setLossMultiplier(event.target.value)} /><small>Multiplier after a settled loss; capped by the configured loss limit.</small></label>
+                        <label>Take Profit (Optional)<input type='number' min='0.01' max='100000' step='0.01' value={takeProfit} onChange={event => setTakeProfit(event.target.value)} /></label>
+                        <label>Stop Loss (Optional)<input type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /></label>
+                        <label>Contract Duration (Ticks)<input type='number' min='1' max='10' step='1' value={durationTicks} onChange={event => setDurationTicks(event.target.value)} /></label>
+                        <label>Maximum Consecutive Losses<input type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /></label>
+                    </div>
+                    {settingsMessage && <p className='tp-flash-settings__message' role='alert'>{settingsMessage}</p>}
+                    <div className='tp-flash-settings__scan-note'><b>BACKGROUND AI SCAN · 13/13 MARKETS</b><span>R_10 · R_25 · R_50 · R_75 · R_100 · 1HZ10V · 1HZ15V · 1HZ25V · 1HZ30V · 1HZ50V · 1HZ75V · 1HZ90V · 1HZ100V</span></div>
+                </section>
+                <LiveMarket symbol={selectedMarket} range={chartRange} />
                 <section className='tp-design4-execution'>
                     <div className='tp-design4-panel-head'><span>⚡ EXECUTION FLOW</span><small>{nativeUpdate?.status ? nativeUpdate.status.toUpperCase() : 'READY'}</small></div>
                     <div className='tp-design4-execution__steps'>
