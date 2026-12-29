@@ -51,8 +51,10 @@ describe('background digit intelligence pipeline', () => {
         expect(duplicateTradePreventionEngine(seen, 'signal-a').allowed).toBe(true);
         expect(duplicateTradePreventionEngine(seen, 'signal-a').duplicate).toBe(true);
         expect(tradeValidationEngine({ evidenceAccepted: true, quote: 100, payout: 2, stake: 1, maxStake: 2, remainingLossBudget: 5 }).accepted).toBe(true);
+        expect(tradeValidationEngine({ evidenceAccepted: true, quote: 100, payout: 2, stake: 1, maxStake: 2, remainingLossBudget: 0.5 }).accepted).toBe(false);
         expect(executionConfirmationEngine({ buy: { contract_id: 123 } }).confirmed).toBe(true);
-        expect(independentResultVerificationEngine(123, { contract_id: 123, is_sold: true, profit: 1, exit_tick: 100.2 }).verified).toBe(true);
+        expect(independentResultVerificationEngine(123, { contract_id: 123, is_sold: true, status: 'won', profit: 1, exit_tick: 100.09 }, 'DIGITOVER', 2, 2).verified).toBe(true);
+        expect(independentResultVerificationEngine(123, { contract_id: 123, is_sold: true, status: 'lost', profit: -1, exit_tick: 100.09 }, 'DIGITOVER', 2, 2).verified).toBe(false);
     });
     it('requires all validation gates before accepting a fresh candidate', () => {
         const fresh = validateDigitSignal(quotes, 0.01, 'DIGITOVER', 2, 1000, 1000);
