@@ -33,6 +33,14 @@ const BOTS: Bot[] = [
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under' },
 ];
 
+const DASHBOARD_THEMES = [
+    { name: 'Soft ivory', bg: '#e8e9e5', panel: '#f0f1ed', panel2: '#e4e6e1', border: '#d2d6d0', text: '#303a37', muted: '#68736e', accent: '#6874c8' },
+    { name: 'Mist blue', bg: '#e4ebef', panel: '#edf2f4', panel2: '#dce6eb', border: '#cbd8df', text: '#2f3e48', muted: '#647580', accent: '#4d8eae' },
+    { name: 'Sage', bg: '#e5ebe4', panel: '#eff3ed', panel2: '#dce6dc', border: '#cad7c9', text: '#334238', muted: '#68796c', accent: '#4d936d' },
+    { name: 'Lavender', bg: '#ebe7f0', panel: '#f3eff6', panel2: '#e3dceb', border: '#d5cbdc', text: '#40384a', muted: '#756a80', accent: '#8563b6' },
+    { name: 'Warm sand', bg: '#eee9df', panel: '#f6f2e9', panel2: '#e7dfd1', border: '#d9d0c0', text: '#463f34', muted: '#817767', accent: '#a47c45' },
+];
+
 const RANGE_OPTIONS = [
     { label: 'Ticks', value: 'ticks', count: 80 },
     { label: '1 min', value: '60', count: 60 },
@@ -212,9 +220,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     }, []);
 
     const [screen, setScreen] = useState<Screen>('bots');
+    const [themeIndex, setThemeIndex] = useState(0);
+    const dashboardTheme = DASHBOARD_THEMES[themeIndex];
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
     const [selectedMarket, setSelectedMarket] = useState('R_75');
     const [stake, setStake] = useState('0.35');
+    const [maxStake, setMaxStake] = useState('1000');
     const [durationTicks, setDurationTicks] = useState('5');
     const [lossMultiplier, setLossMultiplier] = useState('3.5');
     const [takeProfit, setTakeProfit] = useState('10');
@@ -248,6 +259,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         try {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
             setStake(String(saved.stake ?? 0.35));
+            setMaxStake(String(saved.maxStake ?? 1000));
             setDurationTicks(String(saved.durationTicks ?? 5));
             setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
@@ -260,10 +272,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     }, [bot.id]);
     const saveBotSettings = () => {
         const stakeValue = Number(stake);
+        const maxStakeValue = Number(maxStake);
         const durationValue = Number(durationTicks);
         const lossesValue = Number(maxConsecutiveLosses);
         const stopLossValue = Number(sessionStopLoss);
         if (!Number.isFinite(stakeValue) || stakeValue <= 0 || stakeValue > 1000) return setSettingsMessage('Stake must be greater than 0 and no more than 1,000.');
+        if (!Number.isFinite(maxStakeValue) || maxStakeValue < stakeValue || maxStakeValue > 1000) return setSettingsMessage('Maximum permitted stake must be at least the base stake and no more than 1,000.');
         if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10) return setSettingsMessage('Duration must be 1–10 ticks.');
         const multiplierValue = Number(lossMultiplier);
         const takeProfitValue = Number(takeProfit);
@@ -271,7 +285,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         if (!Number.isFinite(takeProfitValue) || takeProfitValue <= 0 || takeProfitValue > 100000) return setSettingsMessage('Take profit must be greater than 0.');
         if (!Number.isInteger(lossesValue) || lossesValue < 1 || lossesValue > 20) return setSettingsMessage('Maximum consecutive losses must be 1–20.');
         if (!Number.isFinite(stopLossValue) || stopLossValue <= 0 || stopLossValue > 100000) return setSettingsMessage('Session stop-loss must be greater than 0.');
-        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
+        window.localStorage.setItem(`tradepilot.botSettings:${bot.id}`, JSON.stringify({ botId: bot.id, market: selectedMarket, stake: stakeValue, maxStake: maxStakeValue, durationTicks: durationValue, lossMultiplier: multiplierValue, takeProfit: takeProfitValue, maxConsecutiveLosses: lossesValue, sessionStopLoss: stopLossValue, updatedAt: new Date().toISOString() }));
         setSettingsMessage('');
     };
     const filteredBots = BOTS;
@@ -327,6 +341,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         if (isBotRunning) return;
         if (!client.is_virtual && !window.confirm('You selected REAL Deriv account ' + client.loginid + '. This bot will purchase real-money contracts through Deriv. Continue?')) return;
         const baseStake = Number(stake);
+        const maxStakeValue = Number(maxStake);
         const lossFactor = Number(lossMultiplier);
         const maxLosses = Number(maxConsecutiveLosses);
         const durationValue = Number(durationTicks);
@@ -334,6 +349,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const stopLossValue = Number(sessionStopLoss);
         const validationError =
             !Number.isFinite(baseStake) || baseStake <= 0 || baseStake > 1000 ? 'Enter a valid stake between 0.01 and 1,000.' :
+            !Number.isFinite(maxStakeValue) || maxStakeValue < baseStake || maxStakeValue > 1000 ? 'Maximum permitted stake must be at least the base stake and no more than 1,000.' :
             !Number.isFinite(lossFactor) || lossFactor < 1 || lossFactor > 10 ? 'Loss multiplier must be between 1 and 10.' :
             !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 20 ? 'Maximum consecutive losses must be 1–20.' :
             !Number.isInteger(durationValue) || durationValue < 1 || durationValue > 10 ? 'Duration must be 1–10 ticks.' :
@@ -365,6 +381,10 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 maxConsecutiveLosses: maxLosses,
                 currency: client.currency || 'USD',
                 scanSymbols: MARKETS.map(market => market.symbol),
+                scanMaxTicks: 80,
+                scanTimeoutMs: 25000,
+                scanCooldownMs: 3000,
+                maxStake: maxStakeValue,
             }, update => {
                 setNativeUpdate(update);
                 if (update.status === 'settled' && update.lastTrade) {
@@ -384,7 +404,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         void winAudio.play().catch(() => setRunMessage('A win was confirmed, but this browser blocked the win sound. Tap Start Bot again after checking your sound settings.'));
                     }
                 }
-                setRunMessage(update.status === 'stopped' && !update.message.includes('No contract was purchased') ? '' : update.message);
+                setRunMessage(update.message);
                 if (update.status === 'stopped' && update.profit >= targetValue) setShowTargetProfitModal(true);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
@@ -435,7 +455,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     return (
-        <main className='tp-app'>
+        <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
             {showIntroAnimation && <div className='tp-intro' role='status' aria-label='Loading TradePilot Studio'>
                 <div className='tp-intro__orbit tp-intro__orbit--clockwise'><i /><i /><i /></div>
                 <div className='tp-intro__orbit tp-intro__orbit--counterclockwise'><i /><i /><i /></div>
@@ -445,9 +465,14 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <em className='tp-intro__substatus'>SECURE CONNECTION · PLEASE WAIT</em>
             </div>}
             <header className='tp-app__header'>
+                <button type='button' className='tp-theme-cycle' onClick={() => setThemeIndex(index => (index + 1) % DASHBOARD_THEMES.length)} aria-label={`Change dashboard colour theme. Current theme: ${dashboardTheme.name}`} title={`Theme: ${dashboardTheme.name} · click to change`}><span aria-hidden='true'>◉</span><small>{dashboardTheme.name}</small></button>
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>SELECT ACCOUNT <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
+            {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
+                <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+            </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
                 <button type='button' className={screen === 'bots' ? 'is-active' : ''} onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>⌂</span> Home</button>
@@ -492,6 +517,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     <p className='tp-flash-settings__intro'>Configure your stake and risk limits before starting the 13-market scanner.</p>
                     <div className='tp-flash-settings__grid'>
                         <label><span className='tp-flash-settings__label'>STAKE AMOUNT ({client?.currency || 'USD'})</span><input aria-label={`Stake Amount in ${client?.currency || 'USD'}`} type='number' min='0.01' max='1000' step='0.01' value={stake} onChange={event => setStake(event.target.value)} /><small className='tp-flash-settings__hint'>Amount used for each trade</small></label>
+                        <label><span className='tp-flash-settings__label'>MAXIMUM PERMITTED STAKE ({client?.currency || 'USD'})</span><input aria-label='Maximum Permitted Stake' type='number' min={stake} max='1000' step='0.01' value={maxStake} onChange={event => setMaxStake(event.target.value)} /><small className='tp-flash-settings__hint'>Hard cap for every stake, including Martingale increases.</small></label>
                         <label><span className='tp-flash-settings__label'>MARTINGALE LEVEL</span><input aria-label='Martingale Level' type='number' min='1' max='10' step='0.1' value={lossMultiplier} onChange={event => setLossMultiplier(event.target.value)} /><small className='tp-flash-settings__hint'>Multiplier after a settled loss; capped by the configured loss limit.</small></label>
                         <label><span className='tp-flash-settings__label'>TAKE PROFIT (OPTIONAL)</span><input aria-label='Take Profit' type='number' min='0.01' max='100000' step='0.01' value={takeProfit} onChange={event => setTakeProfit(event.target.value)} /><small className='tp-flash-settings__hint'>Stop trading when session profit reaches this amount</small></label>
                         <label><span className='tp-flash-settings__label'>STOP LOSS (OPTIONAL)</span><input aria-label='Stop Loss' type='number' min='0.01' max='100000' step='0.01' value={sessionStopLoss} onChange={event => setSessionStopLoss(event.target.value)} /><small className='tp-flash-settings__hint'>Stop trading when session loss reaches this amount</small></label>

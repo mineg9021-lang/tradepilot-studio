@@ -1,0 +1,133 @@
+/**
+ * Background digit intelligence pipeline. All inputs are quotes fetched from Deriv.
+ * Scores are descriptive quality filters, never predictions or win probabilities.
+ */
+export type IntelligenceContract = 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
+export type IntelligenceReport = {
+    accepted: boolean;
+    reason: string;
+    latestDigit: number;
+    sampleSize: number;
+    targetShare: number;
+    recentTargetShare: number;
+    uniqueRecentDigits: number;
+    repetitionRun: number;
+    marketDirection: 'up' | 'down' | 'sideways';
+    rankScore: number;
+    signalKey: string;
+};
+
+export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
+    quotes.filter(value => Number.isFinite(Number(value))).slice(-maxTicks).map(Number);
+
+export const digitProcessingEngine = (quotes: number[], pipSize: number) => {
+    const decimals = Math.max(0, Math.min(8, Number.isInteger(pipSize) ? pipSize : Number.isFinite(pipSize) && pipSize > 0 ? Math.round(-Math.log10(pipSize)) : 2));
+    return digitFetchingEngine(quotes).map(quote => Number(quote.toFixed(decimals).replace('.', '').slice(-1)))
+        .filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
+};
+
+export const digitRecognitionEngine = (digits: number[]) => digits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
+
+export const repetitionPatternEngine = (digits: number[]) => {
+    let run = 0;
+    const last = digits[digits.length - 1];
+    for (let index = digits.length - 1; index >= 0 && digits[index] === last; index -= 1) run += 1;
+    let repeatedPairs = 0;
+    for (let index = 1; index < digits.length; index += 1) if (digits[index] === digits[index - 1]) repeatedPairs += 1;
+    return { run, repeatedPairs, unique: new Set(digits.slice(-12)).size };
+};
+
+export const digitPickerAlgorithmEngine = (digits: number[]) => {
+    const counts = Array.from({ length: 10 }, (_, digit) => digits.filter(value => value === digit).length);
+    return counts.map((count, digit) => ({ digit, count })).sort((a, b) => b.count - a.count || a.digit - b.digit);
+};
+
+export const detectionPatternEngine = (digits: number[]) => {
+    const recent = digits.slice(-12);
+    const alternating = recent.length >= 6 && recent.every((digit, index) => index < 2 || digit === recent[index % 2]);
+    return { alternating, transitions: recent.slice(1).filter((digit, index) => digit !== recent[index]).length };
+};
+
+export const dataProcessingEngine = (quotes: number[]) => {
+    const clean = digitFetchingEngine(quotes);
+    const unique = clean.length > 1 ? new Set(clean.slice(-12)).size : clean.length;
+    const steps = clean.slice(-12).slice(1).map((value, index) => value - clean.slice(-12)[index]);
+    const delta = steps.length ? steps.reduce((sum, value) => sum + value, 0) : 0;
+    const direction: IntelligenceReport['marketDirection'] = delta > 0 ? 'up' : delta < 0 ? 'down' : 'sideways';
+    return { clean, unique, direction };
+};
+
+export const digitSelectionEngine = (digits: number[], contract: IntelligenceContract, barrier: number) => {
+    const latest = digits[digits.length - 1] ?? -1;
+    return latest >= 0 && ((contract === 'DIGITOVER' && latest > barrier) || (contract === 'DIGITUNDER' && latest < barrier) || (contract === 'DIGITEVEN' && latest % 2 === 0) || (contract === 'DIGITODD' && latest % 2 === 1) || !['DIGITOVER', 'DIGITUNDER', 'DIGITEVEN', 'DIGITODD'].includes(contract)) ? latest : null;
+};
+
+export const marketStrengthAnalysisEngine = (targetShare: number, recentTargetShare: number, uniqueRecentDigits: number, repetitionRun: number) => ({
+    targetShare, recentTargetShare, uniqueRecentDigits, repetitionRun,
+    score: recentTargetShare * 40 + uniqueRecentDigits * 3 - repetitionRun * 5,
+    strong: recentTargetShare >= 0.5 && uniqueRecentDigits >= 5 && repetitionRun <= 2,
+});
+
+export const signalValidationEngine = (checks: { complete: boolean; fresh: boolean; latestMatches: boolean; consistent: boolean; diverse: boolean; noExcessiveRepeat: boolean; noConflictingPattern: boolean }) => ({
+    accepted: Object.values(checks).every(Boolean), checks,
+});
+
+export const marketRankingEngine = <T extends { validation: { rankScore: number } }>(markets: T[]) => [...markets].sort((a, b) => b.validation.rankScore - a.validation.rankScore);
+
+export const executionReadinessEngine = (report: Pick<IntelligenceReport, 'accepted' | 'sampleSize' | 'latestDigit'>) => report.accepted && report.sampleSize >= 30 && report.latestDigit >= 0;
+
+const targetMatches = (digit: number, contract: IntelligenceContract, barrier: number) => {
+    if (contract === 'DIGITOVER') return digit > barrier;
+    if (contract === 'DIGITUNDER') return digit < barrier;
+    if (contract === 'DIGITEVEN') return digit % 2 === 0;
+    if (contract === 'DIGITODD') return digit % 2 === 1;
+    return true;
+};
+
+export const validateDigitSignal = (
+    quotesInput: number[],
+    pipSize: number,
+    contract: IntelligenceContract,
+    barrier = contract === 'DIGITUNDER' ? 7 : 2,
+    latestEpoch: number | null = null,
+    nowEpoch = Math.floor(Date.now() / 1000),
+    maxTicks = 80
+): IntelligenceReport => {
+    const quotes = digitFetchingEngine(quotesInput, maxTicks);
+    const digits = digitRecognitionEngine(digitProcessingEngine(quotes, pipSize));
+    const latestDigit = digits[digits.length - 1] ?? -1;
+    const patterns = repetitionPatternEngine(digits);
+    const detected = detectionPatternEngine(digits);
+    const processed = dataProcessingEngine(quotes);
+    const picked = digitPickerAlgorithmEngine(digits);
+    const targetCount = digits.filter(digit => targetMatches(digit, contract, barrier)).length;
+    const recent = digits.slice(-12);
+    const recentTargetCount = recent.filter(digit => targetMatches(digit, contract, barrier)).length;
+    const targetShare = digits.length ? targetCount / digits.length : 0;
+    const recentTargetShare = recent.length ? recentTargetCount / recent.length : 0;
+    const stale = latestEpoch === null || !Number.isFinite(latestEpoch) || nowEpoch - latestEpoch > 15 || latestEpoch > nowEpoch + 2;
+    const complete = digits.length === maxTicks;
+    const latestMatches = latestDigit >= 0 && targetMatches(latestDigit, contract, barrier);
+    const consistent = recent.length === 12 && recentTargetShare >= 0.5;
+    const diverse = patterns.unique >= 5;
+    const noExcessiveRepeat = patterns.run <= 2;
+    const noConflictingPattern = !detected.alternating;
+    const marketStrength = marketStrengthAnalysisEngine(targetShare, recentTargetShare, patterns.unique, patterns.run);
+    const validation = signalValidationEngine({ complete, fresh: !stale, latestMatches, consistent, diverse, noExcessiveRepeat, noConflictingPattern });
+    const accepted = validation.accepted && marketStrength.strong && digitSelectionEngine(digits, contract, barrier) !== null;
+    const reason = !complete ? `Incomplete live sample: ${digits.length}/${maxTicks} ticks.`
+        : stale ? 'Rejected stale or undated market data.'
+        : !latestMatches ? `Latest digit ${latestDigit} does not satisfy the selected contract.`
+        : !consistent ? 'Recent ticks do not agree with the historical target distribution.'
+        : !diverse ? 'Recent digit diversity is too low.'
+        : !noExcessiveRepeat ? 'Repeated-digit run is too long.'
+        : !noConflictingPattern ? 'Conflicting alternating pattern detected.'
+        : 'All configured data-quality and signal-agreement gates passed.';
+    const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 : 0;
+    return {
+        accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
+        uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
+        marketDirection: processed.direction, rankScore,
+        signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
+    };
+};
