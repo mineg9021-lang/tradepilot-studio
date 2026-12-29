@@ -25,6 +25,8 @@ export type NativeTradeResult = {
     buyPrice: number;
     sellPrice: number;
     settledAt: number;
+    entryDigit?: number;
+    exitDigit?: number;
 };
 
 export type NativeBotUpdate = {
@@ -44,6 +46,15 @@ type Api = {
     connection: { readyState: number };
     send: (request: Record<string, unknown>) => Promise<any>;
     onMessage: () => { subscribe: (callback: (message: any) => void) => { unsubscribe: () => void } };
+};
+
+
+const digitFromContractQuote = (value: unknown, pipSize: number): number | undefined => {
+    const quote = Number(value);
+    if (!Number.isFinite(quote)) return undefined;
+    const fixed = quote.toFixed(Math.max(0, Math.min(8, pipSize)));
+    const digit = Number(fixed.replace('.', '').slice(-1));
+    return digit >= 0 && digit <= 9 ? digit : undefined;
 };
 
 const getNativeDerivErrorMessage = (error: unknown) => {
@@ -300,6 +311,8 @@ export class NativeDerivBotEngine {
                     buyPrice: Number(contract?.buy_price ?? proposal.ask_price),
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
+                    entryDigit: latestDigit,
+                    exitDigit: digitFromContractQuote(contract?.exit_tick_display_value ?? contract?.exit_tick, Number((api_base as any)?.pip_sizes?.[config.symbol] ?? 2)),
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 await new Promise(resolve => window.setTimeout(resolve, 900));
