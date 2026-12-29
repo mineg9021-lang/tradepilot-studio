@@ -91,8 +91,10 @@ describe('native Deriv bot bounded execution', () => {
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
         await flushMicrotasks();
+        expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
         await jest.advanceTimersByTimeAsync(5000);
         await run;
+        expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBeGreaterThanOrEqual(14);
         expect(send.mock.calls.filter(([request]) => request.proposal).length).toBe(1);
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(updates.some(update => update.status === 'countdown')).toBe(true);
