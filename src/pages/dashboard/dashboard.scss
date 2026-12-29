@@ -1681,3 +1681,40 @@ body.tp-dashboard-active {
 
 /* Settled profit and win counters on the green bot dashboard. */
 .tp-flash-dashboard__stats article .is-profit{color:#07883a!important}.tp-flash-dashboard__stats article .is-loss{color:#c62845!important}.tp-flash-dashboard__stats article>i{flex-shrink:0}
+
+
+/* Screenshot-inspired settled trade board and animated outcome feedback. */
+.tp-trade-board{margin:1.4rem 0 2rem;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:1.5rem;background:#141817;color:#e9efec;box-shadow:0 1rem 2.5rem rgba(0,0,0,.18)}
+.tp-trade-board__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.35rem 1.5rem;border-bottom:1px solid rgba(255,255,255,.08)}
+.tp-trade-board__head>div:first-child>span{color:#58c98d;font-size:.78rem;font-weight:950;letter-spacing:.16em}
+.tp-trade-board__head h2{margin:.35rem 0 0;color:#f5faf7;font-size:1.35rem;font-weight:1000;letter-spacing:.04em}
+.tp-trade-board__status{display:flex;align-items:center;gap:.65rem;color:#aab5af;font-size:.9rem;font-weight:900;text-align:right}
+.tp-trade-board__status i{width:.65rem;height:.65rem;border-radius:50%;background:#78847d;box-shadow:0 0 0 .3rem rgba(120,132,125,.12)}
+.tp-trade-board__status.is-active i{background:#ffc65a;box-shadow:0 0 0 .3rem rgba(255,198,90,.13);animation:tp-result-pulse 1s infinite}
+.tp-trade-board__status.is-win{color:#48d7a0}.tp-trade-board__status.is-win i{background:#48d7a0}
+.tp-trade-board__status.is-loss{color:#ff7582}.tp-trade-board__status.is-loss i{background:#ff7582}
+.tp-trade-board__scanning{display:flex;align-items:center;gap:.8rem;padding:1rem 1.5rem;color:#c4b2ff;font-size:.88rem;font-weight:900;letter-spacing:.07em}
+.tp-trade-board__message{margin:0;padding:.75rem 1.5rem;color:#aab5af;font-size:.88rem;line-height:1.5}
+.tp-trade-board__table-wrap{width:100%;overflow-x:auto}
+.tp-trade-board__table{width:100%;border-collapse:collapse;min-width:34rem}
+.tp-trade-board__table th{padding:1.25rem 1.35rem;color:#b9c2bd;font-size:.95rem;font-weight:950;text-align:left;white-space:nowrap}
+.tp-trade-board__table td{padding:1rem 1.35rem;border-top:1px solid rgba(255,255,255,.055);vertical-align:middle}
+.tp-trade-board__type{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;color:#aab5af;font-size:.75rem;font-weight:850}
+.tp-trade-board__type b{color:#54bfc1;font-size:1.25rem}.tp-trade-board__type strong{color:#d5dfd9;font-size:.75rem}
+.tp-trade-board__spot{display:flex;align-items:center;gap:.75rem;margin:.18rem 0;color:#d0d8d3;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.tp-trade-board__spot i{width:.72rem;height:.72rem;border:2px solid #aab5af;border-radius:50%}
+.tp-trade-board__spot i.is-entry{border-color:#ff687b;background:#ff687b;box-shadow:inset 0 0 0 2px #f8c5cb}
+.tp-trade-board__money,.tp-trade-board__pnl{display:block;text-align:right;white-space:nowrap;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.tp-trade-board__money{color:#e4ebe7}.tp-trade-board__pnl{margin-top:.3rem;color:#aab5af}
+.tp-trade-board__pnl.is-win{color:#39c99b}.tp-trade-board__pnl.is-loss{color:#ff7181}
+.tp-trade-board__table tr.is-win{animation:tp-row-win .55s ease-out}.tp-trade-board__table tr.is-loss{animation:tp-row-loss .55s ease-out}
+.tp-trade-board__empty td{padding:2.3rem 1.5rem;color:#9ca9a1;text-align:center;font-size:.95rem}
+.tp-trade-board__footer{display:flex;justify-content:space-between;gap:1rem;padding:.95rem 1.35rem;border-top:1px solid rgba(255,255,255,.07);color:#819087;font-size:.7rem;font-weight:900;letter-spacing:.08em}
+.tp-result-float{position:fixed;z-index:1000;right:1.5rem;bottom:7rem;display:flex;flex-direction:column;gap:.2rem;min-width:12rem;padding:1rem 1.3rem;border:1px solid rgba(255,255,255,.12);border-radius:1rem;background:rgba(15,28,22,.96);box-shadow:0 1rem 3rem rgba(0,0,0,.3);pointer-events:none;animation:tp-result-rise-fade 1.9s ease-out forwards}
+.tp-result-float strong{font-size:1.05rem;font-weight:1000}.tp-result-float span{font-size:1.3rem;font-weight:1000;font-variant-numeric:tabular-nums}
+.tp-result-float.is-win{color:#43d9a0;border-color:rgba(67,217,160,.4)}.tp-result-float.is-loss{color:#ff7181;border-color:rgba(255,113,129,.35)}
+@keyframes tp-result-rise-fade{0%{opacity:0;transform:translateY(18px) scale(.96)}12%{opacity:1;transform:translateY(0) scale(1)}55%{opacity:1;transform:translateY(-32px) scale(1)}100%{opacity:0;transform:translateY(-76px) scale(.97)}}
+@keyframes tp-result-pulse{50%{opacity:.45;transform:scale(.8)}}
+@keyframes tp-row-win{50%{background:rgba(37,193,137,.12)}}
+@keyframes tp-row-loss{50%{background:rgba(255,91,112,.12)}}
+@media(max-width:620px){.tp-trade-board__head{align-items:flex-start;flex-direction:column}.tp-trade-board__status{text-align:left}.tp-trade-board__table th,.tp-trade-board__table td{padding:.9rem .75rem}.tp-trade-board__table th{font-size:.78rem}.tp-trade-board__spot{font-size:.95rem}.tp-trade-board__money,.tp-trade-board__pnl{font-size:.9rem}.tp-trade-board__footer{flex-direction:column}.tp-result-float{right:1rem;bottom:6rem}}
