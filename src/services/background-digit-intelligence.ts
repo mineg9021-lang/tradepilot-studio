@@ -290,10 +290,26 @@ export const executionConfirmationEngine = (response: any) => {
     return { confirmed: Number.isSafeInteger(contractId) && contractId > 0, contractId };
 };
 
-export const independentResultVerificationEngine = (expectedContractId: number, contract: any) => {
+export const independentResultVerificationEngine = (
+    expectedContractId: number,
+    contract: any,
+    contractType?: IntelligenceContract,
+    barrier = 2,
+    pipSize = 2
+) => {
     const actualId = Number(contract?.contract_id);
+    const profit = Number(contract?.profit);
+    const exitQuote = Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot);
+    const hasExitQuote = Number.isFinite(exitQuote);
+    const exitDigit = hasExitQuote ? digitProcessingEngine([exitQuote], pipSize)[0] : -1;
+    const status = String(contract?.status ?? '').toLowerCase();
+    const reportedWon = status === 'won' || (status !== 'lost' && profit > 0);
+    let outcomeMatches = Number.isFinite(profit) && (profit === 0 || (reportedWon ? profit > 0 : profit < 0));
+    if (exitDigit >= 0 && contractType === 'DIGITOVER') outcomeMatches = outcomeMatches && ((exitDigit > barrier) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITUNDER') outcomeMatches = outcomeMatches && ((exitDigit < barrier) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITEVEN') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 0) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITODD') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 1) === (profit > 0));
     const verified = actualId === expectedContractId && Boolean(contract?.is_sold) &&
-        Number.isFinite(Number(contract?.profit)) &&
-        Number.isFinite(Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot));
-    return { verified, contractIdMatches: actualId === expectedContractId, settled: Boolean(contract?.is_sold), hasProfit: Number.isFinite(Number(contract?.profit)), hasExitQuote: Number.isFinite(Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot)) };
+        Number.isFinite(profit) && hasExitQuote && outcomeMatches;
+    return { verified, contractIdMatches: actualId === expectedContractId, settled: Boolean(contract?.is_sold), hasProfit: Number.isFinite(profit), hasExitQuote, exitDigit, outcomeMatches };
 };
