@@ -23,7 +23,7 @@ const TradePilotLanding = () => {
                     <a href='#platform'>Platform</a><a href='#how-it-works'>How it works</a><a href='#spotlights'>Spotlights</a>
                 </nav>
                 <div className='tp-landing__actions'>
-                    <button className='tp-landing__login' onClick={signIn}>Log in</button>
+                    <button className='tp-landing__login' onClick={() => signIn(false)}>Log in</button>
                     <button className='tp-landing__signup' onClick={() => signIn(true)}>Create account <span>↗</span></button>
                 </div>
             </header>
@@ -67,7 +67,7 @@ const TradePilotLanding = () => {
                 </section>
 
                 <section className='tp-how' id='how-it-works'>
-                    <div><span className='tp-section__kicker'>A SIMPLE, CLEAR WORKFLOW</span><h2>From first idea to informed action.</h2><p>TradePilot helps you organise the process. You decide whether and when to connect an account or place a trade.</p><button className='tp-landing__signup' onClick={signIn}>Explore TradePilot <span>→</span></button></div>
+                    <div><span className='tp-section__kicker'>A SIMPLE, CLEAR WORKFLOW</span><h2>From first idea to informed action.</h2><p>TradePilot helps you organise the process. You decide whether and when to connect an account or place a trade.</p><button className='tp-landing__signup' onClick={() => signIn(false)}>Explore TradePilot <span>→</span></button></div>
                     <ol><li><b>01</b><div><strong>Create your workspace</strong><p>Set up your access and explore the tools.</p></div></li><li><b>02</b><div><strong>Connect a supported account</strong><p>Deriv is an optional third-party broker connection for supported trading features.</p></div></li><li><b>03</b><div><strong>Configure, review and decide</strong><p>Check your settings and understand the risks before execution.</p></div></li></ol>
                 </section>
 
