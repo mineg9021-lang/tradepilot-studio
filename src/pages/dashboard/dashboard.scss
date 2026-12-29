@@ -2001,3 +2001,56 @@ body.tp-dashboard-active {
     .tp-home__ribbon span { font-size: .72rem; }
     .tp-home__market-photo { height: 24rem; min-height: 24rem; }
 }
+
+
+/* Ivory homepage contrast refinement: preserve the dark hero, make every section below it readable. */
+.tp-home__ribbon {
+    color: #303746;
+    border-bottom-color: #cbd0d8;
+    background: linear-gradient(90deg, rgba(255,255,255,.42), rgba(238,235,248,.55), rgba(255,255,255,.42));
+    border-radius: 1rem;
+    padding: 1.35rem 1.2rem;
+    margin: 1.4rem 0 2.8rem;
+    box-shadow: 0 .5rem 1.5rem rgba(35,39,58,.045);
+}
+.tp-home__ribbon span { color: #303746; font-weight: 950; text-shadow: none; }
+.tp-home__ribbon b { color: #9a6b16; }
+.tp-home__section-head > div > span {
+    color: #8b5d12;
+    font-size: 1.02rem;
+    font-weight: 950;
+    letter-spacing: .16em;
+}
+.tp-home__section-head h2 {
+    color: #202638;
+    font-size: clamp(2.55rem, 3.4vw, 4rem);
+    line-height: 1.12;
+    letter-spacing: -.045em;
+    text-shadow: none;
+}
+.tp-home__section-head p {
+    color: #4c5668;
+    font-size: 1.32rem;
+    line-height: 1.7;
+}
+.tp-home__section-head > button {
+    min-height: 5.2rem;
+    padding: 0 2rem;
+    border: 1px solid #6241bd;
+    border-radius: 1rem;
+    background: linear-gradient(110deg, #6744c7, #49309c);
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 950;
+    box-shadow: 0 .7rem 1.8rem rgba(82,57,163,.2);
+}
+.tp-home__section-head > button b { color: #ffe29a; }
+.tp-home__disclaimer { color: #596273; }
+.tp-home__feature { box-shadow: 0 .9rem 2rem rgba(34,39,57,.1); }
+@media (max-width: 680px) {
+    .tp-home__ribbon { justify-content: center; }
+    .tp-home__ribbon span { color: #303746; font-size: .82rem; }
+    .tp-home__section-head h2 { color: #202638; }
+    .tp-home__section-head p { color: #4c5668; }
+    .tp-home__section-head > button { width: 100%; justify-content: center; }
+}
