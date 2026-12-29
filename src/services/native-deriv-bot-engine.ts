@@ -192,6 +192,11 @@ export class NativeDerivBotEngine {
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
             while (!this.stopped) {
+                // Enforce the configured stake ceiling before any market scan or signal wait.
+                if (stake > maximumStake || stake > Number(config.maxStake ?? 1000)) {
+                    publish('stopped', 'RISK LIMIT REACHED · Initial or next stake exceeds the configured maximum. No purchase request was sent.');
+                    break;
+                }
                 if (trades >= 20) {
                     publish('stopped', 'Session limit of 20 settled trades reached. Start a new session when ready.');
                     break;
