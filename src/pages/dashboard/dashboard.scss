@@ -1549,3 +1549,37 @@ body.tp-dashboard-active {
 @media(prefers-reduced-motion:reduce) {
   .tp-template-card,.tp-design4-sidebar>button { transition:none; }
 }
+
+/* Live digit board and finite, signal-gated execution treatment */
+.tp-digit-board,.tp-detail-account-metrics{margin:1.4rem 0;padding:1.6rem;border:1px solid rgba(165,132,255,.25);border-radius:1.6rem;background:linear-gradient(145deg,rgba(25,20,49,.98),rgba(13,23,43,.98));box-shadow:0 1rem 3rem rgba(0,0,0,.18)}
+.tp-digit-board__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.2rem}
+.tp-digit-board__head b{display:block;color:#f0d18a;font-size:1.15rem;letter-spacing:.09em}
+.tp-digit-board__head small{display:block;margin-top:.4rem;color:#aaa0c7;font-size:1rem}
+.tp-digit-board__head>span{color:#5be4b4;font-size:.9rem;font-weight:950;letter-spacing:.08em}
+.tp-digit-board__grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:.65rem}
+.tp-digit-board__grid>div{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:6.5rem;border:1px solid rgba(161,136,220,.22);border-radius:1rem;background:rgba(9,15,34,.7)}
+.tp-digit-board__grid b{color:#e8e0ff;font-size:2.1rem;font-weight:1000}
+.tp-digit-board__grid small{margin-top:.3rem;color:#847b9e;font-size:.72rem;font-weight:900}
+.tp-digit-board__grid>div.is-current{border-color:#f4ce7b;background:linear-gradient(145deg,rgba(108,71,178,.65),rgba(21,111,162,.5));box-shadow:0 0 1.6rem rgba(102,166,255,.3)}
+.tp-digit-board__grid>div.is-current b{color:#ffe5a0;text-shadow:0 0 1rem rgba(255,205,104,.5)}
+.tp-detail-account-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.tp-detail-account-metrics article{display:flex;flex-direction:column;gap:.5rem;padding:1.2rem;border-radius:1rem;background:rgba(8,14,32,.65);border:1px solid rgba(161,136,220,.18)}
+.tp-detail-account-metrics small{color:#968ab5;font-size:.85rem;font-weight:950;letter-spacing:.08em}
+.tp-detail-account-metrics b{color:#f5d58c;font-size:1.8rem;font-weight:1000;font-variant-numeric:tabular-nums}
+.tp-detail-account-metrics b.is-profit{color:#60e3b3}.tp-detail-account-metrics b.is-loss{color:#ff879b}
+.tp-detail-account-metrics span{color:#a69bbb;font-size:.9rem}
+.tp-analysis-orbit{display:flex;align-items:center;gap:1.2rem;min-height:8rem;margin:1.1rem 0;padding:1rem 1.2rem;border:1px solid rgba(157,128,255,.2);border-radius:1.2rem;background:rgba(9,13,31,.65)}
+.tp-analysis-orbit__ring{position:relative;display:block;flex:0 0 4.6rem;width:4.6rem;height:4.6rem;border:2px solid rgba(105,193,255,.3);border-top-color:#f4cf7b;border-right-color:#a47aff;border-radius:50%;box-shadow:0 0 1.2rem rgba(113,105,255,.22)}
+.tp-analysis-orbit__ring:after{content:'';position:absolute;top:-.35rem;left:50%;width:.8rem;height:.8rem;border-radius:50%;background:#f4d17e;box-shadow:0 0 1rem #f4d17e}
+.tp-analysis-orbit__ring--cw{animation:tp-orbit-cw 1.7s linear infinite}
+.tp-analysis-orbit__ring--ccw{position:absolute;margin-left:.5rem;width:3.6rem;height:3.6rem;flex-basis:3.6rem;border-color:rgba(72,184,255,.45);border-bottom-color:#4bc6ff;animation:tp-orbit-ccw 1.2s linear infinite}
+.tp-analysis-orbit__core{position:absolute;margin-left:1.55rem;color:#ffe09a;font-size:1.2rem;animation:tp-orbit-burst 2.2s ease-in-out infinite}
+.tp-analysis-orbit small{color:#c7b7ed;font-size:.9rem;font-weight:950;letter-spacing:.1em}
+.tp-trade-result{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;margin-top:1.2rem;padding:1.2rem;border:1px solid rgba(165,132,255,.22);border-radius:1.1rem;background:rgba(8,14,32,.72)}
+.tp-trade-result>div{display:flex;flex-direction:column;gap:.25rem;margin-right:auto}
+.tp-trade-result>div small{color:#b5a7d3;font-weight:950;letter-spacing:.1em}.tp-trade-result>div b{color:#fff;font-size:1.5rem}
+.tp-trade-result.is-win>div b{color:#61e5b6}.tp-trade-result.is-loss>div b{color:#ff879b}
+.tp-trade-result>span{display:flex;align-items:center;gap:.5rem;color:#988db0;font-size:.8rem;font-weight:900}.tp-trade-result>span strong{color:#f1d18a;font-size:1rem}
+@keyframes tp-orbit-cw{to{transform:rotate(360deg)}}@keyframes tp-orbit-ccw{to{transform:rotate(-360deg)}}
+@keyframes tp-orbit-burst{0%,65%,100%{transform:scale(1);opacity:1}75%{transform:scale(2.2);opacity:.9}88%{transform:scale(.35);opacity:.1}}
+@media(max-width:680px){.tp-digit-board__grid{grid-template-columns:repeat(5,minmax(0,1fr))}.tp-detail-account-metrics{grid-template-columns:1fr}.tp-digit-board__head{align-items:flex-start;flex-direction:column}}

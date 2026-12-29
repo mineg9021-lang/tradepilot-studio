@@ -25,6 +25,7 @@ export type NativeTradeResult = {
     buyPrice: number;
     sellPrice: number;
     settledAt: number;
+    entryDigit: number;
 };
 
 export type NativeBotUpdate = {
@@ -157,6 +158,7 @@ export class NativeDerivBotEngine {
         let stake = config.stake;
         // Over 2 is the default leg; after a settled loss, alternate to Under 7.
         let analysisAttempts = 0;
+        const maximumAnalysisAttempts = 30;
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
@@ -167,7 +169,7 @@ export class NativeDerivBotEngine {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
         };
 
-        // Analysis continues until Stop; trade count, take-profit, stop-loss and loss-streak guards remain active.
+        // Each session is finite and stops after 30 fresh analysis passes.
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
@@ -192,6 +194,10 @@ export class NativeDerivBotEngine {
                 let contractType = config.contractType;
                 const barrier = config.barrier;
                 analysisAttempts += 1;
+                if (analysisAttempts > maximumAnalysisAttempts) {
+                    publish('stopped', 'Analysis limit reached (30 fresh samples). No further scanning or purchases will occur.');
+                    break;
+                }
                 publish('analyzing', `ANALYZING · Reading fresh 80-tick sample #${analysisAttempts}.`);
                 const snapshot = await getMarketAnalysis(api, config);
                 const analysis = snapshot.analysis;
@@ -300,6 +306,7 @@ export class NativeDerivBotEngine {
                     buyPrice: Number(contract?.buy_price ?? proposal.ask_price),
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
+                    entryDigit: latestDigit,
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 await new Promise(resolve => window.setTimeout(resolve, 900));

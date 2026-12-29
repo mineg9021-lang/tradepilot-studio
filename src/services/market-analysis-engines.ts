@@ -54,9 +54,14 @@ export const analyzeMarketSnapshot = (
         : trendDelta < -trendThreshold
             ? 'down'
             : 'sideways';
-    const decision = digits.length === 80 && latestDigit >= 0 ? 'ready' : 'skip';
-    const reason = decision === 'ready'
-        ? 'The finite 80-tick sample is complete; no percentage filter is applied.'
-        : `Insufficient valid ticks: ${digits.length} of 80 received. No trade should be requested.`;
+    const sampleComplete = digits.length === 80 && latestDigit >= 0;
+    const qualityFloor = contractType === 'DIGITOVER' ? 0.65 : 0.42;
+    const signalQualityReady = targetShare >= qualityFloor && repetitionRun <= 3 && timingScore >= 40;
+    const decision = sampleComplete && signalQualityReady ? 'ready' : 'skip';
+    const reason = !sampleComplete
+        ? `Insufficient valid ticks: ${digits.length} of 80 received. No trade should be requested.`
+        : !signalQualityReady
+            ? `Weak signal rejected: target distribution ${Math.round(targetShare * 100)}%, repetition run ${repetitionRun}, timing diversity ${timingScore}/100. Waiting for a stronger fresh sample.`
+            : 'The fresh 80-tick sample passed the entry-quality, repetition and timing checks.';
     return { sampleSize: digits.length, latestDigit, selectedDigit, repetitionRun, dominantDigit, dominantShare, targetCount, targetShare, timingScore, marketDirection, decision, reason };
 };
