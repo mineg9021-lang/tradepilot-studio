@@ -485,6 +485,35 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <small>Live market data and execution are supplied by Deriv.</small>
             </nav>
             {derivAuthMessage && <p className='tp-auth-notice' role='alert'>{derivAuthMessage}</p>}
+            {screen === 'bots' && <section className='tp-home-hero' aria-labelledby='tp-home-title'>
+                <div className='tp-home-hero__copy'>
+                    <span className='tp-home-hero__eyebrow'><i /> TRADEPILOT TRADING STUDIO</span>
+                    <h1 id='tp-home-title'>Make your next move <em>with a plan.</em></h1>
+                    <p>Discover focused trading tools, explore live markets and keep your risk settings in view. Build your routine with TradePilot Studio — your workspace, your decisions.</p>
+                    <div className='tp-home-hero__actions'>
+                        <button type='button' onClick={() => document.getElementById('tp-bot-catalogue')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Explore strategies <b>↓</b></button>
+                        {!client?.is_logged_in && <button type='button' className='tp-home-hero__secondary' onClick={() => void connectDeriv()}>Connect Deriv account <b>↗</b></button>}
+                    </div>
+                    <div className='tp-home-hero__trust'><span>◆</span> Independent trading workspace <i>·</i> Deriv connection is optional until trading</div>
+                </div>
+                <div className='tp-home-hero__visual' aria-hidden='true'>
+                    <div className='tp-home-hero__halo tp-home-hero__halo--one' />
+                    <div className='tp-home-hero__halo tp-home-hero__halo--two' />
+                    <div className='tp-home-hero__showcase'>
+                        <div className='tp-home-hero__showcase-head'><span><i /> STRATEGY STUDIO</span><b>TP / 01</b></div>
+                        <div className='tp-home-hero__diamond'>◆</div>
+                        <strong>Trade with intention.</strong>
+                        <small>PLAN · ANALYSE · REVIEW</small>
+                        <div className='tp-home-hero__mini-stats'><span><b>02</b><small>BOT STRATEGIES</small></span><span><b>13</b><small>MARKETS SUPPORTED</small></span><span><b>24/7</b><small>YOUR WORKSPACE</small></span></div>
+                    </div>
+                    <span className='tp-home-hero__floating'>✦ YOUR STRATEGY. YOUR CONTROL.</span>
+                </div>
+            </section>}
+            {screen === 'bots' && <section className='tp-home-highlights' aria-label='TradePilot platform features'>
+                <article><span>⌘</span><div><b>Focused strategies</b><small>Clear bot choices, easy to open</small></div></article>
+                <article><span>▥</span><div><b>Market insights</b><small>Explore supported live markets</small></div></article>
+                <article><span>◎</span><div><b>Risk controls</b><small>Set limits before you run</small></div></article>
+            </section>}
             {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--two-bots'>
                 <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Two focused digit strategies. Select one to open its live trading workspace.</p></div><span>02 BOTS</span></div>
                 <div className='tp-bot-grid'>
