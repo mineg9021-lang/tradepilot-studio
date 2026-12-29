@@ -214,7 +214,6 @@ export class NativeDerivBotEngine {
                     await new Promise(resolve => window.setTimeout(resolve, cooldownRemaining));
                 }
                 if (this.stopped) break;
-                NativeDerivBotEngine.lastScanAt = Date.now();
                 analysisAttempts += 1;
                 if (analysisAttempts > maximumAnalysisAttempts) {
                     publish('stopped', 'SCAN LIMIT REACHED · 20 bounded scan cycles completed. Start a new session when ready.');
@@ -283,6 +282,7 @@ export class NativeDerivBotEngine {
                     break;
                 }
                 latestDigit = freshDigit;
+                lastProcessedSignalKey = `${activeSymbol}:${fresh.validation.signalKey}`;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000) || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
                     publish('stopped', 'RISK LIMIT REACHED · Stake or session risk check failed. No purchase request was sent.');
                     break;
@@ -355,6 +355,7 @@ export class NativeDerivBotEngine {
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                NativeDerivBotEngine.lastScanAt = Date.now();
                 await new Promise(resolve => window.setTimeout(resolve, 250));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
