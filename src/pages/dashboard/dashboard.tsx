@@ -398,7 +398,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         void winAudio.play().catch(() => setRunMessage('A win was confirmed, but this browser blocked the win sound. Tap Start Bot again after checking your sound settings.'));
                     }
                 }
-                setRunMessage(update.status === 'stopped' && !update.message.includes('No contract was purchased') ? '' : update.message);
+                setRunMessage(update.message);
                 if (update.status === 'stopped' && update.profit >= targetValue) setShowTargetProfitModal(true);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
