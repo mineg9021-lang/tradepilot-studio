@@ -126,10 +126,20 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
                     setPoints(quotes.map((quote: any, index: number) => ({ quote: Number(quote), epoch: Number(times?.[index]) || index })).filter((p: Point) => Number.isFinite(p.quote)));
                     if (quotes.length) {
                         const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
-                        const historyDigits = quotes.map((value: any) => Number(Number(value).toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1))).filter((digit: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9);
-                        historyDigits.forEach((digit: number) => onDigit?.(digit));
                         setPrice(Number(quotes[quotes.length - 1]));
                     }
+                }
+                // Seed the digit-frequency board from actual Deriv ticks, independent of the chart range.
+                const digitHistoryResponse = await api.send({ ticks_history: symbol, end: 'latest', count: 1000, style: 'ticks' });
+                if (disposed) return;
+                if (digitHistoryResponse?.error) throw new Error(digitHistoryResponse.error.message || 'Deriv digit history request failed.');
+                const historicalPrices = digitHistoryResponse?.history?.prices;
+                if (Array.isArray(historicalPrices)) {
+                    const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+                    historicalPrices.forEach((value: any) => {
+                        const digit = Number(Number(value).toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
+                        if (Number.isInteger(digit) && digit >= 0 && digit <= 9) onDigit?.(digit);
+                    });
                 }
                 const tickResponse = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
