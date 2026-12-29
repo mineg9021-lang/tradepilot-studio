@@ -28,7 +28,8 @@ describe("analyzeDigits", () => {
   });
 
   it("keeps descriptive percentages distinct from the ranking score", () => {
-    const sample = [...Array(60).fill(7), ...Array(40).fill(2)];
+    // Keep the historical share at 60%, while the most recent 30 ticks are all 7s.
+    const sample = [...Array(40).fill(2), ...Array(60).fill(7)];
     const result = analyzeDigits(sample, { minTicks: 100, recentWindow: 30 });
 
     expect(result.candidates.find((item) => item.digit === 7)?.historicalFrequencyPct).toBe(60);
