@@ -50,6 +50,9 @@ export type NativeBotUpdate = {
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
     selectedMarket?: string | null;
+    selectedDigits?: number[];
+    illustrativeSequence?: number[];
+    repetitionPatterns?: IntelligenceReport['repetitionPatterns'];
 };
 
 type Api = {
@@ -176,6 +179,9 @@ export class NativeDerivBotEngine {
         let lastProcessedSignalKey = '';
         let activeSymbol = config.symbol;
         let selectedMarketActive = false;
+        let selectedDigits: number[] = [];
+        let illustrativeSequence: number[] = [];
+        let repetitionPatterns: IntelligenceReport['repetitionPatterns'];
         const requestedScanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
         const scanSymbols = requestedScanSymbols.filter(symbol => !Array.isArray(apiBase.active_symbols) || apiBase.active_symbols.length === 0 || apiBase.active_symbols.some((market: any) => market?.symbol === symbol));
         const maximumStake = Math.min(1000, Number(config.maxStake ?? 1000), config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
@@ -183,7 +189,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -262,6 +268,9 @@ export class NativeDerivBotEngine {
                 activeSymbol = selected.symbol;
                 selectedMarketActive = true;
                 const snapshot = selected;
+                selectedDigits = snapshot.validation.selectedDigits ?? [];
+                illustrativeSequence = snapshot.validation.illustrativeSequence ?? [];
+                repetitionPatterns = snapshot.validation.repetitionPatterns;
                 const analysis = snapshot.analysis;
                 latestDigit = analysis.latestDigit;
                 marketDirection = analysis.marketDirection;
