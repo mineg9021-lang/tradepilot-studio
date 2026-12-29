@@ -477,13 +477,13 @@ const DashboardComponent = observer((props: Props) => {
                 <div className='tp-home__hero'>
                     <div className='tp-home__hero-copy'>
                         <span className='tp-home__eyebrow'><i /> TRADEPILOT TRADING STUDIO</span>
-                        <h1>Make every move<br /><em>with a clear plan.</em></h1>
-                        <p>Explore a curated collection of trading strategies, open your dedicated workspace and keep your settings, execution and trade history together.</p>
+                        <h1>Trade with clarity.<br /><em>Stay in control.</em></h1>
+                        <p>Discover focused trading strategies, configure your risk controls and manage your activity from a dedicated workspace. Connect your Deriv account when you are ready.</p>
                         <div className='tp-home__actions'>
                             <button type='button' className='tp-home__primary' onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Explore trading bots <b>→</b></button>
                             {!client?.is_logged_in && <button type='button' className='tp-home__secondary' onClick={() => void connectDeriv()}>Connect account <b>↗</b></button>}
                         </div>
-                        <div className='tp-home__trust'><span>◆</span> Independent trading workspace <i /> Demo and real account connection</div>
+                        <div className='tp-home__trust'><span>◆</span> Independent trading platform <i /> Demo and real account connectivity</div>
                     </div>
                     <div className='tp-home__hero-art'>
                         <div className='tp-home__hero-image-frame'>
@@ -493,10 +493,10 @@ const DashboardComponent = observer((props: Props) => {
                         <div className='tp-home__hero-chip tp-home__hero-chip--bottom'><span className='tp-home__pulse' /> STRATEGY WORKSPACES <b>READY</b></div>
                     </div>
                 </div>
-                <div className='tp-home__ribbon'><span>DISCOVER STRATEGIES</span><b>◆</b><span>SET YOUR RISK</span><b>◆</b><span>OPEN YOUR WORKSPACE</span><b>◆</b><span>REVIEW RESULTS</span></div>
+                <div className='tp-home__ribbon'><span>EXPLORE STRATEGIES</span><b>◆</b><span>SET YOUR RISK LIMITS</span><b>◆</b><span>MANAGE YOUR WORKSPACE</span><b>◆</b><span>REVIEW YOUR ACTIVITY</span></div>
                 <div className='tp-home__section-head'>
-                    <div><span>CHOOSE YOUR WORKSPACE</span><h2>Find the strategy you want to run.</h2><p>Each bot has its own control panel. Open a card to access its existing dashboard and settings.</p></div>
-                    <button type='button' onClick={() => setScreen('bots')}>View bot library <b>→</b></button>
+                    <div><span>YOUR STRATEGY WORKSPACE</span><h2>Choose a strategy that fits your approach.</h2><p>Explore the available bots, review each strategy’s controls and open its dedicated dashboard to manage settings and review activity.</p></div>
+                    <button type='button' onClick={() => setScreen('bots')}>Explore bot library <b>→</b></button>
                 </div>
                 <div className='tp-home__market-list'>
                     {BOTS.map((item, index) => <article className={`tp-home__market-card tp-home__market-card--${item.accent}`} key={item.id}>
