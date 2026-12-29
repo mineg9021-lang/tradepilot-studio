@@ -193,6 +193,7 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 
 const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
     const [ticks, setTicks] = useState<number[]>([]);
+    const [prices, setPrices] = useState<number[]>([]);
     const [connected, setConnected] = useState(false);
     const [error, setError] = useState('');
     useEffect(() => {
@@ -209,6 +210,7 @@ const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
             const digit = Number(quote.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
             if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
             setTicks(current => [...current, digit].slice(-1000));
+            setPrices(current => [...current, quote].slice(-1000));
         };
         const load = async () => {
             try {
@@ -228,6 +230,7 @@ const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
                 const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
                 const digits = prices.map((price: number) => Number(price.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1))).filter((digit: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9);
                 setTicks(digits.slice(-1000));
+                setPrices(prices.slice(-1000));
                 const live = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
                     if (live?.subscription?.id) await api.send({ forget: live.subscription.id }).catch(() => undefined);
@@ -256,17 +259,16 @@ const DigitAnalytics = observer(({ symbol }: { symbol: string }) => {
     const evenCount = counts[0] + counts[2] + counts[4] + counts[6] + counts[8];
     const oddCount = total - evenCount;
     let rising = 0, falling = 0, flat = 0;
-    for (let i = 1; i < ticks.length; i += 1) {
-        // Direction is measured from consecutive Deriv tick prices in the live feed below.
-        if (ticks[i] > ticks[i - 1]) rising += 1;
-        else if (ticks[i] < ticks[i - 1]) falling += 1;
+    for (let i = 1; i < prices.length; i += 1) {
+        if (prices[i] > prices[i - 1]) rising += 1;
+        else if (prices[i] < prices[i - 1]) falling += 1;
         else flat += 1;
     }
     const directionTotal = rising + falling + flat;
     return (
         <section className='tp-digit-analytics' aria-label='Deriv last 1000 tick digit statistics'>
             <div className='tp-digit-analytics__head'><div><span>LIVE DERIV DATA · {symbol}</span><h3>LAST 1,000 TICKS</h3><p>Digit frequency from Deriv tick history and live updates</p></div><b className={connected ? 'is-live' : ''}><i />{connected ? 'LIVE' : 'CONNECTING'}</b></div>
-            <div className='tp-digit-analytics__parity'><div><small>EVEN DIGITS · 0 2 4 6 8</small><strong>{total ? (evenCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{evenCount} / {total} ticks</span></div><div><small>ODD DIGITS · 1 3 5 7 9</small><strong>{total ? (oddCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{oddCount} / {total} ticks</span></div><div><small>UP / DOWN TICK DIGITS</small><strong>{directionTotal ? (rising / directionTotal * 100).toFixed(1) : '0.0'}% / {directionTotal ? (falling / directionTotal * 100).toFixed(1) : '0.0'}%</strong><span>Digit-to-digit comparison · indicative only</span></div></div>
+            <div className='tp-digit-analytics__parity'><div><small>EVEN DIGITS · 0 2 4 6 8</small><strong>{total ? (evenCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{evenCount} / {total} ticks</span></div><div><small>ODD DIGITS · 1 3 5 7 9</small><strong>{total ? (oddCount / total * 100).toFixed(1) : '0.0'}%</strong><span>{oddCount} / {total} ticks</span></div><div><small>PRICE RISE / FALL</small><strong>{directionTotal ? (rising / directionTotal * 100).toFixed(1) : '0.0'}% / {directionTotal ? (falling / directionTotal * 100).toFixed(1) : '0.0'}%</strong><span>Consecutive Deriv price ticks · indicative only</span></div></div>
             <div className='tp-digit-analytics__grid'>{counts.map((count, digit) => <div className={'tp-digit-analytics__item' + (digit === latestDigit ? ' is-latest' : '') + (total && count === maxCount ? ' is-most' : '') + (total && count === minCount ? ' is-least' : '')} key={digit}>
                 <div className='tp-digit-analytics__ball'><b>{digit}</b>{digit === latestDigit && <span className='tp-digit-analytics__cursor' aria-label='Latest live tick cursor'>➤</span>}</div>
                 <strong>{total ? (count / total * 100).toFixed(1) : '0.0'}%</strong><small>{count} hits · {digit % 2 === 0 ? 'EVEN' : 'ODD'}</small>
