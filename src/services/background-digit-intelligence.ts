@@ -2,7 +2,7 @@
  * Background digit intelligence pipeline. All inputs are quotes fetched from Deriv.
  * Scores are descriptive quality filters, never predictions or win probabilities.
  */
-export type IntelligenceContract = 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
+export type IntelligenceContract = 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'DIGITMATCH' | 'CALL' | 'PUT';
 export type IntelligenceReport = {
     accepted: boolean;
     reason: string;
@@ -308,6 +308,7 @@ export const independentResultVerificationEngine = (
     if (exitDigit >= 0 && contractType === 'DIGITUNDER') outcomeMatches = outcomeMatches && ((exitDigit < barrier) === (profit > 0));
     if (exitDigit >= 0 && contractType === 'DIGITEVEN') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 0) === (profit > 0));
     if (exitDigit >= 0 && contractType === 'DIGITODD') outcomeMatches = outcomeMatches && ((exitDigit % 2 === 1) === (profit > 0));
+    if (exitDigit >= 0 && contractType === 'DIGITMATCH') outcomeMatches = outcomeMatches && ((exitDigit === barrier) === (profit > 0));
     const verified = actualId === expectedContractId && Boolean(contract?.is_sold) &&
         Number.isFinite(profit) && hasExitQuote && outcomeMatches;
     return { verified, contractIdMatches: actualId === expectedContractId, settled: Boolean(contract?.is_sold), hasProfit: Number.isFinite(profit), hasExitQuote, exitDigit, outcomeMatches };

@@ -1109,7 +1109,7 @@ body.tp-dashboard-active {
 .tp-intro__substatus {
   color:#b8c8f2; font-size:.82rem; font-style:normal; font-weight:800; letter-spacing:.2em;
 }
-.tp-catalog--two-bots { padding-top:1.2rem; }
+.tp-catalog--three-bots { padding-top:1.2rem; }
 .tp-catalog__section-head--premium {
   align-items:center; padding:1.5rem; margin-bottom:1.4rem;
   border:1px solid rgba(246,201,93,.35); border-radius:1.1rem;
@@ -1124,12 +1124,12 @@ body.tp-dashboard-active {
   background:linear-gradient(110deg,rgba(246,201,93,.16),rgba(126,83,255,.18));
   font-weight:1000; letter-spacing:.12em;
 }
-.tp-catalog--two-bots .tp-bot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.tp-catalog--two-bots .tp-template-card { min-height:23rem; }
+.tp-catalog--three-bots .tp-bot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tp-catalog--three-bots .tp-template-card { min-height:23rem; }
 @keyframes tp-brand-diamond-cw { to { transform:rotate(360deg); } }
 @keyframes tp-brand-diamond-ccw { to { transform:rotate(-360deg); } }
 @media(max-width:640px) {
-  .tp-catalog--two-bots .tp-bot-grid { grid-template-columns:1fr; }
+  .tp-catalog--three-bots .tp-bot-grid { grid-template-columns:1fr; }
   .tp-intro>strong { margin-top:13rem; }
   .tp-intro__status { letter-spacing:.12em!important; }
 }
@@ -1423,6 +1423,8 @@ body.tp-dashboard-active {
 }
 .tp-template-card:hover { transform:translateY(-4px);border-color:rgba(250,208,126,.7);box-shadow:0 2rem 5rem rgba(92,55,168,.25); }
 .tp-template-card--under { background:radial-gradient(circle at 85% 10%,rgba(44,166,255,.25),transparent 14rem),linear-gradient(145deg,#142b54,#17183c 65%,#24163f); }
+.tp-template-card--matches { background:radial-gradient(circle at 85% 10%,rgba(238,189,91,.22),transparent 14rem),linear-gradient(145deg,#39264f,#201b43 65%,#122f48); }
+.tp-bot-row__icon--matches { color:#ffe3a0; background:#3b2b4b; }
 .tp-template-card__top { display:flex;align-items:center;gap:1rem; }
 .tp-template-card__icon {
   display:grid;place-items:center;width:5.5rem;height:5.5rem;

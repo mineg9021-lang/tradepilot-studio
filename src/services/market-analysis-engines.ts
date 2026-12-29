@@ -23,7 +23,7 @@ export const isOverTwoEntryDigit = (digit: number) => Number.isInteger(digit) &&
 export const analyzeMarketSnapshot = (
     quotes: number[],
     pipSize: number,
-    contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT' = 'DIGITOVER',
+    contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'DIGITMATCH' | 'CALL' | 'PUT' = 'DIGITOVER',
     barrier = 2
 ): MarketAnalysis => {
     const sample = quotes.filter(Number.isFinite).slice(-80);

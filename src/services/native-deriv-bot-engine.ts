@@ -6,7 +6,7 @@ import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sni
 export type NativeBotConfig = {
     botId: string;
     symbol: string;
-    contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT';
+    contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITEVEN' | 'DIGITODD' | 'DIGITMATCH' | 'CALL' | 'PUT';
     barrier?: number;
     stake: number;
     durationTicks: number;
@@ -34,6 +34,7 @@ export type NativeTradeResult = {
     sellPrice: number;
     settledAt: number;
     entryDigit: number;
+    predictionDigit?: number;
     entrySpot: number;
     exitSpot: number;
 };
@@ -48,6 +49,7 @@ export type NativeBotUpdate = {
     nextStake: number;
     lastTrade?: NativeTradeResult;
     latestDigit?: number;
+    targetDigit?: number;
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
     selectedMarket?: string | null;
@@ -180,6 +182,7 @@ export class NativeDerivBotEngine {
         let analysisAttempts = 0;
         const maximumAnalysisAttempts = Math.max(1, Math.min(40, Math.floor(config.maxScanCycles ?? 20)));
         let latestDigit = -1;
+        let targetDigit: number | undefined;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
         const processedTradeKeys = new Set<string>();
@@ -197,7 +200,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, targetDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -211,7 +214,7 @@ export class NativeDerivBotEngine {
                     publish('stopped', 'RISK LIMIT REACHED · Initial or next stake exceeds the configured maximum. No purchase request was sent.');
                     break;
                 }
-                if (trades >= 20) {
+                if (trades >= (config.botId === 'digit-matches' ? 5 : 20)) {
                     publish('stopped', 'Session limit of 20 settled trades reached. Start a new session when ready.');
                     break;
                 }
@@ -229,7 +232,7 @@ export class NativeDerivBotEngine {
                 }
 
                 let contractType = config.contractType;
-                const barrier = config.barrier;
+                let barrier = config.barrier;
                 const cooldownMs = Math.max(0, Math.min(30000, Number(config.scanCooldownMs ?? 3000)));
                 const cooldownRemaining = NativeDerivBotEngine.lastScanAt + cooldownMs - Date.now();
                 if (cooldownRemaining > 0) {
@@ -243,7 +246,9 @@ export class NativeDerivBotEngine {
                     break;
                 }
                 if (scanSymbols.length !== 13) throw new Error(`A complete scan requires all 13 Volatility Indices; only ${scanSymbols.length} are available. No trade was attempted.`);
-                publish('analyzing', `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
+                publish('analyzing', config.botId === 'digit-matches'
+                    ? `DIGIT MATCHES · One bounded ${scanMaxTicks}-tick selection pass across 13 markets; a fresh target is sent to Deriv for a one-tick proposal.`
+                    : `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
                 let timeoutHandle: number | undefined;
                 const scanPromise = Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol })).catch(() => null)));
                 const snapshotResults = await Promise.race([scanPromise, new Promise<null>((_, reject) => { timeoutHandle = window.setTimeout(() => reject(new Error('Market scan timed out. No trade was attempted.')), scanTimeoutMs); })]).finally(() => { if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle); });
@@ -260,6 +265,7 @@ export class NativeDerivBotEngine {
                     if (config.botId === 'over-two') return isOverTwoEntryDigit(candidate.latestDigit);
                     if (config.botId === 'over-three') return candidate.latestDigit >= 4 && candidate.latestDigit <= 9;
                     if (config.botId === 'under-seven') return candidate.latestDigit >= 0 && candidate.latestDigit <= 6;
+                    if (config.botId === 'digit-matches') return Array.isArray(snapshot.validation.digitCandidates) && snapshot.validation.digitCandidates.length > 0;
                     if (config.botId === 'rise-only') return candidate.marketDirection === 'up';
                     if (config.botId === 'fall-only') return candidate.marketDirection === 'down';
                     return true;
@@ -281,6 +287,13 @@ export class NativeDerivBotEngine {
                 repetitionPatterns = snapshot.validation.repetitionPatterns;
                 const analysis = snapshot.analysis;
                 latestDigit = analysis.latestDigit;
+                if (config.botId === 'digit-matches') {
+                    targetDigit = snapshot.validation.digitCandidates?.[0];
+                    if (!Number.isInteger(targetDigit) || targetDigit! < 0 || targetDigit! > 9) throw new Error('Digit Matches did not produce a valid target digit. No purchase was sent.');
+                    barrier = targetDigit;
+                } else {
+                    targetDigit = undefined;
+                }
                 marketDirection = analysis.marketDirection;
                 if (config.botId === 'even-odd-reversal') {
                     contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
@@ -294,8 +307,8 @@ export class NativeDerivBotEngine {
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                publish('countdown', `STRONG SIGNAL DETECTED · ${activeSymbol} · validating for execution.`);
-                for (let remaining = 5; remaining > 0; remaining -= 1) {
+                if (config.botId !== 'digit-matches') publish('countdown', `STRONG SIGNAL DETECTED · ${activeSymbol} · validating for execution.`);
+                for (let remaining = config.botId === 'digit-matches' ? 0 : 5; remaining > 0; remaining -= 1) {
                     if (this.stopped) break;
                     publish('countdown', `SIGNAL VALIDATED · EXECUTING IN ${remaining}s · ${activeSymbol} · digit ${latestDigit}.`);
                     await new Promise(resolve => window.setTimeout(resolve, 1000));
@@ -311,7 +324,8 @@ export class NativeDerivBotEngine {
                     : true;
                 const freshTiming = sniperTimingAnalysisEngine(fresh.validation, Math.floor(Date.now() / 1000));
                 const freshTarget = sniperTargetAnalysisEngine(fresh.validation);
-                if (!executionReadinessEngine(fresh.validation) || !freshTiming.ready || !freshTarget.ready || !freshDigitMatches || fresh.validation.signalKey === snapshot.validation.signalKey) {
+                const freshMatchDigit = config.botId === 'digit-matches' ? fresh.validation.digitCandidates?.[0] : undefined;
+                if (!executionReadinessEngine(fresh.validation) || !freshTiming.ready || !freshTarget.ready || !freshDigitMatches || (config.botId === 'digit-matches' && (!Number.isInteger(freshMatchDigit) || freshMatchDigit! < 0 || freshMatchDigit! > 9)) || fresh.validation.signalKey === snapshot.validation.signalKey) {
                     selectedMarketActive = false;
                     publish('analyzing', `SNIPER RECHECK · ${activeSymbol} no longer meets the entry timing/target gates. No purchase was sent; returning to the next bounded scan.`);
                     NativeDerivBotEngine.lastScanAt = Date.now();
@@ -325,13 +339,16 @@ export class NativeDerivBotEngine {
                     continue;
                 }
                 latestDigit = freshDigit;
+                if (config.botId === 'digit-matches') targetDigit = barrier = freshMatchDigit;
                 lastProcessedSignalKey = freshSignalKey;
                 selectedMarketActive = false;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000) || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
                     publish('stopped', 'RISK LIMIT REACHED · Stake or session risk check failed. No purchase request was sent.');
                     break;
                 }
-                publish('proposing', `SIGNAL VALIDATED · ${activeSymbol} · requesting a live Deriv proposal.`);
+                publish('proposing', config.botId === 'digit-matches'
+                    ? `DIGIT MATCHES · selected target ${targetDigit} from the fresh ranked tick sample · requesting a live Deriv proposal.`
+                    : `SIGNAL VALIDATED · ${activeSymbol} · requesting a live Deriv proposal.`);
                 const proposalRequest: Record<string, unknown> = {
                     proposal: 1,
                     amount: Number(stake.toFixed(2)),
@@ -343,7 +360,7 @@ export class NativeDerivBotEngine {
                     // The current Deriv API renamed proposal.symbol to underlying_symbol.
                     underlying_symbol: activeSymbol,
                 };
-                if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') proposalRequest.barrier = String(barrier ?? (contractType === 'DIGITOVER' ? 2 : 7));
+                if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER' || contractType === 'DIGITMATCH') proposalRequest.barrier = String(barrier ?? (contractType === 'DIGITOVER' ? 2 : contractType === 'DIGITUNDER' ? 7 : targetDigit));
                 const proposalResponse = await api.send(proposalRequest);
                 if (proposalResponse?.error) {
                     const apiError = proposalResponse.error;
@@ -354,14 +371,17 @@ export class NativeDerivBotEngine {
                     throw new Error('Deriv returned an incomplete contract proposal. No purchase was made.');
                 }
                 const offeredPayout = Number(proposal.payout);
-                const payoutEvaluation = payoutExpectedValueCalculator(stake, offeredPayout, fresh.validation.targetShare);
+                const estimatedWinRate = contractType === 'DIGITMATCH' ? 0.1 : fresh.validation.targetShare;
+                const payoutEvaluation = payoutExpectedValueCalculator(stake, offeredPayout, estimatedWinRate);
                 latestPayoutEvaluation = { breakEvenProbability: payoutEvaluation.breakEvenProbability, expectedValue: payoutEvaluation.expectedValue, estimatedWinRate: payoutEvaluation.estimatedWinRate, isPositive: payoutEvaluation.isPositive };
                 const tradeValidation = tradeValidationEngine({ evidenceAccepted: fresh.validation.accepted && freshTiming.ready && freshTarget.ready, quote: Number(fresh.latestPrice), payout: offeredPayout, stake, maxStake: Math.min(maximumStake, Number(config.maxStake ?? 1000)), remainingLossBudget: config.stopLoss + sessionProfit });
                 if (!tradeValidation.accepted) {
                     publish('stopped', 'TRADE VALIDATION REJECTED · Evidence, quote, offered payout or risk budget failed validation. No purchase was sent.');
                     break;
                 }
-                publish('proposing', `PAYOUT & EXPECTED-VALUE CHECK · Break-even ${Math.round(payoutEvaluation.breakEvenProbability * 100)}% · historical target share ${Math.round(fresh.validation.targetShare * 100)}% · sample diagnostic EV ${Number.isFinite(payoutEvaluation.expectedValue) ? payoutEvaluation.expectedValue.toFixed(3) : 'unavailable'} ${config.currency} (descriptive only, not a forecast).`);
+                publish('proposing', contractType === 'DIGITMATCH'
+                    ? `PAYOUT CHECK · Break-even ${Math.round(payoutEvaluation.breakEvenProbability * 100)}% · neutral 10% Matches baseline EV ${Number.isFinite(payoutEvaluation.expectedValue) ? payoutEvaluation.expectedValue.toFixed(3) : 'unavailable'} ${config.currency}. Historical frequency is not treated as next-tick probability.`
+                    : `PAYOUT & EXPECTED-VALUE CHECK · Break-even ${Math.round(payoutEvaluation.breakEvenProbability * 100)}% · historical target share ${Math.round(fresh.validation.targetShare * 100)}% · sample diagnostic EV ${Number.isFinite(payoutEvaluation.expectedValue) ? payoutEvaluation.expectedValue.toFixed(3) : 'unavailable'} ${config.currency} (descriptive only, not a forecast).`);
                 if (this.stopped) break;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000)) {
                     publish('stopped', 'RISK LIMIT REACHED · Proposed stake exceeds the configured maximum. No purchase was made.');
@@ -407,11 +427,12 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                     entryDigit: latestDigit,
+                    predictionDigit: targetDigit,
                     entrySpot: Number(contract?.entry_tick ?? contract?.entry_tick_display ?? contract?.entry_spot ?? NaN),
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
                 };
                 selectedMarketActive = false;
-                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType === 'DIGITMATCH' ? `Digit Matches ${targetDigit}` : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
                 NativeDerivBotEngine.lastScanAt = Date.now();
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
