@@ -77,7 +77,7 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
                 msg_type: 'proposal_open_contract',
                 proposal_open_contract: {
                     contract_id: 12345, is_sold: true, status: profit > 0 ? 'won' : 'lost', profit,
-                    buy_price: 0.35, sell_price: profit > 0 ? 0.55 : 0, entry_tick: 100.08, exit_tick: 100.09,
+                    buy_price: 0.35, sell_price: profit > 0 ? 0.55 : 0, entry_tick: 100.08, exit_tick: profit > 0 ? 100.09 : 100.01,
                 },
             };
             listener?.({ data: response });
