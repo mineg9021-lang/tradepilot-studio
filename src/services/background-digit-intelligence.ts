@@ -19,7 +19,6 @@ export type IntelligenceReport = {
     illustrativeSequence?: number[];
     repetitionPatterns?: { run: number; repeatedPairs: number; unique: number; alternating: boolean; cycleLength: number; longestRun: number };
     digitCandidates?: number[];
-    illustrativeSequence?: number[];
     backtest?: { observations: number; hits: number; hitRate: number };
     forwardTest?: { observations: number; matched: number; matchRate: number };
     randomBaseline?: { baselineRate: number; observedRate: number; lift: number };
@@ -190,10 +189,10 @@ export const validateDigitSignal = (
     return {
         accepted, reason, latestDigit, sampleSize: digits.length, targetShare, recentTargetShare,
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
-        marketDirection: processed.direction, rankScore, digitCandidates, illustrativeSequence, repetitionPatterns: patterns,
+        marketDirection: processed.direction, rankScore, digitCandidates: selectedDigits,
+        selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
         backtest, forwardTest, randomBaseline,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
-        selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
     };
 };
 
