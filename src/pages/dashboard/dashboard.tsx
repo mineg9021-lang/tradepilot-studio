@@ -549,7 +549,7 @@ const DashboardComponent = observer((props: Props) => {
                     <div className='tp-flash-dashboard__stats'>
                         <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, (bot.id === 'digit-matches' ? 5 : 20) - (nativeUpdate?.trades || 0))} / {bot.id === 'digit-matches' ? 5 : 20}</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
-                        <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
+                        <article><i>◎</i><div><small>{bot.id === 'digit-matches' ? 'SELECTED TARGET DIGIT' : 'AI MARKET SCANNER'}</small><b>{bot.id === 'digit-matches' ? (nativeUpdate?.targetDigit ?? '—') : '13 INDICES'}</b></div></article>
                         <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
