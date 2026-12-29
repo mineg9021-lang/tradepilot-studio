@@ -408,7 +408,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-sticky-actions' role='group' aria-label='Bot settings and execution controls'>
                     <button type='button' className='tp-sticky-actions__save' onClick={saveBotSettings}>SAVE SETTINGS</button>
                     <button type='button' className='tp-sticky-actions__start' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={() => isBotRunning ? stopNativeBot() : void prepareAndRunBot()}>{isBotRunning ? 'STOP BOT' : 'START BOT'}</button>
-                </div>      </section>
+                </div>
             </section>}
 
             {showTargetProfitModal && <div className='tp-target-modal' role='presentation'>
