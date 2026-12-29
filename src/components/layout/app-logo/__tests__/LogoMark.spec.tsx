@@ -81,7 +81,7 @@ describe('LogoMark', () => {
         render(<LogoMark />);
         // The BFF said no logo ships — no <img> probe (which would 404), only the badge.
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
-        expect(screen.getByText('D')).toBeInTheDocument();
+        expect(screen.getByText(getAppName().trim().charAt(0).toUpperCase())).toBeInTheDocument();
     });
 
     it('renders exactly the recorded logo_path when the BFF wrote one', () => {
@@ -91,6 +91,6 @@ describe('LogoMark', () => {
         // A failed load falls straight to the badge — no other extensions to guess.
         fireEvent.error(screen.getByRole('img'));
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
-        expect(screen.getByText('D')).toBeInTheDocument();
+        expect(screen.getByText(getAppName().trim().charAt(0).toUpperCase())).toBeInTheDocument();
     });
 });
