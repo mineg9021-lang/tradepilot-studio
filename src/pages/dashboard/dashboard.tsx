@@ -433,7 +433,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             {screen === 'detail' && <section className='tp-detail'>
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                <LiveMarket symbol={selectedMarket} range={chartRange} />
+                <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
+                <section className='tp-digit-board' aria-label='Live Deriv last digits'><div className='tp-digit-board__head'><div><b>LIVE DERIV DIGITS · 0–9</b><small>Last digit from the selected market's live quote</small></div><span>{liveDigit === null ? 'WAITING FOR TICK' : 'LATEST · ' + liveDigit}</span></div><div className='tp-digit-board__grid'>{Array.from({ length: 10 }, (_, digit) => <div key={digit} className={liveDigit === digit ? 'is-current' : ''}><b>{digit}</b><small>{liveDigit === digit ? 'LATEST' : digit % 2 === 0 ? 'EVEN' : 'ODD'}</small></div>)}</div></section>
                 <section className='tp-design4-analysis'>
                     <div className='tp-design4-panel-head'><span>◆ AI MARKET ANALYSIS</span><small>LIVE ENGINE READOUT</small></div>
                     <div className='tp-design4-analysis__grid'>
@@ -449,7 +450,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         {['ANALYZING', 'SIGNAL FOUND', 'PURCHASING', 'RESULT'].map((step, index) => {
                             const status = nativeUpdate?.status || '';
                             const active = status === 'analyzing' ? 0 : status === 'proposing' ? 1 : ['buying', 'open'].includes(status) ? 2 : status === 'settled' ? 3 : -1;
-                            return <div key={step} className={index === active ? 'is-active' : index < active ? 'is-complete' : ''}><i>{index < active ? '✓' : index + 1}</i><b>{step}</b></div>;
+                            return <div key={step} className={index === active ? 'is-active' : index < active ? 'is-complete' : ''}><i>{index === active && index === 0 ? <span className='tp-execution-orb' aria-hidden='true' /> : index < active ? '✓' : index + 1}</i><b>{step === 'RESULT' ? 'RESULTS' : step}</b></div>;
                         })}
                     </div>
                 </section>
