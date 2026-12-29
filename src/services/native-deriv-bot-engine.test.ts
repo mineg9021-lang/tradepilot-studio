@@ -2,6 +2,7 @@ jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
     api_base: { api: null, is_authorized: true, active_symbols: [], pip_sizes: {} },
 }));
 
+import { setImmediate as yieldToEventLoop } from 'node:timers';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { NativeDerivBotEngine, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
 
@@ -37,7 +38,11 @@ const flushMicrotasks = async () => {
 // Wait for the async 13-market scan to reach a known state before advancing fake time.
 // Advancing timers before the five-second countdown is scheduled makes these tests flaky.
 const flushUntil = async (predicate: () => boolean) => {
-    for (let index = 0; index < 2000 && !predicate(); index += 1) await Promise.resolve();
+    // Promise-only spinning starves the event loop and can leave async scan continuations
+    // pending indefinitely. Yield one real event-loop turn between state checks.
+    for (let index = 0; index < 200 && !predicate(); index += 1) {
+        await new Promise<void>(resolve => yieldToEventLoop(resolve));
+    }
     if (!predicate()) throw new Error('Timed out waiting for the bot to reach the expected test state.');
 };
 
@@ -118,7 +123,7 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('rejects an unchanged signal and retries only up to the configured bounded scan-cycle limit', async () => {
-        jest.useFakeTimers();
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
         const { send } = installDerivMock({ sameFreshTick: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
