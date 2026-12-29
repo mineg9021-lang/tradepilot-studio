@@ -72,7 +72,7 @@ export const signalValidationEngine = (checks: { complete: boolean; fresh: boole
     accepted: Object.values(checks).every(Boolean), checks,
 });
 
-export const marketRankingEngine = <T extends { rankScore: number }>(markets: T[]) => [...markets].sort((a, b) => b.rankScore - a.rankScore);
+export const marketRankingEngine = <T extends { validation: { rankScore: number } }>(markets: T[]) => [...markets].sort((a, b) => b.validation.rankScore - a.validation.rankScore);
 
 export const executionReadinessEngine = (report: Pick<IntelligenceReport, 'accepted' | 'sampleSize' | 'latestDigit'>) => report.accepted && report.sampleSize >= 30 && report.latestDigit >= 0;
 
