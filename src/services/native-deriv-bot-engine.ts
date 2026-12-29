@@ -58,6 +58,10 @@ export type NativeBotUpdate = {
     forwardTest?: IntelligenceReport['forwardTest'];
     randomBaseline?: IntelligenceReport['randomBaseline'];
     payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
+    backtest?: IntelligenceReport['backtest'];
+    forwardTest?: IntelligenceReport['forwardTest'];
+    randomBaseline?: IntelligenceReport['randomBaseline'];
+    payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
 };
 
 type Api = {
@@ -186,6 +190,7 @@ export class NativeDerivBotEngine {
         let activeSymbol = config.symbol;
         let selectedMarketActive = false;
         let activeIntelligenceReport: IntelligenceReport | undefined;
+        let latestPayoutEvaluation: NativeBotUpdate['payoutEvaluation'];
         let selectedDigits: number[] = [];
         let illustrativeSequence: number[] = [];
         let repetitionPatterns: IntelligenceReport['repetitionPatterns'];
@@ -196,7 +201,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -275,7 +280,7 @@ export class NativeDerivBotEngine {
                 activeSymbol = selected.symbol;
                 selectedMarketActive = true;
                 const snapshot = selected;
-                selectedDigits = snapshot.validation.selectedDigits ?? [];
+                selectedDigits = snapshot.validation.digitCandidates ?? snapshot.validation.selectedDigits ?? [];
                 illustrativeSequence = snapshot.validation.illustrativeSequence ?? [];
                 repetitionPatterns = snapshot.validation.repetitionPatterns;
                 const analysis = snapshot.analysis;
@@ -354,6 +359,7 @@ export class NativeDerivBotEngine {
                 }
                 const offeredPayout = Number(proposal.payout);
                 const payoutEvaluation = payoutExpectedValueCalculator(stake, offeredPayout, fresh.validation.targetShare);
+                latestPayoutEvaluation = { breakEvenProbability: payoutEvaluation.breakEvenProbability, expectedValue: payoutEvaluation.expectedValue, estimatedWinRate: payoutEvaluation.estimatedWinRate, isPositive: payoutEvaluation.isPositive };
                 const tradeValidation = tradeValidationEngine({ evidenceAccepted: fresh.validation.accepted && freshTiming.ready && freshTarget.ready, quote: Number(fresh.latestPrice), payout: offeredPayout, stake, maxStake: Math.min(maximumStake, Number(config.maxStake ?? 1000)), remainingLossBudget: config.stopLoss + sessionProfit });
                 if (!tradeValidation.accepted) {
                     publish('stopped', 'TRADE VALIDATION REJECTED · Evidence, quote, offered payout or risk budget failed validation. No purchase was sent.');
