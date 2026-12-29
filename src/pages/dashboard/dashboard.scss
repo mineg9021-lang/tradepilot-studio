@@ -1926,3 +1926,78 @@ body.tp-dashboard-active {
 @media (prefers-reduced-motion: reduce) {
     .tp-home__market-card,.tp-home__market-photo img { transition:none; }
 }
+
+
+/* Visibility pass: keep every homepage label readable at desktop and mobile widths. */
+.tp-home__hero-art { min-width: 0; overflow: visible; }
+.tp-home__hero-chip {
+    max-width: min(19rem, 48%);
+    min-height: 4.8rem;
+    padding: 1rem 1.25rem;
+    gap: .8rem;
+    white-space: normal;
+    line-height: 1.3;
+    text-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+.tp-home__hero-chip--top > b { flex: 0 0 auto; font-size: clamp(2rem, 3vw, 2.7rem); line-height: 1; }
+.tp-home__hero-chip--top > span { display: block; color: #fff; font-size: .92rem; font-weight: 950; letter-spacing: .1em; line-height: 1.35; }
+.tp-home__hero-chip--bottom { max-width: min(24rem, 68%); flex-wrap: wrap; color: #fff; font-size: .95rem; line-height: 1.4; }
+.tp-home__hero-chip--bottom b { color: #8ff2ce; }
+.tp-home__ribbon {
+    justify-content: center;
+    align-items: center;
+    gap: .8rem 1.4rem;
+    min-width: 0;
+    color: #fff;
+    font-size: clamp(.88rem, 1.1vw, 1.05rem);
+    line-height: 1.5;
+    letter-spacing: .09em;
+    text-align: center;
+}
+.tp-home__ribbon span { display: inline-block; max-width: 100%; color: #fff; font-weight: 950; overflow-wrap: anywhere; }
+.tp-home__ribbon b { flex: 0 0 auto; color: #f5d17d; }
+.tp-home__section-head { min-width: 0; gap: 1.4rem; }
+.tp-home__section-head > div { min-width: 0; max-width: 100%; }
+.tp-home__section-head > div > span { display: inline-block; color: #ffe09a; line-height: 1.5; overflow-wrap: anywhere; }
+.tp-home__section-head h2 { max-width: 100%; color: #fff; line-height: 1.15; overflow-wrap: anywhere; }
+.tp-home__section-head p { max-width: 68rem; color: #f0f2ff; line-height: 1.65; overflow-wrap: anywhere; }
+.tp-home__section-head > button { max-width: 100%; white-space: normal; line-height: 1.35; }
+.tp-home__market-card { min-width: 0; }
+.tp-home__market-photo { min-width: 0; min-height: 25rem; }
+.tp-home__market-photo img { object-position: center 27%; }
+.tp-home__market-copy { min-width: 0; }
+.tp-home__market-copy > small { color: #ffe09a; line-height: 1.5; overflow-wrap: anywhere; }
+.tp-home__market-copy h3 { color: #fff; line-height: 1.15; overflow-wrap: anywhere; }
+.tp-home__market-copy p { color: #f0f2ff; overflow-wrap: anywhere; }
+.tp-home__market-action { min-width: 0; }
+.tp-home__market-action button { white-space: normal; line-height: 1.35; }
+@media (max-width: 900px) {
+    .tp-home__hero-art { min-height: 31rem; }
+    .tp-home__section-head { align-items: flex-start; }
+}
+@media (max-width: 680px) {
+    .tp-home__hero-art { min-height: 29rem; padding: .8rem .8rem 2.4rem; }
+    .tp-home__hero-image-frame { width: 100%; height: 25rem; }
+    .tp-home__hero-chip--top { top: .1rem; right: -.25rem; max-width: 12rem; }
+    .tp-home__hero-chip--bottom { left: -.25rem; bottom: .15rem; max-width: 17rem; }
+    .tp-home__ribbon { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); justify-items: center; gap: .75rem .5rem; padding: 1.4rem .2rem; }
+    .tp-home__ribbon span { width: 100%; font-size: .82rem; letter-spacing: .045em; }
+    .tp-home__ribbon b { font-size: .8rem; }
+    .tp-home__section-head { width: 100%; }
+    .tp-home__section-head h2 { font-size: clamp(2rem, 8vw, 2.7rem); }
+    .tp-home__section-head p { font-size: 1.05rem; }
+    .tp-home__market-photo { height: 27rem; min-height: 27rem; }
+    .tp-home__market-photo img { object-position: center 25%; }
+    .tp-home__market-copy { padding: 1.5rem 1.4rem; }
+    .tp-home__market-copy h3 { font-size: clamp(2rem, 8vw, 2.5rem); }
+}
+@media (max-width: 390px) {
+    .tp-home__hero-chip { padding: .75rem .85rem; gap: .55rem; }
+    .tp-home__hero-chip--top { max-width: 10.5rem; }
+    .tp-home__hero-chip--top > b { font-size: 1.9rem; }
+    .tp-home__hero-chip--top > span { font-size: .76rem; }
+    .tp-home__hero-chip--bottom { max-width: 15rem; font-size: .78rem; }
+    .tp-home__ribbon { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+    .tp-home__ribbon span { font-size: .72rem; }
+    .tp-home__market-photo { height: 24rem; min-height: 24rem; }
+}
