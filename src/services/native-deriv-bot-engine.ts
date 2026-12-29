@@ -135,6 +135,7 @@ const waitForSettlement = async (api: Api, contractId: number, onOpen: () => voi
 };
 
 export class NativeDerivBotEngine {
+    private static lastScanAt = 0;
     private stopped = false;
     private running = false;
 
@@ -206,6 +207,14 @@ export class NativeDerivBotEngine {
 
                 let contractType = config.contractType;
                 const barrier = config.barrier;
+                const cooldownMs = Math.max(0, Math.min(30000, Number(config.scanCooldownMs ?? 3000)));
+                const cooldownRemaining = NativeDerivBotEngine.lastScanAt + cooldownMs - Date.now();
+                if (cooldownRemaining > 0) {
+                    publish('analyzing', `COOLDOWN · Next bounded scan can start in ${Math.ceil(cooldownRemaining / 1000)}s.`);
+                    await new Promise(resolve => window.setTimeout(resolve, cooldownRemaining));
+                }
+                if (this.stopped) break;
+                NativeDerivBotEngine.lastScanAt = Date.now();
                 analysisAttempts += 1;
                 if (analysisAttempts > maximumAnalysisAttempts) {
                     publish('stopped', 'NO VALID SIGNAL · The single bounded scan cycle is complete. Start a new cycle manually after cooldown.');
