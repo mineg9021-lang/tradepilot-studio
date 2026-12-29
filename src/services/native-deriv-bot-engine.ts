@@ -382,7 +382,7 @@ export class NativeDerivBotEngine {
                 const contract = await waitForSettlement(api, contractId, () => {
                     publish('open', `Contract #${contractId} is open on Deriv.`);
                 });
-                const independentVerification = independentResultVerificationEngine(contractId, contract);
+                const independentVerification = independentResultVerificationEngine(contractId, contract, contractType, Number(barrier ?? 2), Number((api_base as any)?.pip_sizes?.[activeSymbol] ?? 2));
                 if (!independentVerification.verified) throw new Error('Independent result verification failed: Deriv settlement ID, sold status, profit, or exit quote did not match.');
                 const profit = Number(contract?.profit);
                 if (!Number.isFinite(profit)) throw new Error('Deriv settlement did not include a valid profit value.');
