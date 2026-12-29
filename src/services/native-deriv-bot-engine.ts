@@ -79,7 +79,7 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: stri
     const maxTicks = Math.max(30, Math.min(250, Math.floor(config.scanMaxTicks ?? 80)));
     const response = await api.send({ ticks_history: symbol, count: maxTicks, end: 'latest', style: 'ticks' });
     if (response?.error) throw new Error(response.error.message || 'Unable to read the bounded market snapshot.');
-    const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
+    const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-maxTicks);
     const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
     const analysis = analyzeMarketSnapshot(prices, pipSize, config.contractType, config.barrier);
     const times = response?.history?.times;
@@ -168,7 +168,7 @@ export class NativeDerivBotEngine {
         let stake = config.stake;
         // Over 2 is the default leg; after a settled loss, alternate to Under 7.
         let analysisAttempts = 0;
-        const maximumAnalysisAttempts = 1;
+        const maximumAnalysisAttempts = 20;
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
@@ -217,7 +217,7 @@ export class NativeDerivBotEngine {
                 NativeDerivBotEngine.lastScanAt = Date.now();
                 analysisAttempts += 1;
                 if (analysisAttempts > maximumAnalysisAttempts) {
-                    publish('stopped', 'NO VALID SIGNAL · The single bounded scan cycle is complete. Start a new cycle manually after cooldown.');
+                    publish('stopped', 'SCAN LIMIT REACHED · 20 bounded scan cycles completed. Start a new session when ready.');
                     break;
                 }
                 if (scanSymbols.length !== 13) throw new Error(`A complete scan requires all 13 Volatility Indices; only ${scanSymbols.length} are available. No trade was attempted.`);
@@ -227,6 +227,10 @@ export class NativeDerivBotEngine {
                 const snapshotResults = await Promise.race([scanPromise, new Promise<null>((_, reject) => { timeoutHandle = window.setTimeout(() => reject(new Error('Market scan timed out. No trade was attempted.')), scanTimeoutMs); })]).finally(() => { if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle); });
                 if (!snapshotResults) throw new Error('Market scan timed out. No trade was attempted.');
                 const snapshots = snapshotResults.filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot !== null);
+                if (snapshots.length !== 13) {
+                    publish('stopped', `NO VALID SIGNAL · Only ${snapshots.length}/13 markets returned complete fresh Deriv data. No purchase was attempted.`);
+                    break;
+                }
                 const eligible = snapshots.filter(snapshot => {
                     const candidate = snapshot.analysis;
                     if (candidate.decision !== 'ready' || !snapshot.validation.accepted) return false;
@@ -239,7 +243,7 @@ export class NativeDerivBotEngine {
                 });
                 if (!eligible.length) {
                     const readyCount = snapshots.filter(snapshot => snapshot.analysis.decision === 'ready').length;
-                    const bestReason = snapshots.slice().sort((a, b) => b.analysis.targetShare - a.analysis.targetShare)[0]?.analysis.reason || 'No complete market snapshots were available.';
+                    const bestReason = snapshots.find(snapshot => !snapshot.validation.accepted)?.validation.reason || 'No market passed the complete validation pipeline.';
                     publish('stopped', `NO VALID SIGNAL · Completed one pass across all 13 markets. ${readyCount} passed basic analysis; none passed all background validation engines. ${bestReason}`);
                     break;
                 }
@@ -255,9 +259,8 @@ export class NativeDerivBotEngine {
                 }
                 const signalKey = `${activeSymbol}:${snapshot.validation.signalKey}`;
                 if (signalKey === lastProcessedSignalKey) {
-                    publish('analyzing', `ANALYZING · Waiting for a new market tick before acting on digit ${latestDigit}.`);
-                    await new Promise(resolve => window.setTimeout(resolve, 1500));
-                    continue;
+                    publish('stopped', 'NO VALID SIGNAL · Duplicate market data detected. No second purchase will be made from the same signal.');
+                    break;
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
@@ -352,8 +355,7 @@ export class NativeDerivBotEngine {
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
                 };
                 publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
-                publish('stopped', `TRADE COMPLETE · Deriv settled contract #${contractId}. One bounded scan cycle and one purchase attempt are complete. Start again after the configured cooldown.`, settled);
-                break;
+                await new Promise(resolve => window.setTimeout(resolve, 250));
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
         } catch (error) {
