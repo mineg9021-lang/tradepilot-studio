@@ -1667,3 +1667,13 @@ body.tp-dashboard-active {
 .tp-analysis-orbit__ring{border-top-color:#079b43;border-right-color:#36c96f}
 .tp-analysis-orbit__ring:after{background:#079b43;box-shadow:0 0 1rem #079b43}
 @media(max-width:680px){.tp-flash-dashboard{padding:1rem;border-radius:1.4rem}.tp-flash-dashboard__balance{min-height:11rem}.tp-flash-dashboard__stats{grid-template-columns:1fr}.tp-flash-dashboard__stats article{min-height:6.5rem}.tp-flash-settings{padding:1.3rem;border-radius:1.4rem}.tp-flash-settings__grid{grid-template-columns:1fr}.tp-flash-settings h2{font-size:1.8rem}}
+
+
+/* High-visibility labels and values for every bot configuration control. */
+.tp-flash-settings__grid{align-items:stretch;gap:1.6rem}
+.tp-flash-settings__grid>label{display:flex!important;flex-direction:column!important;align-items:stretch;justify-content:flex-start;gap:.8rem!important;min-width:0;padding:1.35rem;border:1px solid #dce9df;border-radius:1.25rem;background:#f5fbf6;color:#152c1d!important;font-size:1.2rem!important;font-weight:800!important;line-height:1.35}
+.tp-flash-settings__grid>label .tp-flash-settings__label{display:block!important;min-height:2.8rem;color:#087b36!important;font-size:1.35rem!important;font-weight:1000!important;line-height:1.35!important;letter-spacing:.035em!important;visibility:visible!important;opacity:1!important}
+.tp-flash-settings__grid>label input{display:block!important;visibility:visible!important;opacity:1!important;min-height:5.8rem;padding:1.2rem 1.4rem;border:2px solid #c5d8ca;border-radius:1rem;background:#fff!important;color:#14251a!important;font-size:1.8rem!important;font-weight:950!important;line-height:1.2;font-variant-numeric:tabular-nums;box-shadow:0 2px 7px rgba(15,65,32,.06)}
+.tp-flash-settings__grid>label input:focus{border-color:#079b43;outline:3px solid rgba(7,155,67,.14);outline-offset:1px}
+.tp-flash-settings__grid>label .tp-flash-settings__hint{display:block!important;min-height:1.4rem;margin:0;color:#53685a!important;font-size:1rem!important;font-weight:650!important;line-height:1.45!important;opacity:1!important}
+@media(max-width:680px){.tp-flash-settings__grid{grid-template-columns:1fr!important;gap:1rem}.tp-flash-settings__grid>label{padding:1.15rem}.tp-flash-settings__grid>label .tp-flash-settings__label{font-size:1.3rem!important;min-height:0}.tp-flash-settings__grid>label input{min-height:5.5rem;font-size:1.75rem!important}}
