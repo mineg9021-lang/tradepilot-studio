@@ -259,7 +259,7 @@ const DashboardComponent = observer((props: Props) => {
             setStake(String(saved.stake ?? 0.35));
             setMaxStake(String(saved.maxStake ?? 1000));
             setDurationTicks(String(saved.durationTicks ?? (bot.id === 'digit-matches' ? 1 : 5)));
-            setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
+            setLossMultiplier(String(saved.lossMultiplier ?? (bot.id === 'digit-matches' ? 1.5 : 3.5)));
             setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
             setSessionStopLoss(String(saved.sessionStopLoss ?? 25));
@@ -346,7 +346,7 @@ const DashboardComponent = observer((props: Props) => {
         const maxStakeValue = Number(maxStake);
         const lossFactor = Number(lossMultiplier);
         const maxLosses = Number(maxConsecutiveLosses);
-        const durationValue = Number(durationTicks);
+        const durationValue = bot.id === 'digit-matches' ? 1 : Number(durationTicks);
         const targetValue = Number(takeProfit);
         const stopLossValue = Number(sessionStopLoss);
         const validationError =
