@@ -401,7 +401,7 @@ const DashboardComponent = observer((props: Props) => {
                         void winAudio.play().catch(() => setRunMessage('A win was confirmed, but this browser blocked the win sound. Tap Start Bot again after checking your sound settings.'));
                     }
                 }
-                setRunMessage(update.message);
+                setRunMessage(/^NO VALID SIGNAL\\b/.test(update.message) ? '' : update.message);
                 if (update.status === 'stopped' && update.profit >= targetValue) setShowTargetProfitModal(true);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
             });
@@ -559,9 +559,9 @@ const DashboardComponent = observer((props: Props) => {
                         <label><span className='tp-flash-settings__label'>MAXIMUM CONSECUTIVE LOSSES</span><input aria-label='Maximum Consecutive Losses' type='number' min='1' max='20' step='1' value={maxConsecutiveLosses} onChange={event => setMaxConsecutiveLosses(event.target.value)} /><small className='tp-flash-settings__hint'>Pause after this many losses in a row</small></label>
                     </div>
                     {settingsMessage && <p className='tp-flash-settings__message' role='alert'>{settingsMessage}</p>}
-                    <div className='tp-flash-settings__scan-note'><b>BACKGROUND AI SCAN · 13/13 MARKETS</b><span>R_10 · R_25 · R_50 · R_75 · R_100 · 1HZ10V · 1HZ15V · 1HZ25V · 1HZ30V · 1HZ50V · 1HZ75V · 1HZ90V · 1HZ100V</span></div>
+                    {nativeUpdate?.symbol && nativeUpdate.status === 'countdown' && <div className='tp-flash-settings__scan-note tp-flash-settings__scan-note--selected'><b>AI SELECTED MARKET</b><span>{nativeUpdate.symbol}</span></div>}
                 </section>
-                <section className='tp-trade-board' aria-label='Bot trade results'>
+                {(tradeHistory.length > 0 || ['proposing','buying','open'].includes(nativeUpdate?.status || '')) && <section className='tp-trade-board' aria-label='Bot trade results'>
                     <div className='tp-trade-board__head'>
                         <div><span>LIVE EXECUTION</span><h2>TRADE RESULTS</h2></div>
                         <div className={'tp-trade-board__status ' + (['buying','proposing','open'].includes(nativeUpdate?.status || '') ? 'is-active' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'is-win' : 'is-loss') : '')}>
@@ -571,20 +571,20 @@ const DashboardComponent = observer((props: Props) => {
                     </div>
                     {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> ANALYZING MARKET PATTERNS · SCANNING 13 INDICES</div>}
                     {runMessage && <p className='tp-trade-board__message'>{runMessage}</p>}
-                    <div className='tp-trade-board__table-wrap'>
+                    {tradeHistory.length > 0 && <div className='tp-trade-board__table-wrap'>
                         <table className='tp-trade-board__table'>
                             <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>BUY PRICE AND P/L</th></tr></thead>
                             <tbody>
-                                {tradeHistory.length ? tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
+                                {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
                                     <td><span className='tp-trade-board__money'>{trade.buyPrice.toFixed(2)} {client?.currency || 'USD'}</span><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)} {client?.currency || 'USD'}</span></td>
-                                </tr>) : <tr className='tp-trade-board__empty'><td colSpan={3}>{['buying','proposing'].includes(nativeUpdate?.status || '') ? 'PURCHASING… Waiting for Deriv to confirm the contract.' : nativeUpdate?.status === 'open' ? 'CONTRACT OPEN · Waiting for the settled entry and exit spots.' : 'No settled trades yet. Confirmed wins and losses will appear here.'}</td></tr>}
+                                </tr>)}
                             </tbody>
                         </table>
-                    </div>
-                    <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>
-                </section>
+                    </div>}
+                    {tradeHistory.length > 0 && <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>}
+                </section>}
                 {floatingResult && <div key={floatingResult.contractId} className={'tp-result-float ' + (floatingResult.profit > 0 ? 'is-win' : floatingResult.profit < 0 ? 'is-loss' : '')} role='status'>
                     <strong>{floatingResult.profit > 0 ? '🏆 WIN' : floatingResult.profit < 0 ? 'LOSS' : 'SETTLED'}</strong>
                     <span>{floatingResult.profit > 0 ? '+' : ''}{floatingResult.profit.toFixed(2)} {client?.currency || 'USD'}</span>
