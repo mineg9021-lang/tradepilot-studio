@@ -181,6 +181,87 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
     );
 });
 
+
+const digitFromQuote = (quote: number, pipSize: number) => {
+    const fixed = Number(quote).toFixed(Math.max(0, Math.min(8, pipSize)));
+    return Number(fixed.replace('.', '').slice(-1));
+};
+
+const LiveDigitTape = observer(({ symbol }: { symbol: string }) => {
+    const [digits, setDigits] = useState<number[]>([]);
+    const [connected, setConnected] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        let disposed = false;
+        let api: any = null;
+        let subscriptionId: string | null = null;
+        let messageSubscription: any = null;
+        const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+        const appendQuote = (quote: unknown) => {
+            const value = Number(quote);
+            if (!Number.isFinite(value)) return;
+            const digit = digitFromQuote(value, pipSize);
+            if (digit < 0 || digit > 9) return;
+            setDigits(current => [...current, digit].slice(-32));
+        };
+        const onMessage = (message: any) => {
+            let data = message?.data ?? message;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch { return; }
+            }
+            if (data?.msg_type === 'tick' && data?.tick?.symbol === symbol) appendQuote(data.tick.quote);
+        };
+        const connect = async () => {
+            try {
+                const deadline = Date.now() + 20000;
+                while (!disposed) {
+                    api = (api_base as any)?.api;
+                    if (api?.connection?.readyState === 1 && typeof api.send === 'function') break;
+                    if (Date.now() >= deadline) throw new Error('Deriv feed is not ready. Reconnect your account.');
+                    await new Promise(resolve => window.setTimeout(resolve, 250));
+                }
+                if (disposed) return;
+                messageSubscription = api.onMessage?.()?.subscribe?.(onMessage);
+                const history = await api.send({ ticks_history: symbol, end: 'latest', count: 32, style: 'ticks' });
+                if (history?.error) throw new Error(history.error.message || 'Unable to load recent Deriv digits.');
+                const prices = history?.history?.prices;
+                if (Array.isArray(prices)) setDigits(prices.map((quote: unknown) => digitFromQuote(Number(quote), pipSize)).filter((digit: number) => digit >= 0 && digit <= 9).slice(-32));
+                const response = await api.send({ ticks: symbol, subscribe: 1 });
+                if (disposed) {
+                    const lateId = response?.subscription?.id;
+                    if (lateId) await api.send({ forget: lateId }).catch(() => undefined);
+                    return;
+                }
+                if (response?.error) throw new Error(response.error.message || 'Unable to subscribe to Deriv digits.');
+                subscriptionId = response?.subscription?.id ?? null;
+                if (response?.tick?.quote !== undefined) appendQuote(response.tick.quote);
+                setConnected(true);
+            } catch (cause) {
+                if (!disposed) setError(cause instanceof Error ? cause.message : 'Live digit feed unavailable.');
+            }
+        };
+        void connect();
+        return () => {
+            disposed = true;
+            messageSubscription?.unsubscribe?.();
+            if (subscriptionId && api?.send) void api.send({ forget: subscriptionId }).catch(() => undefined);
+        };
+    }, [symbol]);
+    const latest = digits.length ? digits[digits.length - 1] : null;
+    const counts = Array.from({ length: 10 }, (_, digit) => digits.filter(value => value === digit).length);
+    return <section className='tp-live-digits' aria-label={`Live Deriv last digits for ${symbol}`}>
+        <div className='tp-live-digits__head'>
+            <div><span className='tp-design4-eyebrow'>LIVE DERIV FEED</span><h2>LAST DIGITS · 0–9</h2><p>{symbol} · Actual last digit from each live quote</p></div>
+            <span className={connected ? 'tp-live-digits__status is-live' : 'tp-live-digits__status'}><i />{connected ? 'LIVE' : 'CONNECTING'}</span>
+        </div>
+        <div className='tp-live-digits__grid'>
+            {counts.map((count, digit) => <div key={digit} className={latest === digit ? 'is-latest' : ''}><b>{digit}</b><small>{count}</small></div>)}
+        </div>
+        <div className='tp-live-digits__trail'><span>RECENT TICKS</span>{digits.slice(-16).map((digit, index) => <b key={`${index}-${digit}`} className={index === digits.slice(-16).length - 1 ? 'is-current' : ''}>{digit}</b>)}</div>
+        {error && <small className='tp-live-digits__error'>{error}</small>}
+    </section>;
+});
+
 const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Props) => {
     const { client } = useStore();
     useEffect(() => {
@@ -210,8 +291,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
-    const [showScannerAnimation, setShowScannerAnimation] = useState(false);
-    const scannerTimerRef = useRef<number | null>(null);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -295,11 +374,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const engine = new NativeDerivBotEngine();
         engineRef.current = engine;
         setNativeUpdate(null);
-        setShowScannerAnimation(true);
-        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
-        scannerTimerRef.current = window.setTimeout(() => setShowScannerAnimation(false), 2600);
         setIsBotRunning(true);
-        setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
+        setRunMessage('Bot engine started in the background. It will request a contract only after a fresh entry signal passes validation.');
         try {
             await engine.run({
                 botId: bot.id,
@@ -328,8 +404,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     const stopNativeBot = () => {
         engineRef.current?.stop();
-        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
-        setShowScannerAnimation(false);
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
@@ -402,6 +476,18 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <small>{isBotRunning ? 'A trading session is active' : 'No active trading session'}</small>
                     </article>
                 </div>
+                <div className='tp-overview__metrics tp-overview__metrics--session'>
+                    <article className='tp-overview__metric tp-overview__metric--profit'>
+                        <span>SESSION PROFIT / LOSS</span>
+                        <strong className={(nativeUpdate?.profit ?? 0) >= 0 ? 'is-profit' : 'is-loss'}>{nativeUpdate ? `${nativeUpdate.profit >= 0 ? '+' : ''}${nativeUpdate.profit.toFixed(2)} ${client?.currency || 'USD'}` : `0.00 ${client?.currency || 'USD'}`}</strong>
+                        <small>{nativeUpdate?.trades ?? 0} settled trades this session</small>
+                    </article>
+                    <article className='tp-overview__metric'>
+                        <span>ACCOUNT BALANCE</span>
+                        <strong>{client?.is_logged_in ? `${client.currency || 'USD'} ${Number(client.balance || 0).toFixed(2)}` : '—'}</strong>
+                        <small>Live Deriv account balance</small>
+                    </article>
+                </div>
                 <div className='tp-overview__market'>
                     <div className='tp-overview__market-head'>
                         <div><span className='tp-overview__eyebrow'>MARKET WATCH</span><h2>Live market overview</h2><p>Real-time quotes from your connected Deriv feed. Viewing prices does not place trades.</p></div>
@@ -409,6 +495,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     </div>
                     <div className='tp-overview__range'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                     <LiveMarket symbol={selectedMarket} range={chartRange} />
+                    <LiveDigitTape symbol={selectedMarket} />
                     <div className='tp-overview__market-foot'><span>Selected instrument: <b>{MARKETS.find(market => market.symbol === selectedMarket)?.name || selectedMarket}</b></span><button type='button' onClick={() => openMarketView(BOTS[0])}>Open trading workspace <b>→</b></button></div>
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
@@ -431,6 +518,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <div className='tp-chart-ranges'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
                 <LiveMarket symbol={selectedMarket} range={chartRange} />
+                <LiveDigitTape symbol={selectedMarket} />
                 <section className='tp-design4-analysis'>
                     <div className='tp-design4-panel-head'><span>◆ AI MARKET ANALYSIS</span><small>LIVE ENGINE READOUT</small></div>
                     <div className='tp-design4-analysis__grid'>
@@ -449,10 +537,14 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                             return <div key={step} className={index === active ? 'is-active' : index < active ? 'is-complete' : ''}><i>{index < active ? '✓' : index + 1}</i><b>{step}</b></div>;
                         })}
                     </div>
+                    <div className='tp-design4-digit-result'>
+                        <div><small>ENTRY / SIGNAL DIGIT</small><b>{Number.isInteger(nativeUpdate?.lastTrade?.entryDigit) ? nativeUpdate?.lastTrade?.entryDigit : Number.isInteger(nativeUpdate?.latestDigit) && (nativeUpdate?.latestDigit ?? -1) >= 0 ? nativeUpdate?.latestDigit : '—'}</b><em>Digit observed when the signal was accepted</em></div>
+                        <div><small>SETTLEMENT DIGIT</small><b>{Number.isInteger(nativeUpdate?.lastTrade?.exitDigit) ? nativeUpdate?.lastTrade?.exitDigit : '—'}</b><em>Actual final tick digit returned by Deriv</em></div>
+                        <div><small>LAST TRADE</small><b className={nativeUpdate?.lastTrade?.profit && nativeUpdate.lastTrade.profit > 0 ? 'is-win' : nativeUpdate?.lastTrade?.profit !== undefined && nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}>{nativeUpdate?.lastTrade ? (nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'BREAKEVEN') : 'WAITING'}</b><em>{nativeUpdate?.lastTrade ? `${nativeUpdate.lastTrade.profit >= 0 ? '+' : ''}${nativeUpdate.lastTrade.profit.toFixed(2)} ${client?.currency || 'USD'}` : 'No settled trade yet'}</em></div>
+                    </div>
                 </section>
                 <section className='tp-native-status' aria-live='polite'>
-                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BACKGROUND SCANNER ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
-                    {showScannerAnimation && isBotRunning && <div className='tp-ai-scanner' aria-hidden='true'><span className='tp-ai-scanner__ring'/><span className='tp-ai-scanner__diamond'>◆</span><b>SCANNING LIVE MARKET</b></div>}
+                    <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BOT ENGINE ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
                     {isBotRunning && <p className='tp-native-status__background'>Signal analysis continues in the background. A purchase is sent only after a fresh tick, valid entry digit and Deriv proposal are confirmed.</p>}
                     {runMessage && <p>{runMessage}</p>}
                     {nativeUpdate?.lastTrade && <p className={`tp-native-status__last ${nativeUpdate.lastTrade.profit > 0 ? 'is-profit' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}`}> {nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'SETTLED'} · Contract #{nativeUpdate.lastTrade.contractId} · P/L {nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}

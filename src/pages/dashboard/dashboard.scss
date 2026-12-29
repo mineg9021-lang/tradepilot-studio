@@ -1549,3 +1549,49 @@ body.tp-dashboard-active {
 @media(prefers-reduced-motion:reduce) {
   .tp-template-card,.tp-design4-sidebar>button { transition:none; }
 }
+
+
+/* Premium dashboard live digit tape, true session P/L and execution digit readout. */
+.tp-live-digits {
+    margin: 1.4rem 2.4rem 2rem;
+    padding: 1.8rem;
+    border: 1px solid rgba(76, 166, 255, .32);
+    border-radius: 1.6rem;
+    background: linear-gradient(135deg, rgba(23, 24, 53, .98), rgba(13, 22, 43, .98));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 1rem 3rem rgba(4,8,24,.2);
+}
+.tp-live-digits__head { display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.4rem; }
+.tp-live-digits__head h2 { margin:.3rem 0;color:#f7f5ff;font-size:1.65rem;font-weight:950;letter-spacing:.07em; }
+.tp-live-digits__head p { margin:0;color:#9da9c4;font-size:1.1rem; }
+.tp-live-digits__status { display:flex;align-items:center;gap:.55rem;padding:.55rem .8rem;border:1px solid #8a6b31;border-radius:2rem;color:#f4c45d;font-size:.9rem;font-weight:900;letter-spacing:.1em; }
+.tp-live-digits__status i { width:.65rem;height:.65rem;border-radius:50%;background:#e7b64c; }
+.tp-live-digits__status.is-live { border-color:#168d70;color:#67e7b5; }
+.tp-live-digits__status.is-live i { background:#42e2a3;box-shadow:0 0 .9rem #42e2a3; }
+.tp-live-digits__grid { display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:.65rem; }
+.tp-live-digits__grid>div { min-width:0;display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.8rem .2rem;border:1px solid rgba(136,155,206,.18);border-radius:.9rem;background:rgba(8,13,31,.76); }
+.tp-live-digits__grid b { color:#e7eaff;font-size:1.75rem;font-weight:950;font-variant-numeric:tabular-nums; }
+.tp-live-digits__grid small { color:#8290b0;font-size:.85rem;font-weight:800; }
+.tp-live-digits__grid>div.is-latest { border-color:#f2c15c;background:linear-gradient(145deg,#55401c,#25203c);box-shadow:0 0 1.5rem rgba(242,193,92,.18); }
+.tp-live-digits__grid>div.is-latest b { color:#ffdc83;text-shadow:0 0 .9rem rgba(255,201,91,.45); }
+.tp-live-digits__trail { display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:1.2rem; }
+.tp-live-digits__trail>span { margin-right:.35rem;color:#9da9c4;font-size:.85rem;font-weight:900;letter-spacing:.08em; }
+.tp-live-digits__trail b { width:2.2rem;height:2.2rem;display:grid;place-items:center;border-radius:.55rem;background:#202943;color:#c7d7f6;font-size:1.05rem; }
+.tp-live-digits__trail b.is-current { background:#0f8068;color:#fff;box-shadow:0 0 .8rem #16bd91; }
+.tp-live-digits__error { display:block;margin-top:.8rem;color:#ff9b93;font-size:1rem; }
+.tp-overview__metrics--session { margin-top:-.7rem; }
+.tp-overview__metric--profit strong.is-profit { color:#55e6ad; }
+.tp-overview__metric--profit strong.is-loss { color:#ff777e; }
+.tp-design4-digit-result { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.4rem; }
+.tp-design4-digit-result>div { display:flex;flex-direction:column;gap:.45rem;padding:1.2rem;border:1px solid rgba(119,139,194,.2);border-radius:1.1rem;background:rgba(10,15,32,.72); }
+.tp-design4-digit-result small { color:#9ca8c4;font-size:.85rem;font-weight:900;letter-spacing:.08em; }
+.tp-design4-digit-result b { color:#f4f0ff;font-size:2.2rem;font-weight:950;font-variant-numeric:tabular-nums; }
+.tp-design4-digit-result b.is-win { color:#61e7ae; }
+.tp-design4-digit-result b.is-loss { color:#ff8189; }
+.tp-design4-digit-result em { color:#8794b2;font-size:.95rem;font-style:normal;line-height:1.4; }
+.tp-native-status__last { padding:1rem 1.2rem;border:1px solid rgba(90,218,166,.2);border-radius:.9rem;background:rgba(15,91,68,.14); }
+@media(max-width:640px) {
+    .tp-live-digits { margin:1rem 1rem 1.5rem;padding:1.1rem; }
+    .tp-live-digits__grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .tp-live-digits__grid>div { padding:.7rem .2rem; }
+    .tp-design4-digit-result { grid-template-columns:1fr; }
+}
