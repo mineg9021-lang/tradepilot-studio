@@ -13,6 +13,7 @@ export type NativeBotConfig = {
     stopLoss: number;
     maxConsecutiveLosses: number;
     currency: string;
+    scanSymbols?: string[];
 };
 
 export type NativeTradeResult = {
@@ -66,12 +67,12 @@ const getNativeDerivErrorMessage = (error: unknown) => {
     return 'The native Deriv engine failed without a readable error response. Check the Deriv connection and try again.';
 };
 
-const getMarketAnalysis = async (api: Api, config: NativeBotConfig) => {
-    // One fresh 80-tick snapshot per decision; the scanner remains active until Stop or a risk guard.
-    const response = await api.send({ ticks_history: config.symbol, count: 80, end: 'latest', style: 'ticks' });
+const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: string) => {
+    // Read a fresh, bounded 80-tick snapshot from one candidate market.
+    const response = await api.send({ ticks_history: symbol, count: 80, end: 'latest', style: 'ticks' });
     if (response?.error) throw new Error(response.error.message || 'Unable to read the bounded market snapshot.');
     const prices = (response?.history?.prices || []).map(Number).filter(Number.isFinite).slice(-80);
-    const pipSize = Number((api_base as any)?.pip_sizes?.[config.symbol] ?? 2);
+    const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
     const analysis = analyzeMarketSnapshot(prices, pipSize, config.contractType, config.barrier);
     const times = response?.history?.times;
     const latestEpochValue = Array.isArray(times) ? Number(times[times.length - 1]) : NaN;
@@ -146,8 +147,9 @@ export class NativeDerivBotEngine {
         if (config.botId === 'under-seven' && (config.contractType !== 'DIGITUNDER' || Number(config.barrier) !== 7)) throw new Error('Digit Under 7 is locked to the Under 7 contract.');
         if (config.contractType === 'DIGITUNDER' && Number(config.barrier) !== 7) throw new Error('Only the dedicated Digit Under 7 contract is enabled.');
         if (Array.isArray(apiBase.active_symbols) && apiBase.active_symbols.length > 0) {
-            const marketAvailable = apiBase.active_symbols.some((market: any) => market?.symbol === config.symbol);
-            if (!marketAvailable) throw new Error(`Deriv does not list ${config.symbol} as an active market for this account. Choose another available market.`);
+            const requestedSymbols = config.scanSymbols?.length ? config.scanSymbols : [config.symbol];
+            const availableSymbols = requestedSymbols.filter(symbol => apiBase.active_symbols.some((market: any) => market?.symbol === symbol));
+            if (!availableSymbols.length) throw new Error('None of the selected Volatility Indices are available on this Deriv account.');
         }
         this.running = true;
         this.stopped = false;
@@ -162,14 +164,15 @@ export class NativeDerivBotEngine {
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
         let lastProcessedSignalKey = '';
-        const sessionStartedAt = Date.now();
+        let activeSymbol = config.symbol;
+        const scanSymbols = Array.from(new Set((config.scanSymbols?.length ? config.scanSymbols : [config.symbol]).filter(Boolean)));
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
             onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
         };
 
-        // Each session is finite and stops after 30 fresh analysis passes.
+        // Each session is finite: at most 30 complete 13-market scan passes.
 
         try {
             publish('connecting', 'Connected to Deriv. Preparing the first trade.');
@@ -198,46 +201,39 @@ export class NativeDerivBotEngine {
                     publish('stopped', 'Analysis limit reached (30 fresh samples). No further scanning or purchases will occur.');
                     break;
                 }
-                publish('analyzing', `ANALYZING · Reading fresh 80-tick sample #${analysisAttempts}.`);
-                const snapshot = await getMarketAnalysis(api, config);
-                const analysis = snapshot.analysis;
-                latestDigit = analysis.latestDigit;
-                marketDirection = analysis.marketDirection;
-                if (analysis.decision !== 'ready') {
-                    publish('analyzing', `ANALYZING · ${analysis.reason} Waiting for a complete fresh sample.`);
-                    await new Promise(resolve => window.setTimeout(resolve, 1200));
-                    continue;
-                }
-
-                // Entry filters use the newest observed digit; the 80-tick sample also
-                // computes a short-term price direction for directional strategies.
-                let entryReady = true;
-                let entryReason = '';
-                if (config.botId === 'over-two') {
-                    entryReady = isOverTwoEntryDigit(latestDigit);
-                    entryReason = `Digit Over 2 requires a fresh latest digit from 3–9; observed ${latestDigit}.`;
-                } else if (config.botId === 'over-three') {
-                    entryReady = latestDigit >= 4 && latestDigit <= 9;
-                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 4–9 Over 3 entry signal.`;
-                } else if (config.botId === 'under-seven') {
-                    entryReady = latestDigit >= 0 && latestDigit <= 6;
-                    entryReason = `Latest digit is ${latestDigit}; waiting for a fresh 0–6 Under 7 entry signal.`;
-                } else if (config.botId === 'rise-only') {
-                    entryReady = marketDirection === 'up';
-                    entryReason = `Market direction is ${marketDirection}; waiting for upward momentum.`;
-                } else if (config.botId === 'fall-only') {
-                    entryReady = marketDirection === 'down';
-                    entryReason = `Market direction is ${marketDirection}; waiting for downward momentum.`;
-                }
-                if (config.botId === 'even-odd-reversal') {
-                    contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
-                }
-                if (!entryReady) {
-                    publish('analyzing', `ANALYZING · ${entryReason} Market direction: ${marketDirection.toUpperCase()}.`);
+                publish('analyzing', `ANALYZING · Scanning all ${scanSymbols.length} Volatility Indices · pass #${analysisAttempts}/${maximumAnalysisAttempts}.`);
+                const snapshots = await Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol }))));
+                const eligible = snapshots.filter(snapshot => {
+                    const candidate = snapshot.analysis;
+                    if (candidate.decision !== 'ready') return false;
+                    if (config.botId === 'over-two') return isOverTwoEntryDigit(candidate.latestDigit);
+                    if (config.botId === 'over-three') return candidate.latestDigit >= 4 && candidate.latestDigit <= 9;
+                    if (config.botId === 'under-seven') return candidate.latestDigit >= 0 && candidate.latestDigit <= 6;
+                    if (config.botId === 'rise-only') return candidate.marketDirection === 'up';
+                    if (config.botId === 'fall-only') return candidate.marketDirection === 'down';
+                    return true;
+                });
+                if (!eligible.length) {
+                    const readyCount = snapshots.filter(snapshot => snapshot.analysis.decision === 'ready').length;
+                    const bestReason = snapshots.slice().sort((a, b) => b.analysis.targetShare - a.analysis.targetShare)[0]?.analysis.reason || 'No complete market snapshots were available.';
+                    publish('analyzing', `ANALYZING · No strong entry across ${scanSymbols.length} markets (${readyCount} passed quality filters). ${bestReason}`);
                     await new Promise(resolve => window.setTimeout(resolve, 1500));
                     continue;
                 }
-                const signalKey = `${snapshot.latestEpoch ?? 'no-time'}:${snapshot.latestPrice}`;
+                // Rank only validated signals; prefer target distribution, then timing diversity.
+                const selected = eligible.sort((a, b) =>
+                    (b.analysis.targetShare * 100 + b.analysis.timingScore * 0.15 - b.analysis.repetitionRun * 4) -
+                    (a.analysis.targetShare * 100 + a.analysis.timingScore * 0.15 - a.analysis.repetitionRun * 4)
+                )[0];
+                activeSymbol = selected.symbol;
+                const snapshot = selected;
+                const analysis = snapshot.analysis;
+                latestDigit = analysis.latestDigit;
+                marketDirection = analysis.marketDirection;
+                if (config.botId === 'even-odd-reversal') {
+                    contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
+                }
+                const signalKey = `${activeSymbol}:${snapshot.latestEpoch ?? 'no-time'}:${snapshot.latestPrice}`;
                 if (signalKey === lastProcessedSignalKey) {
                     publish('analyzing', `ANALYZING · Waiting for a new market tick before acting on digit ${latestDigit}.`);
                     await new Promise(resolve => window.setTimeout(resolve, 1500));
@@ -248,7 +244,7 @@ export class NativeDerivBotEngine {
                 // The digit picker, repetition analysis, recognition, processing,
                 // timing and decision checks complete before each proposal request.
 
-                publish('proposing', `PURCHASING · Entry confirmed at digit ${latestDigit}; requesting a live Deriv proposal. Direction: ${marketDirection.toUpperCase()}.`);
+                publish('proposing', `SIGNAL FOUND · ${activeSymbol} passed the 13-market quality scan at digit ${latestDigit}. Requesting live Deriv proposal.`);
                 const proposalRequest: Record<string, unknown> = {
                     proposal: 1,
                     amount: Number(stake.toFixed(2)),
@@ -258,13 +254,13 @@ export class NativeDerivBotEngine {
                     duration: config.durationTicks,
                     duration_unit: 't',
                     // The current Deriv API renamed proposal.symbol to underlying_symbol.
-                    underlying_symbol: config.symbol,
+                    underlying_symbol: activeSymbol,
                 };
                 if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') proposalRequest.barrier = String(barrier ?? (contractType === 'DIGITOVER' ? 2 : 7));
                 const proposalResponse = await api.send(proposalRequest);
                 if (proposalResponse?.error) {
                     const apiError = proposalResponse.error;
-                    throw new Error(`Deriv rejected the ${config.symbol} ${contractType} proposal${apiError.code ? ` (${apiError.code})` : ''}: ${apiError.message || 'Unknown API error'}`);
+                    throw new Error(`Deriv rejected the ${activeSymbol} ${contractType} proposal${apiError.code ? ` (${apiError.code})` : ''}: ${apiError.message || 'Unknown API error'}`);
                 }
                 const proposal = proposalResponse?.proposal;
                 if (!proposal?.id || !Number.isFinite(Number(proposal.ask_price))) {
@@ -299,7 +295,7 @@ export class NativeDerivBotEngine {
                 const settled: NativeTradeResult = {
                     contractId,
                     contractType,
-                    symbol: config.symbol,
+                    symbol: activeSymbol,
                     stake: Number(contract?.buy_price ?? proposal.ask_price),
                     profit,
                     status: String(contract?.status ?? (profit >= 0 ? 'won' : 'lost')),
