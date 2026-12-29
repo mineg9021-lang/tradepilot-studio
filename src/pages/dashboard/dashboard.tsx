@@ -492,7 +492,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                     <p>Discover focused trading tools, explore live markets and keep your risk settings in view. Build your routine with TradePilot Studio — your workspace, your decisions.</p>
                     <div className='tp-home-hero__actions'>
                         <button type='button' onClick={() => document.getElementById('tp-bot-catalogue')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Explore strategies <b>↓</b></button>
-                        {!client?.is_logged_in && <button type='button' className='tp-home-hero__secondary' onClick={() => void connectDeriv('registration')}>Join TradePilot <b>↗</b></button>}
+                        {!client?.is_logged_in && <button type='button' className='tp-home-hero__secondary' onClick={() => void connectDeriv()}>Connect Deriv account <b>↗</b></button>}
                     </div>
                     <div className='tp-home-hero__trust'><span>◆</span> Independent trading workspace <i>·</i> Deriv connection is optional until trading</div>
                 </div>
