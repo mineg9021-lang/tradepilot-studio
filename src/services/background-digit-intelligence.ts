@@ -21,7 +21,7 @@ export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
     quotes.filter(value => Number.isFinite(Number(value))).slice(-maxTicks).map(Number);
 
 export const digitProcessingEngine = (quotes: number[], pipSize: number) => {
-    const decimals = Math.max(0, Math.min(8, Number.isFinite(pipSize) ? Math.round(-Math.log10(pipSize)) : 2));
+    const decimals = Math.max(0, Math.min(8, Number.isInteger(pipSize) ? pipSize : Number.isFinite(pipSize) && pipSize > 0 ? Math.round(-Math.log10(pipSize)) : 2));
     return digitFetchingEngine(quotes).map(quote => Number(quote.toFixed(decimals).replace('.', '').slice(-1)))
         .filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
 };
