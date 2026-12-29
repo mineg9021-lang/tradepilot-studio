@@ -1361,6 +1361,7 @@ body.tp-dashboard-active {
 }
 .tp-native-status__dot.is-live { box-shadow:0 0 14px #49ffb1!important; }
 .tp-settings {
+  grid-column:1/-1;
   border:1px solid rgba(155,116,255,.38)!important;border-radius:20px!important;
   background:linear-gradient(145deg,rgba(24,15,51,.98),rgba(9,15,38,.98))!important;
 }
