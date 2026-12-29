@@ -224,6 +224,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [isBotRunning, setIsBotRunning] = useState(false);
     const [nativeUpdate, setNativeUpdate] = useState<NativeBotUpdate | null>(null);
     const engineRef = useRef<NativeDerivBotEngine | null>(null);
+    const winAudioRef = useRef<HTMLAudioElement | null>(null);
+    const lastWinSoundContractRef = useRef<number | null>(null);
     const [runMessage, setRunMessage] = useState('');
     const [settingsMessage, setSettingsMessage] = useState('');
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
@@ -330,6 +332,15 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 scanSymbols: MARKETS.map(market => market.symbol),
             }, update => {
                 setNativeUpdate(update);
+                if (update.status === 'settled' && update.lastTrade && update.lastTrade.profit > 0 && lastWinSoundContractRef.current !== update.lastTrade.contractId) {
+                    lastWinSoundContractRef.current = update.lastTrade.contractId;
+                    const winAudio = winAudioRef.current;
+                    if (winAudio) {
+                        winAudio.currentTime = 0;
+                        winAudio.volume = 0.72;
+                        void winAudio.play().catch(() => setRunMessage('A win was confirmed, but this browser blocked the win sound. Tap Start Bot again after checking your sound settings.'));
+                    }
+                }
                 setRunMessage(update.status === 'stopped' && !update.message.includes('No contract was purchased') ? '' : update.message);
                 if (update.status === 'stopped' && update.profit >= targetValue) setShowTargetProfitModal(true);
                 if (['stopped', 'error'].includes(update.status)) setIsBotRunning(false);
@@ -340,6 +351,22 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         } finally {
             if (engineRef.current === engine) engineRef.current = null;
         }
+    };
+    const unlockWinSound = () => {
+        const audio = winAudioRef.current;
+        if (!audio) return;
+        audio.muted = true;
+        const playback = audio.play();
+        if (playback && typeof playback.then === 'function') {
+            void playback.then(() => { audio.pause(); audio.currentTime = 0; audio.muted = false; }).catch(() => { audio.muted = false; });
+        } else {
+            audio.pause(); audio.currentTime = 0; audio.muted = false;
+        }
+    };
+    const handleStartOrStop = () => {
+        if (isBotRunning) { stopNativeBot(); return; }
+        unlockWinSound();
+        void prepareAndRunBot();
     };
     const stopNativeBot = () => {
         engineRef.current?.stop();
@@ -396,6 +423,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
             </section>}
 
             {screen === 'detail' && <section className='tp-detail'>
+                <audio ref={winAudioRef} src='/assets/media/tradepilot-win.mp3' preload='auto' aria-hidden='true' />
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
                     <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
@@ -403,6 +431,8 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
                         <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
+                        <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
+                        <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
                 </section>
                 <section className='tp-flash-settings' aria-label='Trading bot configuration'>
@@ -438,7 +468,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </section>
                 <div className='tp-sticky-actions' role='group' aria-label='Bot settings and execution controls'>
                     <button type='button' className='tp-sticky-actions__save' onClick={saveBotSettings}>SAVE SETTINGS</button>
-                    <button type='button' className='tp-sticky-actions__start' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={() => isBotRunning ? stopNativeBot() : void prepareAndRunBot()}>{isBotRunning ? 'STOP BOT' : 'START BOT'}</button>
+                    <button type='button' className='tp-sticky-actions__start' disabled={!client?.is_logged_in || (!isBotRunning && !api_base.api)} onClick={handleStartOrStop}>{isBotRunning ? 'STOP BOT' : 'START BOT'}</button>
                 </div>
             </section>}
 

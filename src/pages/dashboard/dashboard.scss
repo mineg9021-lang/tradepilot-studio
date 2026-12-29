@@ -1677,3 +1677,7 @@ body.tp-dashboard-active {
 .tp-flash-settings__grid>label input:focus{border-color:#079b43;outline:3px solid rgba(7,155,67,.14);outline-offset:1px}
 .tp-flash-settings__grid>label .tp-flash-settings__hint{display:block!important;min-height:1.4rem;margin:0;color:#53685a!important;font-size:1rem!important;font-weight:650!important;line-height:1.45!important;opacity:1!important}
 @media(max-width:680px){.tp-flash-settings__grid{grid-template-columns:1fr!important;gap:1rem}.tp-flash-settings__grid>label{padding:1.15rem}.tp-flash-settings__grid>label .tp-flash-settings__label{font-size:1.3rem!important;min-height:0}.tp-flash-settings__grid>label input{min-height:5.5rem;font-size:1.75rem!important}}
+
+
+/* Settled profit and win counters on the green bot dashboard. */
+.tp-flash-dashboard__stats article .is-profit{color:#07883a!important}.tp-flash-dashboard__stats article .is-loss{color:#c62845!important}.tp-flash-dashboard__stats article>i{flex-shrink:0}
