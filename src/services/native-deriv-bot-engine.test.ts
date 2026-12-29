@@ -121,6 +121,8 @@ describe('native Deriv bot bounded execution', () => {
         expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === 0.2)).toBe(true);
         expect(updates.some(update => Array.isArray(update.selectedDigits) && update.selectedDigits.length > 0)).toBe(true);
         expect(updates.some(update => Array.isArray(update.illustrativeSequence) && update.illustrativeSequence.length > 0)).toBe(true);
+        expect(updates.some(update => update.backtest && update.forwardTest && update.randomBaseline)).toBe(true);
+        expect(updates.some(update => update.payoutEvaluation !== undefined)).toBe(true);
     });
 
     it('rejects an unchanged signal and retries only up to the configured bounded scan-cycle limit', async () => {
@@ -154,7 +156,6 @@ describe('native Deriv bot bounded execution', () => {
         const run = engine.run(config({ stopLoss: 0.1, maxConsecutiveLosses: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
-        await jest.advanceTimersByTimeAsync(5000);
         await flushUntil(() => updates.some(update => update.status === 'stopped'));
         await run;
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
