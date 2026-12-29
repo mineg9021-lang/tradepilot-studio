@@ -1,5 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
-import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
+import { analyzeMarketSnapshot, isOverTwoEntryDigit, type MarketAnalysis } from '@/services/market-analysis-engines';
 
 export type NativeBotConfig = {
     botId: string;
@@ -38,6 +38,7 @@ export type NativeBotUpdate = {
     latestDigit?: number;
     marketDirection?: 'up' | 'down' | 'sideways';
     analysisAttempts: number;
+    analysis?: MarketAnalysis;
 };
 
 type Api = {
@@ -155,16 +156,17 @@ export class NativeDerivBotEngine {
         let trades = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
-        // Over 2 is the default leg; after a settled loss, alternate to Under 7.
+        // The selected bot remains locked to its own contract type for the whole session.
         let analysisAttempts = 0;
         let latestDigit = -1;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
+        let latestAnalysis: MarketAnalysis | undefined;
         let lastProcessedSignalKey = '';
         const sessionStartedAt = Date.now();
         const maximumStake = Math.min(1000, config.stake * Math.pow(config.lossMultiplier, config.maxConsecutiveLosses));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts });
+            onUpdate({ status, message, profit: sessionProfit, trades, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, marketDirection, analysisAttempts, analysis: latestAnalysis });
         };
 
         // Analysis continues until Stop; trade count, take-profit, stop-loss and loss-streak guards remain active.
@@ -195,6 +197,7 @@ export class NativeDerivBotEngine {
                 publish('analyzing', `ANALYZING · Reading fresh 80-tick sample #${analysisAttempts}.`);
                 const snapshot = await getMarketAnalysis(api, config);
                 const analysis = snapshot.analysis;
+                latestAnalysis = analysis;
                 latestDigit = analysis.latestDigit;
                 marketDirection = analysis.marketDirection;
                 if (analysis.decision !== 'ready') {
