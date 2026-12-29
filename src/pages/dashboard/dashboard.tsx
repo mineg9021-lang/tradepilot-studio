@@ -41,7 +41,7 @@ const RANGE_OPTIONS = [
     { label: '1 hour', value: '3600', count: 60 },
 ];
 
-const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string }) => {
+const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range: string; onDigit?: (digit: number) => void }) => {
     const [points, setPoints] = useState<Point[]>([]);
     const [price, setPrice] = useState<number | null>(null);
     const [live, setLive] = useState(false);
@@ -73,6 +73,9 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
             seenTicks.add(tickKey);
             if (seenTicks.size > 300) seenTicks.clear();
             setPrice(quote);
+            const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+            const liveDigit = Number(Number(quote).toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
+            if (Number.isInteger(liveDigit) && liveDigit >= 0 && liveDigit <= 9) onDigit?.(liveDigit);
             setPoints(current => {
                 const next = [...current];
                 if (candleSeconds === 0) {
@@ -121,7 +124,13 @@ const LiveMarket = observer(({ symbol, range }: { symbol: string; range: string 
                 const times = candleSeconds === 0 ? source?.times : source?.map((c: any) => c.epoch);
                 if (Array.isArray(quotes)) {
                     setPoints(quotes.map((quote: any, index: number) => ({ quote: Number(quote), epoch: Number(times?.[index]) || index })).filter((p: Point) => Number.isFinite(p.quote)));
-                    if (quotes.length) setPrice(Number(quotes[quotes.length - 1]));
+                    if (quotes.length) {
+                        const latestQuote = Number(quotes[quotes.length - 1]);
+                        setPrice(latestQuote);
+                        const pipSize = Number((api_base as any)?.pip_sizes?.[symbol] ?? 2);
+                        const latestDigit = Number(latestQuote.toFixed(Math.max(0, Math.min(8, pipSize))).replace('.', '').slice(-1));
+                        if (Number.isInteger(latestDigit) && latestDigit >= 0 && latestDigit <= 9) onDigit?.(latestDigit);
+                    }
                 }
                 const tickResponse = await api.send({ ticks: symbol, subscribe: 1 });
                 if (disposed) {
@@ -210,8 +219,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     const [derivAuthMessage, setDerivAuthMessage] = useState('');
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [showIntroAnimation, setShowIntroAnimation] = useState(true);
-    const [showScannerAnimation, setShowScannerAnimation] = useState(false);
-    const scannerTimerRef = useRef<number | null>(null);
+    const [liveDigit, setLiveDigit] = useState<number | null>(null);
     const [showTargetProfitModal, setShowTargetProfitModal] = useState(false);
         const bot = BOTS.find(item => item.id === selectedBotId) || BOTS[0];
     const availableAccounts = (client?.account_list || []).filter((account: any) => account?.loginid);
@@ -295,9 +303,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
         const engine = new NativeDerivBotEngine();
         engineRef.current = engine;
         setNativeUpdate(null);
-        setShowScannerAnimation(true);
-        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
-        scannerTimerRef.current = window.setTimeout(() => setShowScannerAnimation(false), 2600);
         setIsBotRunning(true);
         setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
@@ -328,8 +333,6 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
     };
     const stopNativeBot = () => {
         engineRef.current?.stop();
-        if (scannerTimerRef.current !== null) window.clearTimeout(scannerTimerRef.current);
-        setShowScannerAnimation(false);
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
@@ -408,7 +411,7 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                         <label><span>Market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
                     </div>
                     <div className='tp-overview__range'>{RANGE_OPTIONS.map(option => <button type='button' key={option.value} className={chartRange === option.value ? 'is-active' : ''} onClick={() => setChartRange(option.value)}>{option.label}</button>)}</div>
-                    <LiveMarket symbol={selectedMarket} range={chartRange} />
+                    <LiveMarket symbol={selectedMarket} range={chartRange} onDigit={setLiveDigit} />
                     <div className='tp-overview__market-foot'><span>Selected instrument: <b>{MARKETS.find(market => market.symbol === selectedMarket)?.name || selectedMarket}</b></span><button type='button' onClick={() => openMarketView(BOTS[0])}>Open trading workspace <b>→</b></button></div>
                 </div>
                 {!client?.is_logged_in && <div className='tp-overview__connect'><div><b>Connect your Deriv account</b><span>Link Demo or Real to load your balance, stream market data and access native trading.</span></div><button type='button' onClick={() => void connectDeriv()}>Connect Deriv</button></div>}
@@ -452,11 +455,12 @@ const DashboardComponent = observer(({ handleTabChange: _handleTabChange }: Prop
                 </section>
                 <section className='tp-native-status' aria-live='polite'>
                     <div><span className={isBotRunning ? 'tp-native-status__dot is-live' : 'tp-native-status__dot'} /> <b>{nativeUpdate?.status === 'analyzing' ? 'AI ANALYZING MARKET' : ['proposing', 'buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'settled' ? 'TRADE SETTLED' : isBotRunning ? 'BACKGROUND SCANNER ACTIVE' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : 'BOT IDLE'}</b></div>
-                    {showScannerAnimation && isBotRunning && <div className='tp-ai-scanner' aria-hidden='true'><span className='tp-ai-scanner__ring'/><span className='tp-ai-scanner__diamond'>◆</span><b>SCANNING LIVE MARKET</b></div>}
+                    {nativeUpdate?.status === 'analyzing' && <div className='tp-analysis-orbit' aria-hidden='true'><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--cw'/><span className='tp-analysis-orbit__ring tp-analysis-orbit__ring--ccw'/><span className='tp-analysis-orbit__core'>◆</span><small>ANALYZING · FILTERING WEAK SIGNALS</small></div>}
                     {isBotRunning && <p className='tp-native-status__background'>Signal analysis continues in the background. A purchase is sent only after a fresh tick, valid entry digit and Deriv proposal are confirmed.</p>}
                     {runMessage && <p>{runMessage}</p>}
-                    {nativeUpdate?.lastTrade && <p className={`tp-native-status__last ${nativeUpdate.lastTrade.profit > 0 ? 'is-profit' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : ''}`}> {nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'LOSS' : 'SETTLED'} · Contract #{nativeUpdate.lastTrade.contractId} · P/L {nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</p>}
+                    {nativeUpdate?.lastTrade && <div className={'tp-trade-result ' + (nativeUpdate.lastTrade.profit > 0 ? 'is-win' : nativeUpdate.lastTrade.profit < 0 ? 'is-loss' : '')}><div><small>{nativeUpdate.lastTrade.profit > 0 ? '🏆 WIN' : nativeUpdate.lastTrade.profit < 0 ? 'TRADE LOSS' : 'SETTLED'}</small><b>{nativeUpdate.lastTrade.profit > 0 ? '+' : ''}{nativeUpdate.lastTrade.profit.toFixed(2)} {client?.currency || 'USD'}</b></div><span>ENTRY DIGIT <strong>{nativeUpdate.lastTrade.entryDigit}</strong></span><span>CONTRACT <strong>#{nativeUpdate.lastTrade.contractId}</strong></span><span>PLACED <strong>{nativeUpdate.lastTrade.contractType}</strong></span></div>}
                 </section>
+                <section className='tp-detail-account-metrics'><article><small>LIVE ACCOUNT BALANCE</small><b>{client?.is_logged_in ? (client.currency || 'USD') + ' ' + Number(client.balance || 0).toFixed(2) : '—'}</b><span>Reported by Deriv</span></article><article><small>SESSION PROFIT / LOSS</small><b className={(nativeUpdate?.profit || 0) >= 0 ? 'is-profit' : 'is-loss'}>{nativeUpdate ? (nativeUpdate.profit > 0 ? '+' : '') + nativeUpdate.profit.toFixed(2) + ' ' + (client?.currency || 'USD') : '0.00'}</b><span>{nativeUpdate?.trades ?? 0} settled trades</span></article><article><small>ENTRY DIGIT</small><b>{nativeUpdate?.lastTrade?.entryDigit ?? nativeUpdate?.latestDigit ?? '—'}</b><span>Actual last digit at signal / entry</span></article></section>
                 <section className='tp-settings tp-market-selector'>
                     <h2>Settings</h2>
                     <label className='tp-settings__market'><span>Deriv market</span><select value={selectedMarket} onChange={event => setSelectedMarket(event.target.value)}>{MARKETS.map(market => <option key={market.symbol} value={market.symbol}>{market.name}</option>)}</select></label>
