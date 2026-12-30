@@ -6,9 +6,10 @@ import { generateOAuthURL } from '@/components/shared';
 import { NativeDerivBotEngine, type NativeBotUpdate } from '@/services/native-deriv-bot-engine';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
+import DigitIntelligenceDashboard from '@/components/digit-intelligence-dashboard';
 
 type Props = { handleTabChange: (active_number: number) => void };
-type Screen = 'home' | 'bots' | 'detail';
+type Screen = 'home' | 'bots' | 'detail' | 'intelligence';
 type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string; image: string; barrier?: number };
 type Point = { quote: number; epoch: number };
 
@@ -31,7 +32,7 @@ const MARKETS = [
 const BOTS: Bot[] = [
     { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Trades Digit Over 2 when the latest digit is 3–9. Uses bounded analysis, session limits and the configured risk controls.', accent: 'over', image: 'https://images.pexels.com/photos/7173026/pexels-photo-7173026.jpeg' },
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under', image: 'https://images.pexels.com/photos/6694899/pexels-photo-6694899.jpeg' },
-    { id: 'digit-matches', name: 'Digit Matches · Sniper', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Matches', contract: 'DIGITMATCH', description: 'Ranks live Deriv last digits 0–9, selects a changing target digit and requests a one-tick Matches contract after quote and risk checks. Demo only.', accent: 'matches', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
+    { id: 'digit-intelligence', name: 'Unified Digit Intelligence', category: 'AI Market Analysis', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Multi-contract intelligence', contract: 'MULTI-STRATEGY', description: 'One Deriv-synchronised intelligence workspace for digit distribution, market direction, volatility, candlesticks and all supported digit contract conditions.', accent: 'matches', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
 ];
 
 const DASHBOARD_THEMES = [
@@ -258,8 +259,8 @@ const DashboardComponent = observer((props: Props) => {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
             setStake(String(saved.stake ?? 0.35));
             setMaxStake(String(saved.maxStake ?? 1000));
-            setDurationTicks(String(saved.durationTicks ?? (bot.id === 'digit-matches' ? 1 : 5)));
-            setLossMultiplier(String(saved.lossMultiplier ?? (bot.id === 'digit-matches' ? 1.5 : 3.5)));
+            setDurationTicks(String(saved.durationTicks ?? 5));
+            setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
             setSessionStopLoss(String(saved.sessionStopLoss ?? 25));
@@ -337,16 +338,12 @@ const DashboardComponent = observer((props: Props) => {
             return;
         }
         if (isBotRunning) return;
-        if (bot.id === 'digit-matches' && !client.is_virtual) {
-            setRunMessage('DIGIT MATCHES IS DEMO-ONLY · Switch to a Deriv virtual account before starting. No real-money purchase was sent.');
-            return;
-        }
         if (!client.is_virtual && !window.confirm('You selected REAL Deriv account ' + client.loginid + '. This bot will purchase real-money contracts through Deriv. Continue?')) return;
         const baseStake = Number(stake);
         const maxStakeValue = Number(maxStake);
         const lossFactor = Number(lossMultiplier);
         const maxLosses = Number(maxConsecutiveLosses);
-        const durationValue = bot.id === 'digit-matches' ? 1 : Number(durationTicks);
+        const durationValue = Number(durationTicks);
         const targetValue = Number(takeProfit);
         const stopLossValue = Number(sessionStopLoss);
         const validationError =
@@ -368,9 +365,7 @@ const DashboardComponent = observer((props: Props) => {
         setTradeHistory([]);
         setFloatingResult(null);
         setIsBotRunning(true);
-        setRunMessage(bot.id === 'digit-matches'
-            ? 'Digit Matches is starting a bounded target-selection pass. A fresh digit will be sent to Deriv for a one-tick demo contract after quote and risk checks.'
-            : 'Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
+        setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
             await engine.run({
                 botId: bot.id,
@@ -389,7 +384,6 @@ const DashboardComponent = observer((props: Props) => {
                 scanTimeoutMs: 25000,
                 scanCooldownMs: 3000,
                 maxStake: maxStakeValue,
-                maxScanCycles: bot.id === 'digit-matches' ? 5 : undefined,
             }, update => {
                 setNativeUpdate(update);
                 if (update.status === 'settled' && update.lastTrade) {
@@ -448,6 +442,11 @@ const DashboardComponent = observer((props: Props) => {
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
+        if (item.id === 'digit-intelligence') {
+            setScreen('intelligence');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         setNativeUpdate(null);
         setTradeHistory([]);
         setFloatingResult(null);
@@ -469,7 +468,7 @@ const DashboardComponent = observer((props: Props) => {
             </header>
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
                 <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
-                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : bot.id === 'digit-matches' ? 'DIGIT MATCHES EXECUTION' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
@@ -526,8 +525,9 @@ const DashboardComponent = observer((props: Props) => {
                 </div>
                 <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider for account connection, market data and trade execution. Trading involves risk; no tool or strategy guarantees profit. Photography: Pexels.</p>
             </section>}
+            {screen === 'intelligence' && <DigitIntelligenceDashboard onBack={() => setScreen('bots')} />}
             {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--three-bots'>
-                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR BOT</h2><p>Three focused digit strategies. Select one to open its live trading workspace.</p></div><span>03 BOTS</span></div>
+                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR WORKSPACE</h2><p>Two focused bots plus one unified Deriv intelligence workspace for all contract conditions.</p></div><span>03 WORKSPACES</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
                         <span className='tp-template-card__top'><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
@@ -547,9 +547,9 @@ const DashboardComponent = observer((props: Props) => {
                 <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
                     <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
                     <div className='tp-flash-dashboard__stats'>
-                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, (bot.id === 'digit-matches' ? 5 : 20) - (nativeUpdate?.trades || 0))} / {bot.id === 'digit-matches' ? 5 : 20}</b></div></article>
+                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
-                        <article><i>◎</i><div><small>{bot.id === 'digit-matches' ? 'SELECTED TARGET DIGIT' : 'AI MARKET SCANNER'}</small><b>{bot.id === 'digit-matches' ? (nativeUpdate?.targetDigit ?? '—') : '13 INDICES'}</b></div></article>
+                        <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
                         <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
