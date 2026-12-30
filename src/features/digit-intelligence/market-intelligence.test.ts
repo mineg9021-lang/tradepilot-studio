@@ -27,7 +27,7 @@ describe('analyzeMarketTicks', () => {
     expect(result.momentum).toBe('UP');
   });
   it('evaluates end-between and end-outside from observed final digits', () => {
-    const sample = [2, 4, 7, 8].map((digit, i) => ({ quote: 10 + i, epoch: i, digit }));
+    const sample = [2, 4, 7, 8, 9].map((digit, i) => ({ quote: 10 + i, epoch: i, digit }));
     expect(analyzeMarketTicks(sample, 'DIGITRANGE', 3, 5, 7).strategyHitRate).toBeCloseTo(50);
     expect(analyzeMarketTicks(sample, 'DIGITOUTSIDE', 3, 5, 7).strategyHitRate).toBeCloseTo(50);
   });
