@@ -83,16 +83,14 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
       if(candleResponse?.error)throw new Error(candleResponse.error.message||'Deriv candle history request failed.');
       setCandles((candleResponse?.candles||[]).map((c:any)=>({epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})));
       addLog('[SUCCESS] Real Deriv OHLC candles loaded.');
-      const onMessage=(message:any)=>{
-        let data=message?.data??message;
-        if(typeof data==='string'){try{data=JSON.parse(data);}catch{return;}}
-        const tick=data?.tick;
-        if(data?.msg_type!=='tick'||!MARKETS.some(m=>m[0]===tick?.symbol))return;
-        const quote=Number(tick.quote),tickSymbol=String(tick.symbol),tickPip=Number(api_base.pip_sizes?.[tickSymbol]??2),digit=digitFromQuote(quote,tickPip);
-        if(Number.isFinite(quote))setMarketPrices(prev=>({...prev,[tickSymbol]:quote}));
-        if(tickSymbol!==symbol)return;
-        if(!Number.isFinite(quote)||digit===null)return;
-        const epoch=Number(tick.epoch)||Math.floor(Date.now()/1000);
+      const acceptTick=(tick:any)=>{
+        const tickSymbol=String(tick?.symbol||'');
+        if(!MARKETS.some(m=>m[0]===tickSymbol))return;
+        const quote=Number(tick?.quote),tickPip=Number(api_base.pip_sizes?.[tickSymbol]??2),digit=digitFromQuote(quote,tickPip);
+        if(!Number.isFinite(quote))return;
+        setMarketPrices(prev=>({...prev,[tickSymbol]:quote}));
+        if(tickSymbol!==symbol||digit===null)return;
+        const epoch=Number(tick?.epoch)||Math.floor(Date.now()/1000);
         setTicks(prev=>[...prev.slice(-999),{quote,epoch,digit}]);
         setCandles(prev=>{
           const next=prev.slice(),bucket=Math.floor(epoch/60)*60,last=next[next.length-1];
@@ -101,14 +99,36 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
           return next.slice(-60);
         });
       };
-      messageRef.current=api.onMessage?.()?.subscribe?.(onMessage);
-      const subscriptions=await Promise.all(MARKETS.map(async([market])=>({market,response:await api.send({ticks:market,subscribe:1})})));
-      if(runId!==runIdRef.current){subscriptions.forEach(({response}:any)=>{if(response?.subscription?.id)void api.send({forget:response.subscription.id}).catch(()=>undefined);});return;}
-      const failed=subscriptions.filter(({response}:any)=>response?.error);
-      subscriptionIdsRef.current=subscriptions.map(({response}:any)=>response?.subscription?.id).filter(Boolean);
-      if(failed.length===MARKETS.length)throw new Error(failed[0].response.error.message||'Deriv live subscriptions failed.');
-      setStatus('Live Deriv streams connected across the volatility indices.');
-      addLog('[SUCCESS] Live Deriv tick stream established.');
+      const onMessage=(message:any)=>{
+        let data=message?.data??message;
+        if(typeof data==='string'){try{data=JSON.parse(data);}catch{return;}}
+        if(data?.msg_type==='tick'&&data?.tick)acceptTick(data.tick);
+      };
+      const stream=api.onMessage?.();
+      if(!stream?.subscribe)throw new Error('Deriv live message stream is unavailable. Reconnect your account and retry.');
+      messageRef.current=stream.subscribe(onMessage);
+      let selectedConnected=false,connectedCount=0;
+      // Start the selected feed first; secondary index failures must not cancel it.
+      for(const [market] of [[symbol] as const,...MARKETS.filter(([code])=>code!==symbol)]){
+        if(runId!==runIdRef.current)break;
+        try{
+          const response=await api.send({ticks:market,subscribe:1});
+          if(runId!==runIdRef.current){if(response?.subscription?.id)void api.send({forget:response.subscription.id}).catch(()=>undefined);break;}
+          if(response?.error)throw new Error(response.error.message||'Subscription rejected');
+          if(response?.subscription?.id)subscriptionIdsRef.current.push(response.subscription.id);
+          if(response?.msg_type==='tick'&&response?.tick)acceptTick(response.tick);
+          connectedCount++;
+          if(market===symbol)selectedConnected=true;
+        }catch(subscriptionError:any){
+          addLog('[WARN] '+market+' stream unavailable: '+(subscriptionError?.message||'subscription failed'));
+          if(market===symbol)throw new Error('Selected market '+market+' could not start live ticks: '+(subscriptionError?.message||'subscription failed'));
+        }
+      }
+      if(runId!==runIdRef.current)return;
+      if(!selectedConnected)throw new Error('Selected market live tick stream did not connect.');
+      setStatus('Live latest digits and prices are updating from Deriv tick subscriptions.');
+      addLog('[SUCCESS] Selected market live tick stream established.');
+      addLog('[SUCCESS] '+connectedCount+' of '+MARKETS.length+' volatility index streams connected.');
       addLog('[INFO] Digit, repetition, momentum and contract-condition engines active.');
     }catch(e:any){
       if(runId!==runIdRef.current)return;
