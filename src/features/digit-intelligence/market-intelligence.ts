@@ -1,5 +1,5 @@
 export type MarketDigitTick = { quote: number; epoch: number; digit: number };
-export type MarketStrategy = 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT' | 'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF';
+export type MarketStrategy = 'DIGITEVEN' | 'DIGITODD' | 'CALL' | 'PUT' | 'DIGITOVER' | 'DIGITUNDER' | 'DIGITRANGE' | 'DIGITOUTSIDE';
 
 export type DigitMetric = { digit: number; count: number; percentage: number; change: number };
 export type MarketIntelligenceResult = {
@@ -33,6 +33,7 @@ export function analyzeMarketTicks(
   strategy: MarketStrategy,
   barrier = 4,
   targetDigit = 5,
+  rangeEnd = 7,
 ): MarketIntelligenceResult {
   const valid = ticks.filter(t => Number.isFinite(t.quote) && Number.isInteger(t.digit) && t.digit >= 0 && t.digit <= 9);
   const recent = valid.slice(-100);
@@ -65,8 +66,8 @@ export function analyzeMarketTicks(
       case 'PUT': return tick.quote < prior.quote;
       case 'DIGITOVER': return tick.digit > barrier;
       case 'DIGITUNDER': return tick.digit < barrier;
-      case 'DIGITMATCH': return tick.digit === targetDigit;
-      case 'DIGITDIFF': return tick.digit !== targetDigit;
+      case 'DIGITRANGE': return tick.digit >= barrier && tick.digit <= rangeEnd;
+      case 'DIGITOUTSIDE': return tick.digit < barrier || tick.digit > rangeEnd;
     }
   });
   const candidate = digits.slice().sort((a,b)=>b.count-a.count || a.digit-b.digit)[0];
