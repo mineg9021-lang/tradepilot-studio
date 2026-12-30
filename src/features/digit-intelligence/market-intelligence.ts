@@ -40,7 +40,7 @@ export function analyzeMarketTicks(
   const previousCounts = Array.from({length: 10}, (_, digit) => previous.filter(t => t.digit === digit).length);
   const digits = counts.map((count, digit) => ({
     digit, count, percentage: recent.length ? count / recent.length * 100 : 0,
-    change: (recent.length ? count / recent.length * 100 : 0) - (previous.length ? previousCounts[digit] / previous.length * 100 : 0),
+    change: previous.length === 100 ? (recent.length ? count / recent.length * 100 : 0) - (previousCounts[digit] / previous.length * 100) : 0,
   }));
   let repeatedPairs = 0, longestRun = valid.length ? 1 : 0, run = valid.length ? 1 : 0;
   for (let i=1;i<valid.length;i++) {
