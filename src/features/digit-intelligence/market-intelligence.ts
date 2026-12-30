@@ -97,27 +97,45 @@ export function recommendDigitFromTransitions(
   minimumSupport = 30,
 ): DigitRecommendation {
   const valid = ticks.filter(t => Number.isFinite(t.quote) && Number.isInteger(t.digit) && t.digit >= 0 && t.digit <= 9);
-  const observedDigit = valid.length ? valid[valid.length - 1].digit : null;
-  if (valid.length < 1000 || observedDigit === null) {
-    return { digit: null, observedDigit, historicalRate: 0, support: 0, winningTransitions: 0, qualified: false };
+  const latestDigit = valid.length ? valid[valid.length - 1].digit : null;
+  if (valid.length < 1000) {
+    return { digit: null, observedDigit: latestDigit, historicalRate: 0, support: 0, winningTransitions: 0, qualified: false };
   }
-  const counts = Array<number>(10).fill(0);
+
+  // Evaluate every observed digit as a possible prior state, not just the latest tick.
+  const transitions = Array.from({ length: 10 }, () => Array<number>(10).fill(0));
+  const supports = Array<number>(10).fill(0);
   for (let i = 1; i < valid.length; i++) {
-    if (valid[i - 1].digit === observedDigit) counts[valid[i].digit] += 1;
+    const prior = valid[i - 1].digit;
+    const next = valid[i].digit;
+    transitions[prior][next] += 1;
+    supports[prior] += 1;
   }
-  const support = counts.reduce((sum, count) => sum + count, 0);
-  if (support < minimumSupport) {
-    return { digit: null, observedDigit, historicalRate: 0, support, winningTransitions: 0, qualified: false };
+
+  const patterns = supports
+    .map((support, observedDigit) => {
+      const counts = transitions[observedDigit];
+      const winningTransitions = Math.max(...counts);
+      const digit = counts.indexOf(winningTransitions);
+      return {
+        digit,
+        observedDigit,
+        historicalRate: support ? winningTransitions / support * 100 : 0,
+        support,
+        winningTransitions,
+      };
+    })
+    .filter(pattern => pattern.support >= minimumSupport)
+    .sort((a, b) =>
+      b.historicalRate - a.historicalRate ||
+      b.support - a.support ||
+      a.observedDigit - b.observedDigit ||
+      a.digit - b.digit
+    );
+
+  const best = patterns[0];
+  if (!best) {
+    return { digit: null, observedDigit: latestDigit, historicalRate: 0, support: 0, winningTransitions: 0, qualified: false };
   }
-  const winningTransitions = Math.max(...counts);
-  const digit = counts.indexOf(winningTransitions);
-  const historicalRate = winningTransitions / support * 100;
-  return {
-    digit,
-    observedDigit,
-    historicalRate,
-    support,
-    winningTransitions,
-    qualified: historicalRate >= minimumRate,
-  };
+  return { ...best, qualified: best.historicalRate >= minimumRate };
 }
