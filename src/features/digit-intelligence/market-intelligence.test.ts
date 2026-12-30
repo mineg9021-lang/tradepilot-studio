@@ -58,7 +58,11 @@ describe('recommendDigitFromTransitions', () => {
   });
 
   it('does not recommend when evidence is below the high-confidence threshold', () => {
-    const ticks = Array.from({length: 1000}, (_, i) => ({ quote: 100 + i / 100, epoch: i, digit: i % 10 }));
+    const digits = Array.from({length: 1000}, (_, i) => i % 10);
+    let seen = 0;
+    for (let i = 0; i < digits.length - 1; i++) if (digits[i] === 9) digits[i + 1] = seen++ % 8;
+    digits[999] = 9;
+    const ticks = digits.map((digit, i) => ({ quote: 100 + i / 100, epoch: i, digit }));
     const result = recommendDigitFromTransitions(ticks, 80, 30);
     expect(result.qualified).toBe(false);
   });
