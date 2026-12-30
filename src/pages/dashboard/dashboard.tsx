@@ -259,8 +259,8 @@ const DashboardComponent = observer((props: Props) => {
             const saved = JSON.parse(window.localStorage.getItem(`tradepilot.botSettings:${bot.id}`) || '{}');
             setStake(String(saved.stake ?? 0.35));
             setMaxStake(String(saved.maxStake ?? 1000));
-            setDurationTicks(String(saved.durationTicks ?? (bot.id === 'legacy-digit-matches' ? 1 : 5)));
-            setLossMultiplier(String(saved.lossMultiplier ?? (bot.id === 'digit-matches' ? 1.5 : 3.5)));
+            setDurationTicks(String(saved.durationTicks ?? 5));
+            setLossMultiplier(String(saved.lossMultiplier ?? 3.5));
             setTakeProfit(String(saved.takeProfit ?? 10));
             setMaxConsecutiveLosses(String(saved.maxConsecutiveLosses ?? 3));
             setSessionStopLoss(String(saved.sessionStopLoss ?? 25));
@@ -338,16 +338,12 @@ const DashboardComponent = observer((props: Props) => {
             return;
         }
         if (isBotRunning) return;
-        if (bot.id === 'digit-matches' && !client.is_virtual) {
-            setRunMessage('Legacy digit-match execution is unavailable. Use the unified intelligence workspace for research and contract-condition analysis.');
-            return;
-        }
         if (!client.is_virtual && !window.confirm('You selected REAL Deriv account ' + client.loginid + '. This bot will purchase real-money contracts through Deriv. Continue?')) return;
         const baseStake = Number(stake);
         const maxStakeValue = Number(maxStake);
         const lossFactor = Number(lossMultiplier);
         const maxLosses = Number(maxConsecutiveLosses);
-        const durationValue = bot.id === 'digit-matches' ? 1 : Number(durationTicks);
+        const durationValue = Number(durationTicks);
         const targetValue = Number(takeProfit);
         const stopLossValue = Number(sessionStopLoss);
         const validationError =
@@ -369,9 +365,7 @@ const DashboardComponent = observer((props: Props) => {
         setTradeHistory([]);
         setFloatingResult(null);
         setIsBotRunning(true);
-        setRunMessage(bot.id === 'digit-matches'
-            ? 'Digit Matches is starting a bounded target-selection pass. A fresh digit will be sent to Deriv for a one-tick demo contract after quote and risk checks.'
-            : 'Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
+        setRunMessage('Starting the background signal scanner. No contract is purchased until a fresh entry signal passes validation.');
         try {
             await engine.run({
                 botId: bot.id,
@@ -390,7 +384,6 @@ const DashboardComponent = observer((props: Props) => {
                 scanTimeoutMs: 25000,
                 scanCooldownMs: 3000,
                 maxStake: maxStakeValue,
-                maxScanCycles: bot.id === 'digit-matches' ? 5 : undefined,
             }, update => {
                 setNativeUpdate(update);
                 if (update.status === 'settled' && update.lastTrade) {
@@ -475,7 +468,7 @@ const DashboardComponent = observer((props: Props) => {
             </header>
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
                 <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
-                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : bot.id === 'digit-matches' ? 'DIGIT MATCHES EXECUTION' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
@@ -554,9 +547,9 @@ const DashboardComponent = observer((props: Props) => {
                 <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
                     <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
                     <div className='tp-flash-dashboard__stats'>
-                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, (bot.id === 'digit-matches' ? 5 : 20) - (nativeUpdate?.trades || 0))} / {bot.id === 'digit-matches' ? 5 : 20}</b></div></article>
+                        <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
-                        <article><i>◎</i><div><small>{bot.id === 'digit-matches' ? 'SELECTED TARGET DIGIT' : 'AI MARKET SCANNER'}</small><b>{bot.id === 'digit-matches' ? (nativeUpdate?.targetDigit ?? '—') : '13 INDICES'}</b></div></article>
+                        <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
                         <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
