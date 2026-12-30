@@ -1,4 +1,5 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
+import { digitProcessingEngine } from '@/services/background-digit-intelligence';
 
 export const OVER2_WINDOW_SIZE = 1000;
 export const OVER2_MINIMUM_SHARE = 75;
@@ -178,12 +179,10 @@ export class VolatilityOver2Scanner {
     private lastDigit(quote: unknown, pipSize: number): number | null {
         const numeric = Number(quote);
         if (!Number.isFinite(numeric)) return null;
-        const decimals = Number.isFinite(pipSize) && pipSize > 0
-            ? Math.max(0, Math.min(10, Math.round(-Math.log10(pipSize))))
-            : 2;
-        const fixed = numeric.toFixed(decimals);
-        const last = fixed.replace('.', '').slice(-1);
-        const digit = Number(last);
+        // api_base.pip_sizes is already normalized to decimal places; raw
+        // symbol pip_size values may instead be tick sizes. Use the shared
+        // processor so both formats produce the same final quote digit.
+        const digit = digitProcessingEngine([numeric], pipSize)[0];
         return Number.isInteger(digit) && digit >= 0 && digit <= 9 ? digit : null;
     }
 
