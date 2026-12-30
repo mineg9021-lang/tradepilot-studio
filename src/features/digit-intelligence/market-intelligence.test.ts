@@ -45,7 +45,7 @@ describe('recommendDigitFromTransitions', () => {
     let seen = 0;
     for (let i = 0; i < digits.length - 1; i++) {
       if (digits[i] === 6) {
-        digits[i + 1] = seen++ < 40 ? 7 : 2;
+        digits[i + 1] = seen++ < 80 ? 7 : 2;
       }
     }
     digits[999] = 6;
