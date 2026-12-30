@@ -80,3 +80,44 @@ export function analyzeMarketTicks(
     transitionCount: Math.max(0,valid.length-1), transitionMatrix,
   };
 }
+
+
+export type DigitRecommendation = {
+  digit: number | null;
+  observedDigit: number | null;
+  historicalRate: number;
+  support: number;
+  winningTransitions: number;
+  qualified: boolean;
+};
+
+export function recommendDigitFromTransitions(
+  ticks: readonly MarketDigitTick[],
+  minimumRate = 80,
+  minimumSupport = 30,
+): DigitRecommendation {
+  const valid = ticks.filter(t => Number.isFinite(t.quote) && Number.isInteger(t.digit) && t.digit >= 0 && t.digit <= 9);
+  const observedDigit = valid.length ? valid[valid.length - 1].digit : null;
+  if (valid.length < 1000 || observedDigit === null) {
+    return { digit: null, observedDigit, historicalRate: 0, support: 0, winningTransitions: 0, qualified: false };
+  }
+  const counts = Array<number>(10).fill(0);
+  for (let i = 1; i < valid.length; i++) {
+    if (valid[i - 1].digit === observedDigit) counts[valid[i].digit] += 1;
+  }
+  const support = counts.reduce((sum, count) => sum + count, 0);
+  if (support < minimumSupport) {
+    return { digit: null, observedDigit, historicalRate: 0, support, winningTransitions: 0, qualified: false };
+  }
+  const winningTransitions = Math.max(...counts);
+  const digit = counts.indexOf(winningTransitions);
+  const historicalRate = winningTransitions / support * 100;
+  return {
+    digit,
+    observedDigit,
+    historicalRate,
+    support,
+    winningTransitions,
+    qualified: historicalRate >= minimumRate,
+  };
+}
