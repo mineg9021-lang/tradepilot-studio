@@ -7,6 +7,7 @@ import { buildDiamondOver2BotXml } from '../premium-bots/premium-bot-xml';
 import { AiDigitBarrierScanner, type AiMarketScanUpdate, type DigitBarrierSignal } from '@/services/ai-digit-barrier-scanner';
 import { runDigitProbabilityEngine } from '@/services/diamond-digit-engines';
 import { MessageTypes } from '@/external/bot-skeleton';
+import { digitProcessingEngine } from '@/services/background-digit-intelligence';
 
 type TMobileIconGuide = { handleTabChange: (active_number: number) => void };
 
@@ -46,11 +47,10 @@ const DiamondComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
             if (payload?.msg_type !== 'tick' && !tick) return;
             if (String(tick?.symbol || '') !== symbol || tick.quote === undefined || tick.quote === null) return;
             const pipSize = Number(api_base.pip_sizes?.[symbol] ?? 0.01);
-            const decimals = Number.isFinite(pipSize) && pipSize > 0
-                ? Math.max(0, Math.min(10, Math.round(-Math.log10(pipSize)))) : 2;
             const quote = Number(tick.quote);
             if (!Number.isFinite(quote)) return;
-            const digit = Number(quote.toFixed(decimals).replace('.', '').slice(-1));
+            // api_base.pip_sizes contains decimal-place counts, not raw tick sizes.
+            const digit = digitProcessingEngine([quote], pipSize)[0];
             if (!Number.isInteger(digit) || digit < 0 || digit > 9) return;
             digits.push(digit);
             if (digits.length > 30) digits.shift();
