@@ -137,5 +137,7 @@ export function recommendDigitFromTransitions(
   if (!best) {
     return { digit: null, observedDigit: latestDigit, historicalRate: 0, support: 0, winningTransitions: 0, qualified: false };
   }
-  return { ...best, qualified: best.historicalRate >= minimumRate };
+  const qualified = best.historicalRate >= minimumRate;
+  // Never expose an unqualified candidate as a recommendation.
+  return { ...best, digit: qualified ? best.digit : null, qualified };
 }
