@@ -59,10 +59,19 @@ describe('recommendDigitFromTransitions', () => {
   });
 
   it('does not recommend when evidence is below the high-confidence threshold', () => {
-    const digits = Array.from({length: 1000}, (_, i) => (i * 7 + Math.floor(i / 10) * 3) % 10);
+    // Use a deterministic pseudo-random sequence so no prior digit has an artificially
+    // perfect next-digit transition rate (the old arithmetic fixture did).
+    let state = 0x12345678;
+    const digits = Array.from({ length: 1000 }, () => {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return (state >>> 0) % 10;
+    });
     const ticks = digits.map((digit, i) => ({ quote: 100 + i / 100, epoch: i, digit }));
     const result = recommendDigitFromTransitions(ticks, 80, 30);
     expect(result.qualified).toBe(false);
+    expect(result.digit).toBeNull();
   });
 
   it('waits for a full historical sample', () => {
