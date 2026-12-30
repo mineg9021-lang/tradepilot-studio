@@ -1,4 +1,4 @@
-import { analyzeMarketTicks, digitFromQuote } from './market-intelligence';
+import { analyzeMarketTicks, digitFromQuote, recommendDigitFromTransitions } from './market-intelligence';
 
 describe('digitFromQuote', () => {
   it('extracts the final decimal digit using the market precision', () => {
@@ -35,5 +35,36 @@ describe('analyzeMarketTicks', () => {
     const result = analyzeMarketTicks([], 'DIGITRANGE');
     expect(result.strategyHitRate).toBeNull();
     expect(result.candidateDigit).toBeNull();
+  });
+});
+
+
+describe('recommendDigitFromTransitions', () => {
+  it('returns one recommended digit only when historical conditional rate clears the threshold', () => {
+    const digits = Array.from({length: 1000}, (_, i) => i === 999 ? 6 : (i % 10 === 6 ? (i % 10) : (i % 10)));
+    let seen = 0;
+    for (let i = 0; i < digits.length - 1; i++) {
+      if (digits[i] === 6) {
+        digits[i + 1] = seen++ < 40 ? 7 : 2;
+      }
+    }
+    digits[999] = 6;
+    const ticks = digits.map((digit, i) => ({ quote: 100 + i / 100, epoch: i, digit }));
+    const result = recommendDigitFromTransitions(ticks, 80, 30);
+    expect(result.digit).toBe(7);
+    expect(result.qualified).toBe(true);
+    expect(result.historicalRate).toBeGreaterThanOrEqual(80);
+    expect(result.support).toBeGreaterThanOrEqual(30);
+  });
+
+  it('does not recommend when evidence is below the high-confidence threshold', () => {
+    const ticks = Array.from({length: 1000}, (_, i) => ({ quote: 100 + i / 100, epoch: i, digit: i % 10 }));
+    const result = recommendDigitFromTransitions(ticks, 80, 30);
+    expect(result.qualified).toBe(false);
+  });
+
+  it('waits for a full historical sample', () => {
+    const ticks = Array.from({length: 999}, (_, i) => ({ quote: 100 + i / 100, epoch: i, digit: i % 10 }));
+    expect(recommendDigitFromTransitions(ticks).digit).toBeNull();
   });
 });
