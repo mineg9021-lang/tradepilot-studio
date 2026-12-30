@@ -1,5 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { runDigitProbabilityEngine } from '@/services/diamond-digit-engines';
+import { digitProcessingEngine } from '@/services/background-digit-intelligence';
 
 export const AI_SCAN_WINDOW = 30;
 export const AI_SIGNAL_THRESHOLD = 80;
@@ -194,8 +195,10 @@ export class AiDigitBarrierScanner {
     private lastDigit(quote: unknown, pipSize: number): number | null {
         const value = Number(quote);
         if (!Number.isFinite(value)) return null;
-        const decimals = Number.isFinite(pipSize) && pipSize > 0 ? Math.max(0, Math.min(10, Math.round(-Math.log10(pipSize)))) : 2;
-        const digit = Number(value.toFixed(decimals).replace('.', '').slice(-1));
+        // api_base.pip_sizes stores decimal-place counts (e.g. 2), while raw
+        // active-symbol pip_size values may be tick sizes (e.g. 0.01).
+        // The shared processor handles both representations consistently.
+        const digit = digitProcessingEngine([value], pipSize)[0];
         return Number.isInteger(digit) && digit >= 0 && digit <= 9 ? digit : null;
     }
 
