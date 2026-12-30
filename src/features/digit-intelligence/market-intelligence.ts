@@ -16,6 +16,7 @@ export type MarketIntelligenceResult = {
   volatility: number;
   momentum: 'UP' | 'DOWN' | 'MIXED' | 'INSUFFICIENT';
   transitionCount: number;
+  transitionMatrix: number[][];
 };
 
 export function digitFromQuote(quote: number, pipSize: number): number | null {
@@ -53,6 +54,8 @@ export function analyzeMarketTicks(
   const meanAbsoluteMove = abs.length ? abs.reduce((a,b)=>a+b,0)/abs.length : 0;
   const mean = moves.length ? moves.reduce((a,b)=>a+b,0)/moves.length : 0;
   const volatility = moves.length ? Math.sqrt(moves.reduce((sum,x)=>sum+(x-mean)**2,0)/moves.length) : 0;
+  const transitionMatrix=Array.from({length:10},()=>Array<number>(10).fill(0));
+  for(let i=1;i<valid.length;i++)transitionMatrix[valid[i-1].digit][valid[i].digit]+=1;
   const outcomes = valid.slice(1).map((tick,i)=>{
     const prior=valid[i];
     switch(strategy) {
@@ -73,6 +76,6 @@ export function analyzeMarketTicks(
     strategyObservations: outcomes.length, repeatedPairs, longestRun,
     uniqueDigits: new Set(valid.map(t=>t.digit)).size, meanAbsoluteMove, volatility,
     momentum: moves.length < 2 ? 'INSUFFICIENT' : ups > downs*1.15 ? 'UP' : downs > ups*1.15 ? 'DOWN' : 'MIXED',
-    transitionCount: Math.max(0,valid.length-1),
+    transitionCount: Math.max(0,valid.length-1), transitionMatrix,
   };
 }
