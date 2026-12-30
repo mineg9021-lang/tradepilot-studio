@@ -111,7 +111,7 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
   const minPrice=candles.length?Math.min(...candles.map(c=>c.low)):0;
   const spread=Math.max(maxPrice-minPrice,0.000001);
   const chart=candles.slice(-42);
-  const strategyName=STRATEGIES.find(s=>s.value===strategy)?.label||strategy;
+  const strategyName=strategyLabel;
   const currentMarket=MARKETS.find(m=>m[0]===symbol)?.[1]||symbol;
   return <main className='tp-intel'>
     <header className='tp-intel__header'><button onClick={onBack} className='tp-intel__back'>← Back to strategies</button><div className='tp-intel__brand'><span>💎</span><div><b>DIGIT INTELLIGENCE</b><small>DERIV MARKET BRAINPOWER</small></div></div><span className={'tp-intel__connection '+(running?'is-live':'')}>{running?'● DERIV LIVE':'○ DERIV READY'}</span></header>
