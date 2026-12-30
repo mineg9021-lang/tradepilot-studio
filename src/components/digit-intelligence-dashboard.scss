@@ -4,3 +4,20 @@
 .tp-intel__market-grid button{display:grid;gap:.35rem;align-content:center;min-height:4.2rem}.tp-intel__market-grid button small{font:600 .78rem 'Space Mono',monospace;color:#7bffc5;white-space:nowrap}.tp-intel__digit-item{border:0;background:transparent;color:inherit;cursor:crosshair;padding:0;transition:transform .18s ease}.tp-intel__digit-item:hover{transform:translateY(-5px) scale(1.04)}.tp-intel__ball.is-predicted{position:relative;animation:tp-intel-target 1.2s ease-in-out infinite alternate}.tp-intel__ball.is-predicted:after{content:'⌖';position:absolute;right:-.65rem;top:-.7rem;color:#fff;font-size:1.6rem;text-shadow:0 0 .8rem #4affaa}.tp-intel__strategies button{min-width:7rem}.tp-intel__scan-modal>div .tp-intel-brain{width:9rem;height:9rem}.tp-intel__scan-modal>div .tp-intel-brain>b{font-size:4rem}@keyframes tp-intel-target{to{box-shadow:0 0 2.5rem #25f99b,inset 0 0 1rem #000;transform:scale(1.07)}}@media(max-width:760px){.tp-intel__market-grid button{min-height:3.6rem}.tp-intel__market-grid button small{font-size:.7rem}}
 
 .tp-intel__cursor-readout{color:#63e8ff!important;font:700 .8rem 'Space Mono',monospace;letter-spacing:.04em}
+
+/* Deriv-style rolling digit ranking and chart controls */
+.tp-intel__ball.is-most{border-color:#20d98a!important;color:#45f5a5!important;background:radial-gradient(circle at 30% 25%,#14583f,#04130e 72%)!important;box-shadow:0 0 1.5rem #20d98a66,inset 0 0 1rem #000!important}
+.tp-intel__ball.is-least{border-color:#ef4965!important;color:#ff627c!important;background:radial-gradient(circle at 30% 25%,#5c1c30,#16070d 72%)!important;box-shadow:0 0 1.2rem #ef496555,inset 0 0 1rem #000!important}
+.tp-intel__digit-item:focus-visible .tp-intel__ball{outline:3px solid #70dfff;outline-offset:4px}
+.tp-intel__chart-settings{display:flex;align-items:flex-end;justify-content:flex-end;gap:.8rem;flex-wrap:wrap}
+.tp-intel__chart-settings label{display:grid;gap:.35rem;color:#86a6d2;font-size:.75rem;font-weight:800;letter-spacing:.08em}
+.tp-intel__chart-settings select{min-width:7.5rem;padding:.65rem .8rem;border:1px solid #35558c;border-radius:.7rem;background:#0a1732;color:#e5f1ff;font:600 .9rem 'Space Mono',monospace}
+.tp-intel__chart-settings>span{padding:.6rem .7rem;color:#8da6ca;font-size:.85rem;white-space:nowrap}
+.tp-intel__chart-settings>span.is-live{color:#58f5ad}
+@media(max-width:760px){.tp-intel__chart-settings{width:100%;justify-content:flex-start}.tp-intel__chart-settings label{flex:1}.tp-intel__chart-settings select{width:100%;min-width:0}}
+
+.tp-intel__latest button{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:#030508;border:1px solid #3b5181;color:#c9d9f2;font-weight:800;cursor:pointer}
+.tp-intel__latest button.is-target{border-color:#5ceaff;color:#6feaff;box-shadow:0 0 .9rem #38dfff66}
+.tp-intel__latest button:focus-visible{outline:2px solid #70dfff;outline-offset:3px}
+.tp-intel__pattern{color:#91b2dc!important;font-size:.95rem;margin:.35rem 0 0}
+.tp-intel__pattern b{color:#75e9ff}

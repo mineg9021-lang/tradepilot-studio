@@ -19,6 +19,20 @@ const STRATEGIES: { value: MarketStrategy; label: string; group: string }[] = [
   {value:'DIGITUNDER',label:'Under',group:'Over / Under'},
 ];
 type Candle = {epoch:number;open:number;high:number;low:number;close:number};
+function detectCandlePattern(candles:Candle[]):string {
+  if(candles.length<2)return 'Collecting candle history';
+  const current=candles[candles.length-1],previous=candles[candles.length-2];
+  const range=Math.max(current.high-current.low,1e-12),body=Math.abs(current.close-current.open);
+  const upper=current.high-Math.max(current.open,current.close),lower=Math.min(current.open,current.close)-current.low;
+  const previousBear=previous.close<previous.open,previousBull=previous.close>previous.open;
+  const bull=current.close>current.open,bear=current.close<current.open;
+  if(previousBear&&bull&&current.open<=previous.close&&current.close>=previous.open)return 'Bullish engulfing';
+  if(previousBull&&bear&&current.open>=previous.close&&current.close<=previous.open)return 'Bearish engulfing';
+  if(body/range<=.1)return 'Doji · indecision';
+  if(lower>=body*2&&upper<=Math.max(body,range*.08)&&body/range<=.35)return 'Hammer · bullish watch';
+  if(upper>=body*2&&lower<=Math.max(body,range*.08)&&body/range<=.35)return 'Shooting star · bearish watch';
+  return bull?'Bullish candle':bear?'Bearish candle':'Flat candle';
+}
 const Brain = () => <div className='tp-intel-brain' aria-hidden='true'><span className='tp-intel-brain__ring'/><span className='tp-intel-brain__ring tp-intel-brain__ring--two'/><b>🧠</b></div>;
 
 const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
@@ -29,10 +43,12 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
   const [rangeEnd]=React.useState(7);
   const [targetDigit,setTargetDigit]=React.useState(5);
   const [marketPrices,setMarketPrices]=React.useState<Record<string,number>>({});
-  const [scanSeconds,setScanSeconds]=React.useState(30);
+  const [scanSeconds,setScanSeconds]=React.useState(20);
+  const [candleGranularity,setCandleGranularity]=React.useState(60);
+  const [candleLimit,setCandleLimit]=React.useState(60);
   const [running,setRunning]=React.useState(false);
   const [scanning,setScanning]=React.useState(false);
-  const [status,setStatus]=React.useState('Connecting to public Deriv market data…');
+  const [status,setStatus]=React.useState('Waiting for you to press Start Analysis. No market scan runs automatically.');
   const [ticks,setTicks]=React.useState<MarketDigitTick[]>([]);
   const [candles,setCandles]=React.useState<Candle[]>([]);
   const [error,setError]=React.useState('');
@@ -60,8 +76,8 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
     const api:any=(api_base as any)?.api;
     if(!api||api.connection?.readyState!==1){setError('Public Deriv market-data connection is not ready. Please retry in a moment.');setStatus('Waiting for the Deriv market-data socket…');return;}
     const runId=++runIdRef.current;
-    setError('');setLogs([]);setTicks([]);setCandles([]);setScanning(true);setScanSeconds(30);setRunning(true);
-    setStatus('Fetching a fixed 1,000-tick sample and recent OHLC candles from public market data…');
+    setError('');setLogs([]);setTicks([]);setCandles([]);setScanning(true);setScanSeconds(20);setRunning(true);
+    setStatus('Fetching a fixed 1,000-tick sample and Deriv OHLC candles from public market data…');
     addLog('[INFO] Connecting selected market stream…');
     apiRef.current=api;
     try{
@@ -75,10 +91,10 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
       setTicks(initial);setMarketPrices(prev=>({...prev,[symbol]:initial[initial.length-1].quote}));
       addLog('[SUCCESS] Historical tick sample validated.');
       setStatus('Loading Deriv OHLC candles and starting live tick updates…');
-      const candleResponse=await api.send({ticks_history:symbol,end:'latest',count:60,style:'candles',granularity:60});
+      const candleResponse=await api.send({ticks_history:symbol,end:'latest',count:candleLimit,style:'candles',granularity:candleGranularity});
       if(runId!==runIdRef.current)return;
       if(candleResponse?.error)throw new Error(candleResponse.error.message||'Deriv candle history request failed.');
-      setCandles((candleResponse?.candles||[]).map((c:any)=>({epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})));
+      setCandles((candleResponse?.candles||[]).map((c:any)=>({epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).slice(-candleLimit));
       addLog('[SUCCESS] Real Deriv OHLC candles loaded.');
       const onMessage=(message:any)=>{
         let data=message?.data??message;
@@ -92,10 +108,10 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
         const epoch=Number(tick.epoch)||Math.floor(Date.now()/1000);
         setTicks(prev=>[...prev.slice(-999),{quote,epoch,digit}]);
         setCandles(prev=>{
-          const next=prev.slice(),bucket=Math.floor(epoch/60)*60,last=next[next.length-1];
+          const next=prev.slice(),bucket=Math.floor(epoch/candleGranularity)*candleGranularity,last=next[next.length-1];
           if(last&&last.epoch===bucket)next[next.length-1]={...last,high:Math.max(last.high,quote),low:Math.min(last.low,quote),close:quote};
           else next.push({epoch:bucket,open:quote,high:quote,low:quote,close:quote});
-          return next.slice(-60);
+          return next.slice(-candleLimit);
         });
       };
       messageRef.current=api.onMessage?.()?.subscribe?.(onMessage);
@@ -119,29 +135,32 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
     }
   };
   const result=React.useMemo(()=>analyzeMarketTicks(ticks,strategy,barrier,targetDigit,rangeEnd),[ticks,strategy,barrier,targetDigit,rangeEnd]);
-  const validatedCandidate=React.useMemo(()=>{if(ticks.length<200)return false;const candidate=result.candidateDigit;if(candidate===null)return false;const a=ticks.slice(-100),b=ticks.slice(-200,-100);const share=(window:MarketDigitTick[])=>window.filter(t=>t.digit===candidate).length/window.length*100;const rank=(window:MarketDigitTick[])=>{const counts=Array.from({length:10},(_,digit)=>window.filter(t=>t.digit===digit).length);return counts[candidate]===Math.max(...counts);};return share(a)>=12&&share(b)>=12&&rank(a)&&rank(b);},[ticks,result.candidateDigit]);
+  const prediction=React.useMemo(()=>{if(ticks.length<200)return null;const prior=ticks[ticks.length-1].digit,row=result.transitionMatrix[prior]||[],support=row.reduce((sum,n)=>sum+n,0);if(support<5)return null;const ranked=Array.from({length:10},(_,digit)=>({digit,transitions:row[digit]||0,recent:result.digits[digit]?.percentage||0})).map(item=>({...item,transitionShare:item.transitions/support,score:.7*(item.transitions/support)+.3*(item.recent/100)})).sort((a,b)=>b.score-a.score||a.digit-b.digit);const best=ranked[0];return {digit:best.digit,support,transitionShare:best.transitionShare*100,score:best.score*100,fromDigit:prior};},[ticks,result.transitionMatrix,result.digits]);
+  const validatedCandidate=prediction!==null;
+  const rankedDigits=React.useMemo(()=>{const ordered=[...result.digits].sort((a,b)=>b.count-a.count||a.digit-b.digit);return {most:ordered[0]?.digit??null,least:ordered[ordered.length-1]?.digit??null};},[result.digits]);
+  const candlePattern=React.useMemo(()=>detectCandlePattern(candles),[candles]);
   const latest=ticks.slice(-16).reverse();
   const maxPrice=candles.length?Math.max(...candles.map(c=>c.high)):1;
   const minPrice=candles.length?Math.min(...candles.map(c=>c.low)):0;
   const spread=Math.max(maxPrice-minPrice,0.000001);
-  const chart=candles.slice(-42);
+  const chart=candles.slice(-candleLimit);
   const strategyName=strategyLabel;
   const currentMarket=MARKETS.find(m=>m[0]===symbol)?.[1]||symbol;
   React.useEffect(()=>{if(!scanning)return;const timer=window.setInterval(()=>setScanSeconds(value=>Math.max(0,value-1)),1000);return()=>window.clearInterval(timer);},[scanning]);
-  React.useEffect(()=>{if(!scanning)return;if(validatedCandidate){setScanning(false);setStatus('Candidate passed two-window historical validation. Review the evidence before any trade.');addLog('[SUCCESS] Candidate passed rolling-window checks.');}else if(scanSeconds===0){setScanning(false);setStatus('30-second scan complete. No candidate passed validation; no prediction issued.');addLog('[INFO] Scan timed out without a validated candidate.');}},[scanning,validatedCandidate,scanSeconds,addLog]);
-  React.useEffect(()=>{let attempts=0;const timer=window.setInterval(()=>{const api:any=(api_base as any)?.api;if(api?.connection?.readyState===1&&!running){window.clearInterval(timer);void start();}else if(++attempts>=60){window.clearInterval(timer);setStatus('Deriv public market-data socket is not ready. Use Restart Scan to retry.');}},1000);return()=>window.clearInterval(timer);},[symbol]);
+  React.useEffect(()=>{if(!running)return;const api=apiRef.current;if(!api?.send)return;let cancelled=false;void api.send({ticks_history:symbol,end:'latest',count:candleLimit,style:'candles',granularity:candleGranularity}).then((response:any)=>{if(cancelled||response?.error)return;setCandles((response?.candles||[]).map((c:any)=>({epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).slice(-candleLimit));}).catch(()=>undefined);return()=>{cancelled=true;};},[running,symbol,candleGranularity,candleLimit]);
+  React.useEffect(()=>{if(!scanning)return;if(validatedCandidate){setScanning(false);setStatus('A transition-based digit outlook is ready. Review the historical pattern evidence; it is not a guaranteed next tick.');addLog('[SUCCESS] Transition-based digit outlook generated from live observations.');}else if(scanSeconds===0){setScanning(false);setStatus('20-second scan complete. Live observations are retained; more ticks will improve the ranking.');addLog('[INFO] Bounded scan complete; no endless scanning.');}},[scanning,validatedCandidate,scanSeconds,addLog]);
   return <main className='tp-intel'>
     <header className='tp-intel__header'><button onClick={onBack} className='tp-intel__back'>← Back to strategies</button><div className='tp-intel__brand'><span>💎</span><div><b>DIGIT INTELLIGENCE</b><small>DERIV MARKET BRAINPOWER</small></div></div><span className={'tp-intel__connection '+(running?'is-live':'')}>{running?'● PUBLIC MARKET FEED LIVE':'○ MARKET FEED WAITING'}</span></header>
     <section className='tp-intel__markets'><div className='tp-intel__eyebrow'>13 DERIV VOLATILITY INDICES</div><div className='tp-intel__market-grid'>{MARKETS.map(([code,name])=><button key={code} className={symbol===code?'is-selected':''} onClick={()=>{if(code!==symbol){stop();setSymbol(code);}}} title={name}><b>{code}</b><small>{marketPrices[code]===undefined?'—':marketPrices[code].toFixed(Number(api_base.pip_sizes?.[code]??2)<1?Math.max(0,Math.round(-Math.log10(Number(api_base.pip_sizes?.[code]??.01)))):2)}</small></button>)}</div></section>
     <section className='tp-intel__hero'>
-      <div className='tp-intel__controls'><span className='tp-intel__eyebrow'>MARKET SCANNER</span><h1>AI Market Intelligence</h1><p>Public Deriv market ticks, live prices, digit distribution and descriptive market behaviour. No account authorization or trade execution.</p><div className='tp-intel__actions'><button className='is-start' onClick={()=>void start()} disabled={running}>↻ RESTART SCAN</button><button className='is-stop' onClick={stop} disabled={!running}>■ STOP</button></div><small className='tp-intel__status'>{status}</small>{error&&<p className='tp-intel__error' role='alert'>{error}</p>}</div>
-      <div className='tp-intel__brain-area'><Brain/><div className='tp-intel__brain-copy'><b>{scanning?'AI BRAIN PROCESSING':'INTELLIGENCE CORE'}</b><span>{scanning?`Validating market · ${scanSeconds}s remaining`:running?'Live market analysis active':'Waiting for public market-data connection'}</span></div><div className='tp-intel__terminal'>{(logs.length?logs:['[SYSTEM] Awaiting Deriv market request…']).map((line,i)=><span key={i}>{line}</span>)}</div></div>
-      <div className='tp-intel__candidate'><span className='tp-intel__eyebrow'>AI DIGIT SELECTION ENGINE</span><strong>{validatedCandidate&&result.candidateDigit!==null?result.candidateDigit:'—'}</strong><b>{validatedCandidate?'CANDIDATE PASSED VALIDATION':'NO VALIDATED PREDICTION'}</b><small>{result.candidateDigit===null?'Waiting for live Deriv ticks':`Observed share ${(result.digits.find(d=>d.digit===result.candidateDigit)?.percentage||0).toFixed(1)}% · not a calibrated next-tick probability`}</small><em>{validatedCandidate?'RECOMMENDATION: REVIEW ONLY':'RECOMMENDATION: WAIT'}</em></div>
+      <div className='tp-intel__controls'><span className='tp-intel__eyebrow'>MARKET SCANNER</span><h1>AI Market Intelligence</h1><p>Public Deriv market ticks, live prices, digit distribution and descriptive market behaviour. No account authorization or trade execution.</p><div className='tp-intel__actions'><button className='is-start' onClick={()=>void start()} disabled={running}>▶ START ANALYSIS</button><button className='is-stop' onClick={stop} disabled={!running}>■ STOP</button></div><small className='tp-intel__status'>{status}</small>{error&&<p className='tp-intel__error' role='alert'>{error}</p>}</div>
+      <div className='tp-intel__brain-area'><Brain/><div className='tp-intel__brain-copy'><b>{scanning?'AI BRAIN PROCESSING':'INTELLIGENCE CORE'}</b><span>{scanning?`Validating market · ${scanSeconds}s remaining`:running?'Live Deriv feed connected · bounded scan complete':'Press Start to connect to public Deriv market data'}</span></div><div className='tp-intel__terminal'>{(logs.length?logs:['[SYSTEM] Awaiting Deriv market request…']).map((line,i)=><span key={i}>{line}</span>)}</div></div>
+      <div className='tp-intel__candidate'><span className='tp-intel__eyebrow'>AI DIGIT PREDICTION ENGINE</span><strong>{prediction?prediction.digit:'—'}</strong><b>{prediction?'PATTERN-BASED DIGIT OUTLOOK':'COLLECTING LIVE EVIDENCE'}</b><small>{prediction?`After digit ${prediction.fromDigit}: ${prediction.transitionShare.toFixed(1)}% historical transition share · ${prediction.support} transitions · not guaranteed`:'Start analysis and collect at least 200 ticks plus 5 matching transitions.'}</small><em>{prediction?'HISTORICAL PATTERN · REVIEW ONLY':'WAITING FOR ADEQUATE SAMPLE'}</em></div>
     </section>
     {scanning&&<div className='tp-intel__scan-modal'><div><Brain/><h2>SCANNING DERIV MARKET</h2><p>Live data · digit recognition · pattern validation · {scanSeconds}s maximum</p><span>● ● ●</span><div>{logs.slice(0,5).map(line=><small key={line}>{line}</small>)}</div></div></div>}
-    <section className='tp-intel__digit-panel'><div className='tp-intel__section-title'><div><span className='tp-intel__eyebrow'>LIVE DIGIT INTELLIGENCE</span><h2>Latest digits · 0–9</h2><p>Rolling 100-tick observed share · movement compares two complete 100-tick windows</p></div><small>{currentMarket} · {result.sampleSize.toLocaleString()} ticks</small></div><div className='tp-intel__digit-balls'>{result.digits.map(metric=><button type='button' title={`Select digit ${metric.digit} for the analysis target`} onClick={()=>setTargetDigit(metric.digit)} className='tp-intel__digit-item' key={metric.digit}><span className={'tp-intel__ball '+(metric.digit===result.candidateDigit&&result.sampleSize?'is-top':'')+(validatedCandidate&&metric.digit===result.candidateDigit?' is-predicted':'')}>{metric.digit}</span><b>{result.sampleSize?metric.percentage.toFixed(1)+'%':'—'}</b><small className={metric.change>=0?'is-up':'is-down'}>{result.sampleSize>=200?(metric.change>=0?'▲ +':'▼ ')+Math.abs(metric.change).toFixed(1)+'pp':'—'}</small></button>)}</div><div className='tp-intel__latest'><b>LATEST TICK DIGITS</b><small className='tp-intel__cursor-readout'>⌖ CURSOR TARGET: {targetDigit}</small>{latest.length?latest.map((t,i)=><span key={t.epoch+'-'+i}>{t.digit}</span>):<small>Waiting for real Deriv ticks…</small>}</div></section>
+    <section className='tp-intel__digit-panel'><div className='tp-intel__section-title'><div><span className='tp-intel__eyebrow'>LIVE DIGIT INTELLIGENCE</span><h2>Latest digits · 0–9</h2><p>Rolling 100-tick frequency · ▲/▼ shows change versus the previous 100 ticks</p></div><small>{currentMarket} · {result.sampleSize.toLocaleString()} ticks</small></div><div className='tp-intel__digit-balls'>{result.digits.map(metric=><button type='button' title={`Select digit ${metric.digit} for the analysis target`} onClick={()=>setTargetDigit(metric.digit)} className='tp-intel__digit-item' key={metric.digit}><span className={'tp-intel__ball '+(metric.digit===rankedDigits.most&&result.sampleSize?'is-most':'')+(metric.digit===rankedDigits.least&&result.sampleSize?' is-least':'')+(prediction&&metric.digit===prediction.digit?' is-predicted':'')}>{metric.digit}</span><b>{result.sampleSize?metric.percentage.toFixed(1)+'%':'—'}</b><small className={metric.change>=0?'is-up':'is-down'}>{result.sampleSize>=200?(metric.change>=0?'▲ +':'▼ ')+Math.abs(metric.change).toFixed(1)+'pp':'—'}</small></button>)}</div><div className='tp-intel__latest'><b>LATEST TICK DIGITS</b><small className='tp-intel__cursor-readout'>⌖ CURSOR TARGET: {targetDigit}</small>{latest.length?latest.map((t,i)=><button type='button' title={`Use latest digit ${t.digit} as target`} onClick={()=>setTargetDigit(t.digit)} key={t.epoch+'-'+i} className={targetDigit===t.digit?'is-target':''}>{t.digit}</button>):<small>Waiting for START ANALYSIS…</small>}</div></section>
     <section className='tp-intel__strategy-panel'><div className='tp-intel__section-title'><div><span className='tp-intel__eyebrow'>CONTRACT SELECTION ENGINE</span><h2>Select a contract family</h2></div><small>One live Deriv feed · paired conditions</small></div><div className='tp-intel__strategy-groups'>{(['Even / Odd','Over / Under'] as const).map(group=><div className='tp-intel__strategy-group' key={group}><b>{group}</b><div className='tp-intel__strategies'>{STRATEGIES.filter(item=>item.group===group).map(item=><button key={item.label} className={strategyLabel===item.label?'is-active':''} onClick={()=>setStrategyLabel(item.label)}>{item.label}</button>)}</div></div>)}</div><div className='tp-intel__strategy-result'><div><small>SELECTED CONTRACT CONDITION</small><b>{strategyName}</b></div><div><small>HISTORICAL HIT SHARE</small><b>{result.strategyHitRate===null?'—':result.strategyHitRate.toFixed(1)+'%'}</b></div><div><small>OBSERVATIONS</small><b>{result.strategyObservations.toLocaleString()}</b></div><div><small>TRADE RECOMMENDATION</small><b className='is-caution'>NOT VALIDATED</b></div></div></section>
-    <section className='tp-intel__lower'><article className='tp-intel__chart'><div className='tp-intel__section-title'><div><span className='tp-intel__eyebrow'>REAL DERIV OHLC</span><h2>Live candlestick market chart</h2></div><span className={running?'is-live':''}>{running?'● LIVE':'○ WAITING'}</span></div><div className='tp-intel__candles'><svg viewBox='0 0 900 240' role='img' aria-label={`${symbol} Deriv one-minute candlestick chart`}>{[45,95,145,195].map(y=><line key={y} x1='0' x2='900' y1={y} y2={y} className='grid'/>)}{chart.map((c,i)=>{const x=10+i*880/Math.max(chart.length,1),y=(v:number)=>220-(v-minPrice)/spread*190,up=c.close>=c.open;return <g key={c.epoch}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} className={up?'up':'down'}/><rect x={x-4} y={Math.min(y(c.open),y(c.close))} width='8' height={Math.max(2,Math.abs(y(c.open)-y(c.close)))} className={up?'up':'down'}/></g>})}</svg>{!chart.length&&<span>Waiting for public Deriv market data.</span>}</div></article></section>
+    <section className='tp-intel__lower'><article className='tp-intel__chart'><div className='tp-intel__section-title'><div><span className='tp-intel__eyebrow'>REAL DERIV OHLC</span><h2>Live candlestick market chart</h2><p>Live candles update from Deriv ticks and roll into a new candle at each interval.</p><p className='tp-intel__pattern'>Detected pattern: <b>{candlePattern}</b></p></div><div className='tp-intel__chart-settings'><label>TIMEFRAME<select value={candleGranularity} onChange={event=>setCandleGranularity(Number(event.target.value))}><option value={60}>1 minute</option><option value={300}>5 minutes</option><option value={900}>15 minutes</option><option value={3600}>1 hour</option></select></label><label>CANDLES<select value={candleLimit} onChange={event=>setCandleLimit(Number(event.target.value))}><option value={30}>30</option><option value={60}>60</option><option value={100}>100</option></select></label><span className={running?'is-live':''}>{running?'● LIVE':'○ WAITING'}</span></div></div><div className='tp-intel__candles'><svg viewBox='0 0 900 240' role='img' aria-label={`${symbol} Deriv ${candleGranularity}-second candlestick chart`}>{[45,95,145,195].map(y=><line key={y} x1='0' x2='900' y1={y} y2={y} className='grid'/>)}{chart.map((c,i)=>{const x=10+i*880/Math.max(chart.length,1),y=(v:number)=>220-(v-minPrice)/spread*190,up=c.close>=c.open;return <g key={c.epoch}><line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} className={up?'up':'down'}/><rect x={x-4} y={Math.min(y(c.open),y(c.close))} width='8' height={Math.max(2,Math.abs(y(c.open)-y(c.close)))} className={up?'up':'down'}/></g>})}</svg>{!chart.length&&<span>Waiting for public Deriv market data.</span>}</div></article></section>
 
   </main>;
 });
