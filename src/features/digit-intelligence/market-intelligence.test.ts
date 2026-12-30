@@ -18,6 +18,8 @@ describe('analyzeMarketTicks', () => {
     expect(result.sampleSize).toBe(120);
     expect(result.candidateDigit).not.toBeNull();
     expect(result.strategyHitRate).toBeCloseTo(49.58, 1);
+    expect(result.transitionMatrix).toHaveLength(10);
+    expect(result.transitionMatrix.flat().reduce((sum, value) => sum + value, 0)).toBe(119);
   });
   it('measures direction contracts from consecutive real quotes', () => {
     const result = analyzeMarketTicks(ticks, 'CALL');
