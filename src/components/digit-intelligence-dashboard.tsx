@@ -40,8 +40,10 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
   const subscriptionRef=React.useRef<string|null>(null);
   const messageRef=React.useRef<any>(null);
   const apiRef=React.useRef<any>(null);
+  const runIdRef=React.useRef(0);
   const addLog=React.useCallback((line:string)=>setLogs(p=>[line,...p].slice(0,7)),[]);
   const stop=React.useCallback(()=>{
+    runIdRef.current+=1;
     setRunning(false);setScanning(false);
     const api=apiRef.current;
     if(subscriptionRef.current&&api?.send) void api.send({forget:subscriptionRef.current}).catch(()=>undefined);
@@ -50,17 +52,19 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
     setStatus('Analysis stopped. Last received market sample is retained for review.');
     addLog('[STOP] Live market subscription closed.');
   },[addLog]);
-  React.useEffect(()=>()=>{const api=apiRef.current;if(subscriptionRef.current&&api?.send)void api.send({forget:subscriptionRef.current}).catch(()=>undefined);messageRef.current?.unsubscribe?.();},[]);
+  React.useEffect(()=>()=>{runIdRef.current+=1;const api=apiRef.current;if(subscriptionRef.current&&api?.send)void api.send({forget:subscriptionRef.current}).catch(()=>undefined);messageRef.current?.unsubscribe?.();},[]);
   const start=async()=>{
     if(running)return;
     const api:any=(api_base as any)?.api;
     if(!client?.is_logged_in||!api||api.connection?.readyState!==1){setError('Connect and authorize your Deriv account before starting live analysis.');setStatus('Deriv connection unavailable.');return;}
+    const runId=++runIdRef.current;
     setError('');setLogs([]);setTicks([]);setCandles([]);setScanning(true);setRunning(true);
     setStatus('Fetching a fixed 1,000-tick sample and recent OHLC candles…');
     addLog('[INFO] Connecting selected market stream…');
     apiRef.current=api;
     try{
       const history=await api.send({ticks_history:symbol,end:'latest',count:1000,style:'ticks'});
+      if(runId!==runIdRef.current)return;
       if(history?.error)throw new Error(history.error.message||'Deriv tick history request failed.');
       const pip=Number(api_base.pip_sizes?.[symbol]??2);
       const prices:number[]=history?.history?.prices||[], times:number[]=history?.history?.times||[];
@@ -70,10 +74,12 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
       addLog('[SUCCESS] Historical tick sample validated.');
       setStatus('Loading Deriv OHLC candles and starting live tick updates…');
       const candleResponse=await api.send({ticks_history:symbol,end:'latest',count:60,style:'candles',granularity:60});
+      if(runId!==runIdRef.current)return;
       if(candleResponse?.error)throw new Error(candleResponse.error.message||'Deriv candle history request failed.');
       setCandles((candleResponse?.candles||[]).map((c:any)=>({epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})));
       addLog('[SUCCESS] Real Deriv OHLC candles loaded.');
       const subscription=await api.send({ticks:symbol,subscribe:1});
+      if(runId!==runIdRef.current){if(subscription?.subscription?.id)void api.send({forget:subscription.subscription.id}).catch(()=>undefined);return;}
       if(subscription?.error)throw new Error(subscription.error.message||'Deriv live subscription failed.');
       subscriptionRef.current=subscription?.subscription?.id||null;
       const onMessage=(message:any)=>{
@@ -97,6 +103,7 @@ const DigitIntelligenceDashboard = observer(({onBack}:Props) => {
       addLog('[SUCCESS] Live Deriv tick stream established.');
       addLog('[INFO] Digit, repetition, momentum and contract-condition engines active.');
     }catch(e:any){
+      if(runId!==runIdRef.current)return;
       setError(e?.message||'Market analysis failed.');setStatus('Analysis could not complete. No prediction has been generated.');
       setScanning(false);setRunning(false);addLog('[ERROR] '+(e?.message||'Market data request failed.'));
       messageRef.current?.unsubscribe?.();messageRef.current=null;
