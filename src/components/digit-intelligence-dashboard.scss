@@ -21,3 +21,8 @@
 .tp-intel__latest button:focus-visible{outline:2px solid #70dfff;outline-offset:3px}
 .tp-intel__pattern{color:#91b2dc!important;font-size:.95rem;margin:.35rem 0 0}
 .tp-intel__pattern b{color:#75e9ff}
+
+/* Scanning cursor visibly visits every digit while the bounded analysis runs. */
+.tp-intel__ball.is-scanning{position:relative;border-color:#68eaff!important;color:#e9fbff!important;box-shadow:0 0 0 .35rem #36dfff33,0 0 2rem #36dfffaa,inset 0 0 1rem #000!important;transform:translateY(-.35rem) scale(1.08);z-index:1}
+.tp-intel__ball.is-scanning:after{content:'⌖ SCANNING';position:absolute;left:50%;bottom:-1.65rem;transform:translateX(-50%);white-space:nowrap;color:#75eaff;font:700 .62rem 'Space Mono',monospace;letter-spacing:.04em}
+@media(prefers-reduced-motion:reduce){.tp-intel__ball.is-scanning{transform:none}}
