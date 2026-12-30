@@ -1,9 +1,16 @@
-import { validateDigitSignal, digitFetchingEngine, digitPickerAlgorithmEngine, digitSelectionEngine, marketStrengthAnalysisEngine, signalValidationEngine, marketRankingEngine, executionReadinessEngine, dynamicDigitSelectionEngine, illustrativeDigitSequenceEngine, repetitionPatternEngine, backtestingEngine, forwardTestingEngine, randomBaselineComparator, payoutExpectedValueCalculator, lossProtectionEngine, duplicateTradePreventionEngine, tradeValidationEngine, executionConfirmationEngine, independentResultVerificationEngine } from './background-digit-intelligence';
+import { validateDigitSignal, digitFetchingEngine, digitProcessingEngine, digitPickerAlgorithmEngine, digitSelectionEngine, marketStrengthAnalysisEngine, signalValidationEngine, marketRankingEngine, executionReadinessEngine, dynamicDigitSelectionEngine, illustrativeDigitSequenceEngine, repetitionPatternEngine, backtestingEngine, forwardTestingEngine, randomBaselineComparator, payoutExpectedValueCalculator, lossProtectionEngine, duplicateTradePreventionEngine, tradeValidationEngine, executionConfirmationEngine, independentResultVerificationEngine } from './background-digit-intelligence';
 
 describe('background digit intelligence pipeline', () => {
     const quotes = Array.from({ length: 80 }, (_, index) => 100 + Number((index % 10).toFixed(2)) / 100);
     it('bounds fetching to the configured tick maximum', () => {
         expect(digitFetchingEngine([...quotes, ...quotes], 80)).toHaveLength(80);
+    });
+    it('reads the actual final quote digit from normalized decimal counts and raw pip sizes', () => {
+        expect(digitProcessingEngine([71.86], 2)).toEqual([6]);
+        expect(digitProcessingEngine([71.86], 0.01)).toEqual([6]);
+        expect(digitProcessingEngine([13841.08], 2)).toEqual([8]);
+        expect(digitProcessingEngine([13841.08], 0.01)).toEqual([8]);
+        expect(digitProcessingEngine([71.82], 2)).toEqual([2]);
     });
     it('ranks digits descriptively without treating rank as a probability', () => {
         expect(digitPickerAlgorithmEngine([1, 2, 2, 3])[0]).toEqual({ digit: 2, count: 2 });
