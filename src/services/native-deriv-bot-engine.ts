@@ -116,7 +116,7 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: stri
  * Wait for two consecutive live counter-trend ticks AFTER the completed-candle
  * pattern has been detected. Historical ticks are never accepted as pullback proof.
  */
-const waitForDirectionalPullback = async (
+export const waitForDirectionalPullback = async (
     api: Api,
     symbol: string,
     direction: 'up' | 'down',
