@@ -716,7 +716,7 @@ const DashboardComponent = observer((props: Props) => {
                             <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>TRADE STATUS</th></tr></thead>
                             <tbody>
                                 {['proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'>
-                                    <td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contractType?.replace('DIGIT','') || bot.contract.replace('DIGIT','')}</strong></span></td>
+                                    <td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'>Purchase submitted</span><span className='tp-trade-board__spot'>Awaiting settlement</span></td>
                                     <td><span className='tp-trade-board__pnl is-pending'>{nativeUpdate?.status === 'open' ? 'WAITING FOR RESULT…' : 'PURCHASING…'}</span></td>
                                 </tr>}
