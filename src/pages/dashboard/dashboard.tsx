@@ -219,61 +219,8 @@ const DashboardComponent = observer((props: Props) => {
     }, []);
 
     const [screen, setScreen] = useState<Screen>('home');
-    const [platformBoot, setPlatformBoot] = useState(() => {
-        try { return window.sessionStorage.getItem('tradepilot.platformBoot.v1') !== 'complete'; }
-        catch { return true; }
-    });
-    const [platformBootProgress, setPlatformBootProgress] = useState(0);
-    const startupCelebration = !platformBoot && platformBootProgress >= 100;
-    const [galaxySoundEnabled] = useState(false);
     const [botBoot, setBotBoot] = useState<Bot | null>(null);
-    const [botBootProgress, setBotBootProgress] = useState(0);
-    const [botBootStartedAt, setBotBootStartedAt] = useState<number | null>(null);
-    useEffect(() => {
-        if (!platformBoot) return;
-        let startedAt = Date.now();
-        try {
-            const savedStart = Number(window.sessionStorage.getItem('tradepilot.platformBoot.startedAt'));
-            if (Number.isFinite(savedStart) && savedStart > 0) startedAt = savedStart;
-            else window.sessionStorage.setItem('tradepilot.platformBoot.startedAt', String(startedAt));
-        } catch { /* The boot sequence still runs if session storage is unavailable. */ }
-        const timer = window.setInterval(() => {
-            const progress = Math.min(100, ((Date.now() - startedAt) / 60000) * 100);
-            setPlatformBootProgress(progress);
-            if (progress >= 100) {
-                window.clearInterval(timer);
-                try {
-                    window.sessionStorage.setItem('tradepilot.platformBoot.v1', 'complete');
-                    window.sessionStorage.removeItem('tradepilot.platformBoot.startedAt');
-                } catch { /* Session persistence is optional. */ }
-                setPlatformBoot(false);
-            }
-        }, 100);
-        return () => window.clearInterval(timer);
-    }, [platformBoot]);
-    useEffect(() => {
-        if (!startupCelebration || !galaxySoundEnabled) return;
-        try {
-            const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-            if (!Ctx) return;
-            const ctx = new Ctx();
-            void ctx.resume();
-            [392, 523.25, 659.25, 783.99].forEach((frequency, index) => {
-                const oscillator = ctx.createOscillator();
-                const gain = ctx.createGain();
-                const start = ctx.currentTime + index * 0.16;
-                oscillator.type = 'sine';
-                oscillator.frequency.setValueAtTime(frequency, start);
-                oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, start + 0.42);
-                gain.gain.setValueAtTime(0.0001, start);
-                gain.gain.exponentialRampToValueAtTime(0.055, start + 0.08);
-                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
-                oscillator.connect(gain); gain.connect(ctx.destination);
-                oscillator.start(start); oscillator.stop(start + 0.9);
-            });
-            window.setTimeout(() => void ctx.close(), 1800);
-        } catch { /* Sound remains optional when browser audio is unavailable. */ }
-    }, [startupCelebration, galaxySoundEnabled]);
+
     useEffect(() => {
         if (!botBoot || botBootStartedAt === null) return;
         const timer = window.setInterval(() => {
@@ -539,28 +486,6 @@ const DashboardComponent = observer((props: Props) => {
     };
     return (
         <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
-            {platformBoot && <section className='tp-platform-boot' role='status' aria-live='polite' aria-label='TradePilot platform startup'>
-                <div className='tp-platform-boot__brand'><span>TP</span><div><b>TRADEPILOT</b><small>.STUDIO · INTELLIGENCE WORKSPACE</small></div></div>
-                <div className='tp-platform-boot__visual' aria-hidden='true'>
-                    <div className='tp-platform-boot__earth'>🌎</div>
-                    <div className='tp-platform-boot__transfer'><span>LIVE DATA STREAM</span><b>DERIV → TRADEPILOT</b></div>
-                    <div className='tp-platform-boot__computer'>💻</div>
-                </div>
-                <span className='tp-platform-boot__eyebrow'>SECURE PLATFORM INITIALISATION</span>
-                <h1>Connecting market intelligence</h1>
-                <p className='tp-platform-boot__lead'>Preparing the TradePilot workspace and its Deriv data connection.</p>
-                <div className='tp-platform-boot__route'><span>🌎 DERIV</span><i>→</i><span>💻 TRADEPILOT</span></div>
-                <div className='tp-platform-boot__progress'><span style={{ width: `${platformBootProgress}%` }} /></div>
-                <div className='tp-platform-boot__meter'><b>{Math.floor(platformBootProgress)}%</b><span>{Math.max(0, 60 - Math.floor(platformBootProgress * 0.6))}s · platform startup</span></div>
-                <div className='tp-platform-boot__steps'>
-                    <span className={platformBootProgress >= 8 ? 'is-ready' : 'is-active'}><i /> Initialising platform modules</span>
-                    <span className={platformBootProgress >= 32 ? 'is-ready' : platformBootProgress >= 8 ? 'is-active' : ''}><i /> Checking Deriv session</span>
-                    <span className={platformBootProgress >= 58 ? 'is-ready' : platformBootProgress >= 32 ? 'is-active' : ''}><i /> Preparing market-data channel</span>
-                    <span className={platformBootProgress >= 82 ? 'is-ready' : platformBootProgress >= 58 ? 'is-active' : ''}><i /> Loading bot workspaces</span>
-                    <span className={platformBootProgress >= 100 ? 'is-ready' : platformBootProgress >= 82 ? 'is-active' : ''}><i /> Opening TradePilot Studio</span>
-                </div>
-                <small className='tp-platform-boot__disclaimer'>{client?.is_logged_in ? 'Deriv account session detected. Live quotes are requested by each workspace.' : 'Deriv live market data becomes available after you connect your account.'}</small>
-            </section>}
             {botBoot && <section className='tp-bot-boot' role='status' aria-live='polite' aria-label={`Preparing ${botBoot.name} workspace`}>
                 <div className='tp-bot-boot__mark' aria-hidden='true'>💻</div>
                 <span className='tp-bot-boot__eyebrow'>WORKSPACE INITIALISATION</span>
@@ -705,20 +630,20 @@ const DashboardComponent = observer((props: Props) => {
                         <div><span>LIVE EXECUTION</span><h2>TRADE RESULTS</h2></div>
                         <div className={'tp-trade-board__status ' + (['buying','proposing','open'].includes(nativeUpdate?.status || '') ? 'is-active' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'is-win' : 'is-loss') : '')}>
                             <i />
-                            <b>{nativeUpdate?.status === 'analyzing' ? 'ANALYZING MARKET…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'CONTRACT OPEN · WAITING FOR RESULT' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'WIN 🏆' : nativeUpdate.lastTrade?.profit < 0 ? 'LOSS' : 'SETTLED') : nativeUpdate?.status === 'error' ? 'EXECUTION ERROR' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : isBotRunning ? 'SCANNING FOR SIGNAL' : 'WAITING TO START'}</b>
+                            <b>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'LOADING…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'WAITING FOR RESULT' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'WIN 🏆' : nativeUpdate.lastTrade?.profit < 0 ? 'LOSS' : 'SETTLED') : nativeUpdate?.status === 'error' ? 'EXECUTION ERROR' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : isBotRunning ? 'LOADING…' : 'WAITING TO START'}</b>
                         </div>
                     </div>
                     {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> SNIPER ENGINE · FINITE MARKET ANALYSIS</div>}
                     {runMessage && <p className='tp-trade-board__message'>{runMessage}</p>}
-                    {(tradeHistory.length > 0 || ['buying','open'].includes(nativeUpdate?.status || '')) && <div className='tp-trade-board__table-wrap'>
+                    {(tradeHistory.length > 0 || ['connecting','analyzing','countdown','proposing','buying','open'].includes(nativeUpdate?.status || '')) && <div className='tp-trade-board__table-wrap'>
                         <table className='tp-trade-board__table'>
-                            <thead><tr><th>CONTRACT</th><th>ENTRY / EXIT</th><th>PURCHASE / RESULT</th></tr></thead>
+                            <thead><tr><th>CONTRACT</th><th>ENTRY / EXIT</th><th>RESULT</th></tr></thead>
                             <tbody>
-                                {['buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'><td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td><td><span className='tp-trade-board__spot'>Awaiting settlement</span></td><td><span className='tp-trade-board__money'>{nativeUpdate?.status === 'buying' ? 'PURCHASING…' : 'CONTRACT OPEN'}</span><span className='tp-trade-board__pnl'>RESULT PENDING</span></td></tr>}
+                                {['connecting','analyzing','countdown','proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'><td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td><td><span className='tp-trade-board__spot'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'Preparing trade' : 'Awaiting settlement'}</span></td><td><span className='tp-trade-board__pnl'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'LOADING…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : 'WAITING FOR RESULT'}</span></td></tr>}
                                 {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
-                                    <td><span className='tp-trade-board__money'>{trade.buyPrice.toFixed(2)} {client?.currency || 'USD'}</span><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? 'WIN' : trade.profit < 0 ? 'LOSS' : 'BREAKEVEN'}</span></td>
+                                    <td><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? 'WIN' : trade.profit < 0 ? 'LOSS' : 'BREAKEVEN'}</span></td>
                                 </tr>)}
                             </tbody>
                         </table>
