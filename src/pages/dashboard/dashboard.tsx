@@ -6,10 +6,9 @@ import { generateOAuthURL } from '@/components/shared';
 import { NativeDerivBotEngine, type NativeBotUpdate } from '@/services/native-deriv-bot-engine';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import './dashboard.scss';
-import DigitIntelligenceDashboard from '@/components/digit-intelligence-dashboard';
 
 type Props = { handleTabChange: (active_number: number) => void };
-type Screen = 'home' | 'bots' | 'detail' | 'intelligence';
+type Screen = 'home' | 'bots' | 'detail';
 type Bot = { id: string; name: string; category: string; market: string; symbol: string; subtitle: string; contract: string; description: string; accent: string; image: string; barrier?: number };
 type Point = { quote: number; epoch: number };
 
@@ -32,7 +31,6 @@ const MARKETS = [
 const BOTS: Bot[] = [
     { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Trades Digit Over 2 when the latest digit is 3–9. Uses bounded analysis, session limits and the configured risk controls.', accent: 'over', image: 'https://images.pexels.com/photos/7173026/pexels-photo-7173026.jpeg' },
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under', image: 'https://images.pexels.com/photos/6694899/pexels-photo-6694899.jpeg' },
-    { id: 'digit-intelligence', name: 'Unified Digit Intelligence', category: 'AI Market Analysis', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Multi-contract intelligence', contract: 'MULTI-STRATEGY', description: 'One Deriv-synchronised intelligence workspace for digit distribution, market direction, volatility, candlesticks and all supported digit contract conditions.', accent: 'matches', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
     { id: 'rise-fall-auto', name: 'Rise / Fall AI', category: 'Market Direction', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Automatic direction selection', contract: 'CALL', description: 'Compares live market direction across 13 Volatility Indices, validates a fresh signal, then selects Rise (CALL) or Fall (PUT) for execution. Includes session limits and duplicate-signal protection.', accent: 'direction', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
 ];
 
@@ -456,11 +454,6 @@ const DashboardComponent = observer((props: Props) => {
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
-        if (item.id === 'digit-intelligence') {
-            setScreen('intelligence');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-        }
         setNativeUpdate(null);
         setTradeHistory([]);
         setFloatingResult(null);
@@ -560,9 +553,8 @@ const DashboardComponent = observer((props: Props) => {
                 </section>
                 <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider for account connection, market data and trade execution. Trading involves risk; no tool or strategy guarantees profit. Photography: Pexels.</p>
             </section>}
-            {screen === 'intelligence' && <DigitIntelligenceDashboard onBack={() => setScreen('bots')} />}
             {screen === 'bots' && <section id='tp-bot-catalogue' className='tp-catalog tp-catalog--three-bots'>
-                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR WORKSPACE</h2><p>Two focused bots plus one unified Deriv intelligence workspace for all contract conditions.</p></div><span>03 WORKSPACES</span></div>
+                <div className='tp-catalog__section-head tp-catalog__section-head--premium'><div><span className='tp-catalog__eyebrow'>TRADEPILOT STRATEGIES</span><h2>CHOOSE YOUR WORKSPACE</h2><p>Two focused automated trading bots with dedicated controls and execution monitoring.</p></div><span>02 WORKSPACES</span></div>
                 <div className='tp-bot-grid'>
                     {filteredBots.map(item => <button type='button' className={`tp-template-card tp-template-card--${item.accent}`} key={item.id} onClick={() => openMarketView(item)} aria-label={`Open ${item.name} trading workspace`}>
                         <span className='tp-template-card__top'><span className='tp-template-card__type'>{item.category} strategy</span><span className='tp-template-card__arrow'>↗</span></span>
