@@ -645,28 +645,14 @@ const DashboardComponent = observer((props: Props) => {
                                 {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
-                                    <td><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? 'WIN' : trade.profit < 0 ? 'LOSS' : 'BREAKEVEN'}</span></td>
+                                    <td><span className={'tp-trade-board__money ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)} {client?.currency || 'USD'}</span></td>
                                 </tr>)}
                             </tbody>
                         </table>
                     </div>}
                     {tradeHistory.length > 0 && <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>}
                 </section>
-                <section className='tp-intelligence-lab' aria-label='Intelligent Selection Laboratory'>
-                    <header><span>BACKGROUND ENGINE LAYERS</span><h2>INTELLIGENT SELECTION LABORATORY</h2><p>Live Deriv ticks are processed through independent analysis layers. Candidate ranks are historical descriptions, not next-tick predictions.</p></header>
-                    <div className='tp-intelligence-lab__layers'>
-                        <article><small>01 · DATA LAYER</small><b>Digit Intelligence</b><span>Extract and analyse digits 0–9</span><strong>{nativeUpdate?.intelligence?.sampleSize ?? 0} / 80 ticks</strong><div className='tp-intelligence-lab__distribution'>{Array.from({length:10},(_,digit)=>{const item=nativeUpdate?.intelligence?.digitDistribution?.find(entry=>entry.digit===digit);return <i key={digit}><b>{digit}</b><small>{item?.count ?? 0}</small></i>;})}</div></article>
-                        <article><small>02 · PATTERN LAYER</small><b>Repetition Patterns Engine</b><span>Repeated pairs, runs, cycles and alternation</span><strong>{nativeUpdate?.repetitionPatterns?.repeatedPairs ?? 0} repeated pairs</strong></article>
-                        <article><small>03 · RECOGNITION LAYER</small><b>Digit Recognition Engine</b><span>Normalize quotes and recognize final digits</span><strong>{nativeUpdate?.latestDigit === undefined ? 'Awaiting tick' : `Latest digit ${nativeUpdate.latestDigit}`}</strong></article>
-                        <article><small>04 · RANKING LAYER</small><b>SNIPER TARGET ANALYSIS</b><span>Calculate statistics and rank candidate digits</span><strong>{Math.round((nativeUpdate?.intelligence?.targetShare ?? 0) * 100)}% historical target share</strong></article>
-                        <article><small>05 · SELECTION LAYER</small><b>Dynamic Digit Picker</b><span>Digit-picker algorithms and digit rotation controller</span><strong>{nativeUpdate?.selectedDigits?.join(' · ') || '3 · 4 · 5 · 6 · 7 · 8 · 9'}</strong></article>
-                        <article><small>06 · VALIDATION LAYER</small><b>Trade Validation</b><span>Validate evidence, live quote, payout and risk</span><strong>{nativeUpdate?.status === 'buying' || nativeUpdate?.status === 'open' ? 'Passed for current contract' : 'Required before every purchase'}</strong></article>
-                    </div>
-                    <div className='tp-intelligence-lab__ranking'><div><span>DYNAMIC DIGIT PICKER</span><b>Illustrative sequence of selected digits</b><small>Illustrative only · ranking is not a forecast</small></div><div className='tp-intelligence-lab__digits'>{(nativeUpdate?.illustrativeSequence?.length ? nativeUpdate.illustrativeSequence : [3,4,5,6,7,8,9]).map((digit,index)=><i key={`${digit}-${index}`}>{digit}</i>)}</div></div>
-                    {nativeUpdate?.intelligence?.candidateRanking?.length ? <div className='tp-intelligence-lab__rank-list' aria-label='Ranked candidate digit statistics'>{nativeUpdate.intelligence.candidateRanking.map((candidate,index)=><span key={candidate.digit}><b>#{index+1} · {candidate.digit}</b><small>{candidate.count} total · {candidate.recentCount} recent · score {candidate.score.toFixed(1)}</small></span>)}</div> : null}
-                    <div className='tp-intelligence-lab__engines'><span>Candidate Digit Ranking Engine</span><span>Dynamic Digit Picker</span><span>Digit Rotation Controller</span><span>Pattern Comparison Engine</span><span>Signal Quality Filter</span><span>Selection Confidence Evaluator</span></div>
-                    <footer>SELECTION QUALITY INDEX · {nativeUpdate?.intelligence?.confidenceScore ?? 0}/100 · {nativeUpdate?.intelligence?.confidenceLabel ?? 'AWAITING DATA'} · NOT A WIN PROBABILITY</footer>
-                </section>
+
                 {floatingResult && <div key={floatingResult.contractId} className={'tp-result-float ' + (floatingResult.profit > 0 ? 'is-win' : floatingResult.profit < 0 ? 'is-loss' : '')} role='status'>
                     <strong>{floatingResult.profit > 0 ? '🏆 WIN' : floatingResult.profit < 0 ? 'LOSS' : 'SETTLED'}</strong>
                 </div>}
