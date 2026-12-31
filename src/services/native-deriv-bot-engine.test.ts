@@ -120,9 +120,14 @@ describe('native Deriv bot bounded execution', () => {
         await run;
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBeGreaterThanOrEqual(14);
         expect(send.mock.calls.filter(([request]) => request.proposal).length).toBe(1);
+        const overTwoProposal = send.mock.calls.find(([request]) => request.proposal)?.[0];
+        expect(overTwoProposal?.contract_type).toBe('DIGITOVER');
+        expect(overTwoProposal?.barrier).toBe('2');
+        expect(overTwoProposal?.duration_unit).toBe('t');
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(updates.some(update => update.status === 'countdown')).toBe(true);
         expect(updates.some(update => update.status === 'settled' && update.lastTrade?.profit === 0.2)).toBe(true);
+        expect(updates.find(update => update.status === 'settled')?.lastTrade?.settlementDigit).toBe(9);
         expect(updates.some(update => Array.isArray(update.selectedDigits) && update.selectedDigits.length > 0)).toBe(true);
         expect(updates.some(update => Array.isArray(update.illustrativeSequence) && update.illustrativeSequence.length > 0)).toBe(true);
         expect(updates.some(update => update.backtest && update.forwardTest && update.randomBaseline)).toBe(true);
