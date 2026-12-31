@@ -268,6 +268,7 @@ export class NativeDerivBotEngine {
                     if (config.botId === 'digit-matches') return Array.isArray(snapshot.validation.digitCandidates) && snapshot.validation.digitCandidates.length > 0;
                     if (config.botId === 'rise-only') return candidate.marketDirection === 'up';
                     if (config.botId === 'fall-only') return candidate.marketDirection === 'down';
+                    if (config.botId === 'rise-fall-auto') return candidate.marketDirection === 'up' || candidate.marketDirection === 'down';
                     return true;
                 });
                 if (!eligible.length) {
@@ -295,6 +296,7 @@ export class NativeDerivBotEngine {
                     targetDigit = undefined;
                 }
                 marketDirection = analysis.marketDirection;
+                if (config.botId === 'rise-fall-auto') contractType = marketDirection === 'up' ? 'CALL' : 'PUT';
                 if (config.botId === 'even-odd-reversal') {
                     contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
                 }
@@ -308,7 +310,7 @@ export class NativeDerivBotEngine {
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
                 if (config.botId !== 'digit-matches') publish('countdown', `STRONG SIGNAL DETECTED · ${activeSymbol} · validating for execution.`);
-                for (let remaining = config.botId === 'digit-matches' ? 0 : 5; remaining > 0; remaining -= 1) {
+                for (let remaining = config.botId === 'digit-matches' || config.botId === 'rise-fall-auto' ? 0 : 5; remaining > 0; remaining -= 1) {
                     if (this.stopped) break;
                     publish('countdown', `SIGNAL VALIDATED · EXECUTING IN ${remaining}s · ${activeSymbol} · digit ${latestDigit}.`);
                     await new Promise(resolve => window.setTimeout(resolve, 1000));
@@ -317,6 +319,8 @@ export class NativeDerivBotEngine {
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
+                const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.analysis.marketDirection === marketDirection && ['up', 'down'].includes(fresh.analysis.marketDirection));
+                if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.analysis.marketDirection === 'up' ? 'CALL' : 'PUT';
                 const freshDigitMatches = contractType === 'DIGITOVER' ? freshDigit > Number(barrier ?? 2)
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
                     : contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
@@ -325,7 +329,7 @@ export class NativeDerivBotEngine {
                 const freshTiming = sniperTimingAnalysisEngine(fresh.validation, Math.floor(Date.now() / 1000));
                 const freshTarget = sniperTargetAnalysisEngine(fresh.validation);
                 const freshMatchDigit = config.botId === 'digit-matches' ? fresh.validation.digitCandidates?.[0] : undefined;
-                if (!executionReadinessEngine(fresh.validation) || !freshTiming.ready || !freshTarget.ready || !freshDigitMatches || (config.botId === 'digit-matches' && (!Number.isInteger(freshMatchDigit) || freshMatchDigit! < 0 || freshMatchDigit! > 9)) || fresh.validation.signalKey === snapshot.validation.signalKey) {
+                if (!executionReadinessEngine(fresh.validation) || !freshTiming.ready || !freshTarget.ready || !freshDigitMatches || !freshDirectionMatches || (config.botId === 'digit-matches' && (!Number.isInteger(freshMatchDigit) || freshMatchDigit! < 0 || freshMatchDigit! > 9)) || fresh.validation.signalKey === snapshot.validation.signalKey) {
                     selectedMarketActive = false;
                     publish('analyzing', `SNIPER RECHECK · ${activeSymbol} no longer meets the entry timing/target gates. No purchase was sent; returning to the next bounded scan.`);
                     NativeDerivBotEngine.lastScanAt = Date.now();
@@ -348,7 +352,9 @@ export class NativeDerivBotEngine {
                 }
                 publish('proposing', config.botId === 'digit-matches'
                     ? `DIGIT MATCHES · selected target ${targetDigit} from the fresh ranked tick sample · requesting a live Deriv proposal.`
-                    : `SIGNAL VALIDATED · ${activeSymbol} · requesting a live Deriv proposal.`);
+                    : config.botId === 'rise-fall-auto'
+                        ? `DIRECTION CONFIRMED · ${marketDirection === 'up' ? 'RISE (CALL)' : 'FALL (PUT)'} · ${activeSymbol} · requesting a live Deriv proposal.`
+                        : `SIGNAL VALIDATED · ${activeSymbol} · requesting a live Deriv proposal.`);
                 const proposalRequest: Record<string, unknown> = {
                     proposal: 1,
                     amount: Number(stake.toFixed(2)),
