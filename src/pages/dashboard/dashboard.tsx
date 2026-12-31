@@ -526,8 +526,8 @@ const DashboardComponent = observer((props: Props) => {
                 </>}
             </section>}
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
-                <div className='tp-ai-visualizer__transfer' aria-hidden='true'><span>🌎</span><i>━━━━━━ DATA ━━━━━━→</i><b>💻</b></div>
-                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'TRADE VALIDATION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || 'Live Deriv data is being processed by layered background engines.'}</small></div>
+                <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw' aria-hidden='true'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw' aria-hidden='true'><i /><i /><i /></div><div className='tp-ai-visualizer__core' aria-hidden='true'><span>AI</span><b>✦</b></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'connecting' || nativeUpdate?.status === 'analyzing' ? 'LOADING AI SCANNER…' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
