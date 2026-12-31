@@ -19,6 +19,15 @@ describe('background digit intelligence pipeline', () => {
         expect(validateDigitSignal(quotes.slice(0, 20), 0.01, 'DIGITOVER', 2, 1000, 1000).accepted).toBe(false);
         expect(validateDigitSignal(quotes, 0.01, 'DIGITOVER', 2, 1, 1000).reason).toMatch(/stale/i);
     });
+    it('separates the Over 2 entry trigger from the contract winning condition', () => {
+        const entrySample = [...quotes.slice(0, -1), 100.01];
+        const defaultOverTwo = validateDigitSignal(entrySample, 0.01, 'DIGITOVER', 2, 1000, 1000);
+        const configuredEntry = validateDigitSignal(entrySample, 0.01, 'DIGITOVER', 2, 1000, 1000, 80, [1, 2]);
+        expect(defaultOverTwo.accepted).toBe(false);
+        expect(configuredEntry.latestDigit).toBe(1);
+        expect(configuredEntry.targetShare).toBeGreaterThanOrEqual(0.5);
+        expect(configuredEntry.accepted).toBe(true);
+    });
     it('runs the digit selector and all market validation/ranking/readiness engines', () => {
         expect(digitSelectionEngine([1, 2, 3], 'DIGITOVER', 2)).toBe(3);
         expect(digitSelectionEngine([1, 2, 3], 'DIGITMATCH', 4)).toBe(3);
