@@ -33,6 +33,7 @@ const BOTS: Bot[] = [
     { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Trades Digit Over 2 when the latest digit is 3–9. Uses bounded analysis, session limits and the configured risk controls.', accent: 'over', image: 'https://images.pexels.com/photos/7173026/pexels-photo-7173026.jpeg' },
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under', image: 'https://images.pexels.com/photos/6694899/pexels-photo-6694899.jpeg' },
     { id: 'digit-intelligence', name: 'Unified Digit Intelligence', category: 'AI Market Analysis', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Multi-contract intelligence', contract: 'MULTI-STRATEGY', description: 'One Deriv-synchronised intelligence workspace for digit distribution, market direction, volatility, candlesticks and all supported digit contract conditions.', accent: 'matches', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
+    { id: 'rise-fall-auto', name: 'Rise / Fall AI', category: 'Market Direction', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Automatic direction selection', contract: 'CALL', description: 'Compares live market direction across 13 Volatility Indices, validates a fresh signal, then selects Rise (CALL) or Fall (PUT) for execution. Includes session limits and duplicate-signal protection.', accent: 'direction', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
 ];
 
 const DASHBOARD_THEMES = [
@@ -518,8 +519,8 @@ const DashboardComponent = observer((props: Props) => {
                 <div className='tp-home__hero'>
                     <div className='tp-home__hero-copy'>
                         <span className='tp-home__eyebrow'><i /> TRADEPILOT TRADING STUDIO</span>
-                        <h1>Trade with clarity.<br /><em>Stay in control.</em></h1>
-                        <p>Discover focused trading strategies, configure your risk controls and manage your activity from a dedicated workspace. Connect your Deriv account when you are ready.</p>
+                        <h1>Trade with discipline.<br /><em>Let your strategy lead.</em></h1>
+                        <p>Make informed decisions, respect your trading limits and give every position room to settle. Trade selectively, protect your capital and never chase losses.</p>
                         <div className='tp-home__actions'>
                             <button type='button' className='tp-home__primary' onClick={() => { setScreen('bots'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Explore trading bots <b>→</b></button>
                             {!client?.is_logged_in && <button type='button' className='tp-home__secondary' onClick={() => void connectDeriv()}>Connect account <b>↗</b></button>}
@@ -551,12 +552,12 @@ const DashboardComponent = observer((props: Props) => {
                         <div className='tp-home__market-action'><button type='button' onClick={() => openMarketView(item)}>Open workspace <b>→</b></button><small>Trading controls and journal included</small></div>
                     </article>)}
                 </div>
-                <div className='tp-home__feature-grid'>
-                    <article className='tp-home__feature tp-home__feature--violet'><span>⌘</span><small>01 / STRATEGY</small><h3>Focused bot workspaces</h3><p>Open each available strategy in its own dedicated trading dashboard.</p></article>
-                    <article className='tp-home__feature tp-home__feature--blue'><span>◈</span><small>02 / CONTROL</small><h3>Risk management</h3><p>Configure stake, limits, duration and session stop conditions before execution.</p></article>
-                    <article className='tp-home__feature tp-home__feature--gold'><span>▤</span><small>03 / REVIEW</small><h3>Trading journal</h3><p>Review trade activity and settled outcomes inside your workspace.</p></article>
-                    <article className='tp-home__feature tp-home__feature--mint'><span>◎</span><small>04 / CONNECTION</small><h3>Account choice</h3><p>Connect a supported demo or real Deriv account when you are ready.</p></article>
-                </div>
+                <section className='tp-home__discipline' aria-label='Responsible trading principles'>
+                    <span className='tp-home__discipline-kicker'>A DISCIPLINED APPROACH</span>
+                    <h2>Protect your capital. Trade with purpose.</h2>
+                    <p>Wait for a clear setup. Set your stake and session limits before you begin. Avoid overtrading, never chase losses and stop when your limits are reached. No strategy can guarantee a profit.</p>
+                    <div><span>✓ Trade selectively</span><span>✓ Respect your stop-loss</span><span>✓ Take breaks between sessions</span><span>✓ Review outcomes objectively</span></div>
+                </section>
                 <p className='tp-home__disclaimer'>TradePilot Studio is an independent platform. Deriv is a third-party provider for account connection, market data and trade execution. Trading involves risk; no tool or strategy guarantees profit. Photography: Pexels.</p>
             </section>}
             {screen === 'intelligence' && <DigitIntelligenceDashboard onBack={() => setScreen('bots')} />}

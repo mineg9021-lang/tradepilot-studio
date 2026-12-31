@@ -2121,3 +2121,12 @@ body.tp-dashboard-active {
 .tp-home__feature:hover{transform:translateY(-.3rem);border-color:var(--feature)}
 .tp-home__ribbon{border-top:1px solid rgba(120,211,255,.18);background:linear-gradient(90deg,rgba(78,49,132,.12),rgba(20,113,135,.12),rgba(148,57,121,.12))}
 @media(prefers-reduced-motion:reduce){.tp-home__market-card,.tp-home__market-photo img,.tp-home__feature{transition:none}}
+
+/* Homepage-only Deriv-inspired visual treatment; dedicated bot dashboards remain untouched. */
+.tp-home__discipline { margin:3rem 2.8rem 2rem; padding:2.6rem; border:1px solid #34394a; border-radius:2rem; background:linear-gradient(125deg,#1c2030 0%,#22203b 52%,#182b35 100%); box-shadow:0 1.4rem 3.5rem #0003; }
+.tp-home__discipline-kicker { color:#b9a2ff; font-size:1.1rem; font-weight:900; letter-spacing:.16em; }
+.tp-home__discipline h2 { margin:.8rem 0; color:#f7f5ff; font-size:clamp(2rem,3.2vw,3rem); font-weight:900; letter-spacing:-.04em; }
+.tp-home__discipline p { max-width:82rem; margin:0; color:#c0c4d2; font-size:1.5rem; line-height:1.65; }
+.tp-home__discipline div { display:flex; flex-wrap:wrap; gap:1rem 2.2rem; margin-top:1.8rem; }
+.tp-home__discipline div span { color:#e7e1ff; font-size:1.25rem; font-weight:750; }
+.tp-home__discipline div span::first-letter { color:#ffca36; }
