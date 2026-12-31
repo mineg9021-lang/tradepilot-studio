@@ -34,6 +34,7 @@ export type NativeTradeResult = {
     sellPrice: number;
     settledAt: number;
     entryDigit: number;
+    settlementDigit: number;
     predictionDigit?: number;
     entrySpot: number;
     exitSpot: number;
@@ -437,6 +438,7 @@ export class NativeDerivBotEngine {
                     sellPrice: Number(contract?.sell_price ?? 0),
                     settledAt: Number(contract?.sell_time ?? Math.floor(Date.now() / 1000)),
                     entryDigit: latestDigit,
+                    settlementDigit: independentVerification.exitDigit,
                     predictionDigit: targetDigit,
                     entrySpot: Number(contract?.entry_tick ?? contract?.entry_tick_display ?? contract?.entry_spot ?? NaN),
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
