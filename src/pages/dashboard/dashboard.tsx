@@ -609,6 +609,7 @@ const DashboardComponent = observer((props: Props) => {
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
                         <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
                         <article><i>◎</i><div><small>SELECTION QUALITY</small><b>{nativeUpdate?.intelligence?.confidenceLabel ?? 'AWAITING DATA'}</b></div></article>
+                        <article><i>↗</i><div><small>SESSION PROFIT · {client?.currency || 'USD'}</small><b className={(nativeUpdate?.profit ?? 0) >= 0 ? 'is-profit' : 'is-loss'}>{(nativeUpdate?.profit ?? 0) > 0 ? '+' : ''}{(nativeUpdate?.profit ?? 0).toFixed(2)}</b></div></article>
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
                 </section>
@@ -644,7 +645,7 @@ const DashboardComponent = observer((props: Props) => {
                                 {['connecting','analyzing','countdown','proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'><td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td><td><span className='tp-trade-board__spot'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'Preparing trade' : 'Awaiting settlement'}</span></td><td><span className='tp-trade-board__pnl'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'LOADING…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : 'WAITING FOR RESULT'}</span></td></tr>}
                                 {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
-                                    <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
+                                    <td><span className='tp-trade-board__spot'><i className='is-entry' />Entry {Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'} · digit {trade.entryDigit}</span><span className='tp-trade-board__spot'><i />Settlement {Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'} · digit {trade.settlementDigit}</span></td>
                                     <td><span className={'tp-trade-board__money ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)} {client?.currency || 'USD'}</span></td>
                                 </tr>)}
                             </tbody>
