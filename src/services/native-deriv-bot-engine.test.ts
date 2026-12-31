@@ -60,7 +60,9 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             // A complete, varied sample: 70% of digits satisfy Over 2, with no long
             // repeated run or alternating pattern. The final recheck gets a new tick.
             const prices = Array.from({ length: 80 }, (_, index) => 100 + (index % 10) / 100);
-            if (count > 1) prices[prices.length - 1] = 100.08;
+            // The Over 2 bot's current entry trigger is digit 1 or 2; keep the
+            // historical sample target-rich, then advance the fresh recheck tick.
+            prices[prices.length - 1] = count > 1 ? 100.02 : 100.01;
             const now = Math.floor(Date.now() / 1000);
             const times = Array.from({ length: 80 }, (_, index) => now - 79 + index);
             if (count > 1) times[times.length - 1] = now + 1;
