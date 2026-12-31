@@ -45,7 +45,9 @@ const flushUntil = async (predicate: () => boolean) => {
     if (!predicate()) throw new Error('Timed out waiting for the bot to reach the expected test state.');
 };
 
-const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number } = {}) => {
+const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean; settlementProfit?: number; pauseFreshRecheck?: boolean } = {}) => {
+    let releaseFreshRecheck: (() => void) | undefined;
+    const freshRecheckGate = new Promise<void>(resolve => { releaseFreshRecheck = resolve; });
     let listener: ((message: any) => void) | null = null;
     let proposalBarrier = 9;
     const historyCalls = new Map<string, number>();
@@ -55,6 +57,9 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
             const symbol = String(request.ticks_history);
             const count = (historyCalls.get(symbol) || 0) + 1;
             historyCalls.set(symbol, count);
+            // Hold the post-countdown recheck so assertions can observe the exact
+            // pre-proposal state without racing the engine's async continuation.
+            if (count > 1 && options.pauseFreshRecheck) await freshRecheckGate;
             const previous = historyData.get(symbol);
             if (count > 1 && options.sameFreshTick && previous) return { history: previous };
             // A complete, varied sample: 70% of digits satisfy Over 2, with no long
@@ -102,7 +107,7 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
     (api_base as any).is_authorized = true;
     (api_base as any).active_symbols = symbols.map(symbol => ({ symbol }));
     (api_base as any).pip_sizes = Object.fromEntries(symbols.map(symbol => [symbol, 2]));
-    return { send, historyCalls };
+    return { send, historyCalls, releaseFreshRecheck: () => releaseFreshRecheck?.() };
 };
 
 describe('native Deriv bot bounded execution', () => {
@@ -113,12 +118,13 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('waits for the five-second revalidation, then purchases once and records Deriv settlement', async () => {
-        const { send } = installDerivMock();
+        const { send, releaseFreshRecheck } = installDerivMock({ pauseFreshRecheck: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
+        releaseFreshRecheck();
         await run;
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBeGreaterThanOrEqual(14);
         expect(send.mock.calls.filter(([request]) => request.proposal).length).toBe(1);
@@ -160,12 +166,13 @@ describe('native Deriv bot bounded execution', () => {
 
     it('stops after a settled loss reaches the configured session stop-loss and consecutive-loss limit', async () => {
         
-        const { send } = installDerivMock({ settlementProfit: -0.35 });
+        const { send, releaseFreshRecheck } = installDerivMock({ settlementProfit: -0.35, pauseFreshRecheck: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config({ stopLoss: 0.35, maxConsecutiveLosses: 1, maxScanCycles: 1 }), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
         expect(send.mock.calls.some(([request]) => request.proposal)).toBe(false);
+        releaseFreshRecheck();
         await run;
         expect(send.mock.calls.filter(([request]) => request.buy).length).toBe(1);
         expect(send.mock.calls.filter(([request]) => request.ticks_history).length).toBe(14);
@@ -189,12 +196,14 @@ describe('native Deriv bot bounded execution', () => {
     });
 
     it('reports a real Deriv purchase rejection instead of claiming success', async () => {
-        const { send } = installDerivMock({ buyError: true });
+        const { send, releaseFreshRecheck } = installDerivMock({ buyError: true, pauseFreshRecheck: true });
         const updates: NativeBotUpdate[] = [];
         const engine = new NativeDerivBotEngine();
         const run = engine.run(config(), update => updates.push(update));
         await flushUntil(() => updates.some(update => update.status === 'countdown'));
-        await expect(run).rejects.toThrow(/Insufficient balance/);
+        const rejectedRun = expect(run).rejects.toThrow(/Insufficient balance/);
+        releaseFreshRecheck();
+        await rejectedRun;
         expect(send.mock.calls.some(([request]) => request.buy)).toBe(true);
         expect(updates.some(update => update.status === 'error')).toBe(true);
         expect(updates.some(update => update.status === 'settled')).toBe(false);
