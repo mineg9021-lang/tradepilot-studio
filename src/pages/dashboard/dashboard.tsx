@@ -224,6 +224,8 @@ const DashboardComponent = observer((props: Props) => {
         catch { return true; }
     });
     const [platformBootProgress, setPlatformBootProgress] = useState(0);
+    const startupCelebration = !platformBoot && platformBootProgress >= 100;
+    const [galaxySoundEnabled] = useState(false);
     const [botBoot, setBotBoot] = useState<Bot | null>(null);
     const [botBootProgress, setBotBootProgress] = useState(0);
     const [botBootStartedAt, setBotBootStartedAt] = useState<number | null>(null);
