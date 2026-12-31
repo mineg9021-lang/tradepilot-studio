@@ -1,6 +1,7 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
 import { analyzeMarketSnapshot, isDigitOverWinningDigit } from '@/services/market-analysis-engines';
+import { analyzeDirectionalCandleEntry } from '@/services/raise-fall-candlestick-engine';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
@@ -100,7 +101,14 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: stri
     const latestEpochValue = Array.isArray(times) ? Number(times[times.length - 1]) : NaN;
     const latestEpoch = Number.isFinite(latestEpochValue) ? latestEpochValue : null;
     const validation: IntelligenceReport = validateDigitSignal(prices, pipSize, config.contractType, config.barrier, latestEpoch, Math.floor(Date.now() / 1000), maxTicks);
-    return { analysis, validation, latestEpoch, latestPrice: prices[prices.length - 1] };
+    let directionalEntry;
+    if (config.botId === 'rise-fall-auto') {
+        const candleResponse = await api.send({ ticks_history: symbol, count: 3, end: 'latest', style: 'candles', granularity: 60 });
+        if (candleResponse?.error) throw new Error(candleResponse.error.message || 'Unable to read completed candlesticks.');
+        const candles = Array.isArray(candleResponse?.candles) ? candleResponse.candles.slice(0, -1).map((c: any) => ({ open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close), epoch: Number(c.epoch) })) : [];
+        directionalEntry = analyzeDirectionalCandleEntry(candles, prices);
+    }
+    return { analysis, validation, latestEpoch, latestPrice: prices[prices.length - 1], directionalEntry };
 };
 
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
@@ -272,7 +280,7 @@ export class NativeDerivBotEngine {
                     if (config.botId === 'digit-matches') return Array.isArray(snapshot.validation.digitCandidates) && snapshot.validation.digitCandidates.length > 0;
                     if (config.botId === 'rise-only') return candidate.marketDirection === 'up';
                     if (config.botId === 'fall-only') return candidate.marketDirection === 'down';
-                    if (config.botId === 'rise-fall-auto') return candidate.marketDirection === 'up' || candidate.marketDirection === 'down';
+                    if (config.botId === 'rise-fall-auto') return snapshot.directionalEntry?.ready === true;
                     return true;
                 });
                 if (!eligible.length) {
@@ -300,7 +308,7 @@ export class NativeDerivBotEngine {
                 } else {
                     targetDigit = undefined;
                 }
-                marketDirection = analysis.marketDirection;
+                marketDirection = config.botId === 'rise-fall-auto' ? (snapshot.directionalEntry?.direction ?? 'sideways') : analysis.marketDirection;
                 if (config.botId === 'rise-fall-auto') contractType = marketDirection === 'up' ? 'CALL' : 'PUT';
                 if (config.botId === 'even-odd-reversal') {
                     contractType = latestDigit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN';
@@ -314,13 +322,13 @@ export class NativeDerivBotEngine {
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                if (config.botId !== 'digit-matches') publish('countdown', `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
+                if (config.botId !== 'digit-matches') publish('countdown', config.botId === 'rise-fall-auto' ? `CANDLE PATTERN CONFIRMED · ${marketDirection === 'up' ? 'bullish' : 'bearish'} setup with 2–3 counter-trend ticks · rechecking ${activeSymbol}.` : `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
-                const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.analysis.marketDirection === marketDirection && ['up', 'down'].includes(fresh.analysis.marketDirection));
-                if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.analysis.marketDirection === 'up' ? 'CALL' : 'PUT';
+                const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.directionalEntry?.ready === true && fresh.directionalEntry.direction === marketDirection);
+                if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.directionalEntry!.direction === 'up' ? 'CALL' : 'PUT';
                 const freshDigitMatches = config.botId === 'over-two' ? (freshDigit === 1 || freshDigit === 2)
                     : contractType === 'DIGITOVER' ? isDigitOverWinningDigit(freshDigit, Number(barrier ?? 2))
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
@@ -354,7 +362,7 @@ export class NativeDerivBotEngine {
                 publish('proposing', config.botId === 'digit-matches'
                     ? `DIGIT MATCHES · selected target ${targetDigit} from the fresh ranked tick sample · requesting a live Deriv proposal.`
                     : config.botId === 'rise-fall-auto'
-                        ? `DIRECTION CONFIRMED · ${marketDirection === 'up' ? 'RISE (CALL)' : 'FALL (PUT)'} · ${activeSymbol} · requesting a live Deriv proposal.`
+                        ? `CANDLE + PULLBACK CONFIRMED · ${marketDirection === 'up' ? 'RISE (CALL)' : 'FALL (PUT)'} · ${activeSymbol} · requesting a live Deriv proposal.`
                         : `SIGNAL VALIDATED · ${activeSymbol} · requesting a live Deriv proposal.`);
                 const proposalRequest: Record<string, unknown> = {
                     proposal: 1,
