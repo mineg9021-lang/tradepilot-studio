@@ -29,17 +29,13 @@ const MARKETS = [
 ];
 
 const BOTS: Bot[] = [
-    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Trades Digit Over 2 when the latest digit is 3–9. Uses bounded analysis, session limits and the configured risk controls.', accent: 'over', image: 'https://images.pexels.com/photos/7173026/pexels-photo-7173026.jpeg' },
+    { id: 'over-two', name: 'Digit Over 2', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Over', contract: 'DIGITOVER', barrier: 2, description: 'Uses a live last-digit entry trigger of 1 or 2 after all market-quality checks pass. The contract still wins only when the settlement digit is greater than 2.', accent: 'over', image: 'https://images.pexels.com/photos/7173026/pexels-photo-7173026.jpeg' },
     { id: 'under-seven', name: 'Digit Under 7', category: 'Digits', market: 'Volatility 75', symbol: 'R_75', subtitle: 'Digit Under', contract: 'DIGITUNDER', barrier: 7, description: 'Trades Digit Under 7 when the latest digit is 0–6. Uses bounded analysis, session limits and the configured risk controls.', accent: 'under', image: 'https://images.pexels.com/photos/6694899/pexels-photo-6694899.jpeg' },
     { id: 'rise-fall-auto', name: 'Rise / Fall AI', category: 'Market Direction', market: 'All 13 Volatility Indices', symbol: 'R_100', subtitle: 'Automatic direction selection', contract: 'CALL', description: 'Compares live market direction across 13 Volatility Indices, validates a fresh signal, then selects Rise (CALL) or Fall (PUT) for execution. Includes session limits and duplicate-signal protection.', accent: 'direction', image: 'https://images.pexels.com/photos/7567529/pexels-photo-7567529.jpeg' },
 ];
 
 const DASHBOARD_THEMES = [
-    { name: 'Soft ivory', bg: '#e8e9e5', panel: '#f0f1ed', panel2: '#e4e6e1', border: '#d2d6d0', text: '#303a37', muted: '#68736e', accent: '#6874c8' },
-    { name: 'Mist blue', bg: '#e4ebef', panel: '#edf2f4', panel2: '#dce6eb', border: '#cbd8df', text: '#2f3e48', muted: '#647580', accent: '#4d8eae' },
-    { name: 'Sage', bg: '#e5ebe4', panel: '#eff3ed', panel2: '#dce6dc', border: '#cad7c9', text: '#334238', muted: '#68796c', accent: '#4d936d' },
-    { name: 'Lavender', bg: '#ebe7f0', panel: '#f3eff6', panel2: '#e3dceb', border: '#d5cbdc', text: '#40384a', muted: '#756a80', accent: '#8563b6' },
-    { name: 'Warm sand', bg: '#eee9df', panel: '#f6f2e9', panel2: '#e7dfd1', border: '#d9d0c0', text: '#463f34', muted: '#817767', accent: '#a47c45' },
+    { name: 'TradePilot Navy', bg: '#0b1422', panel: '#111f31', panel2: '#172b40', border: '#294056', text: '#edf5ff', muted: '#9ab0c4', accent: '#73ddc3' },
 ];
 
 const RANGE_OPTIONS = [
@@ -647,6 +643,7 @@ const DashboardComponent = observer((props: Props) => {
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                         <article><i>↘</i><div><small>LOSSES</small><b>{Math.max(0, (nativeUpdate?.trades ?? 0) - (nativeUpdate?.wins ?? 0))}</b></div></article>
                         <article><i>▤</i><div><small>SETTLED TRADES</small><b>{nativeUpdate?.trades ?? 0}</b></div></article>
+                        <article><i>◎</i><div><small>ENTRY TRIGGER</small><b>1 · 2</b></div></article>
                     </div>
                 </section>
                 <section className='tp-flash-settings' aria-label='Trading bot configuration'>
