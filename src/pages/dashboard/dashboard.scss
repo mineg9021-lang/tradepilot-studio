@@ -2130,3 +2130,54 @@ body.tp-dashboard-active {
 .tp-home__discipline div { display:flex; flex-wrap:wrap; gap:1rem 2.2rem; margin-top:1.8rem; }
 .tp-home__discipline div span { color:#e7e1ff; font-size:1.25rem; font-weight:750; }
 .tp-home__discipline div span::first-letter { color:#ffca36; }
+
+
+/* Platform boot: dual counter-rotating rings and honest Deriv-to-workspace startup status. */
+.tp-platform-boot,.tp-bot-boot{position:fixed;z-index:9999;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;padding:3rem 2rem;background:radial-gradient(ellipse at 50% 35%,#29204a 0%,#171522 42%,#0b0d13 100%);color:#f8f7ff;text-align:center}
+.tp-platform-boot__brand{display:flex;align-items:center;gap:1.2rem;margin-bottom:1.2rem;text-align:left}
+.tp-platform-boot__brand>span{width:4.8rem;height:4.8rem;display:grid;place-items:center;border-radius:1.4rem;background:linear-gradient(145deg,#a67bff,#5428bb);font-size:1.8rem;font-weight:950;box-shadow:0 0 3rem #8a54ff66}
+.tp-platform-boot__brand div{display:flex;flex-direction:column;gap:.2rem}
+.tp-platform-boot__brand b{font-size:1.8rem;letter-spacing:.12em}
+.tp-platform-boot__brand small{color:#aaa1c5;font-size:1rem;letter-spacing:.12em}
+.tp-platform-boot__visual{position:relative;width:min(34rem,82vw);height:19rem;display:flex;align-items:center;justify-content:space-between;margin:1.4rem 0 1.8rem;padding:0 2rem}
+.tp-platform-boot__earth,.tp-platform-boot__computer{position:relative;z-index:2;width:7.2rem;height:7.2rem;display:grid;place-items:center;border:1px solid #b99aff66;border-radius:50%;background:#211a36;box-shadow:0 0 3rem #8b5cff33;font-size:3.8rem}
+.tp-platform-boot__computer{border-color:#5de0d266;background:#102a31;box-shadow:0 0 3rem #3fd6d044}
+.tp-platform-boot__orbit{position:absolute;left:50%;top:50%;width:15rem;height:15rem;margin:-7.5rem 0 0 -7.5rem;border:1px solid #a78bfa55;border-radius:50%;animation:tpOrbitSpin 5s linear infinite}
+.tp-platform-boot__orbit--anticlockwise{width:11rem;height:11rem;margin:-5.5rem 0 0 -5.5rem;border-color:#56d9d477;animation:tpOrbitSpinReverse 3.8s linear infinite}
+.tp-platform-boot__orbit i{position:absolute;top:-.45rem;left:50%;width:.9rem;height:.9rem;border-radius:50%;background:#c2a5ff;box-shadow:0 0 1.4rem #a47aff}
+.tp-platform-boot__orbit i:nth-child(2){top:50%;left:auto;right:-.45rem;background:#64e5d2}
+.tp-platform-boot__orbit i:nth-child(3){top:auto;bottom:-.45rem;left:50%}
+.tp-platform-boot__orbit i:nth-child(4){top:50%;left:-.45rem;background:#ffcb63}
+.tp-platform-boot__orbit--anticlockwise i{width:.65rem;height:.65rem;background:#62e2d2}
+.tp-platform-boot__transfer{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:.2rem;color:#d1c3ff;font-size:1.25rem;letter-spacing:.28em;white-space:nowrap}
+.tp-platform-boot__transfer b{font-size:.8rem;letter-spacing:.16em;color:#8fdfd1}
+.tp-platform-boot__eyebrow,.tp-bot-boot__eyebrow{color:#b99bff;font-size:1rem;font-weight:900;letter-spacing:.2em}
+.tp-platform-boot h1{margin:.8rem 0 .5rem;font-size:clamp(2.2rem,5vw,3.5rem);font-weight:900;letter-spacing:-.04em}
+.tp-platform-boot__lead,.tp-bot-boot p{max-width:38rem;margin:.4rem auto 1.4rem;color:#b5b2c5;font-size:1.35rem;line-height:1.55}
+.tp-platform-boot__route,.tp-bot-boot__route{display:flex;align-items:center;justify-content:center;gap:1.5rem;margin:0 0 1.4rem;color:#e9e3ff;font-size:1.1rem;font-weight:900;letter-spacing:.08em}
+.tp-platform-boot__route i,.tp-bot-boot__route i{color:#7be3d4;font-size:1.7rem;font-style:normal}
+.tp-platform-boot__progress{width:min(37rem,86vw);height:.7rem;overflow:hidden;border-radius:9rem;background:#39334d;box-shadow:inset 0 1px 3px #0008}
+.tp-platform-boot__progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8553ef,#b99bff,#5ce0d0);box-shadow:0 0 1.3rem #9d76ff;transition:width .12s linear}
+.tp-platform-boot__meter{width:min(37rem,86vw);display:flex;justify-content:space-between;margin:.6rem 0 1rem;color:#aaa4bc;font-size:1.05rem}
+.tp-platform-boot__meter b{color:#fff;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.tp-platform-boot__steps{width:min(37rem,86vw);display:grid;grid-template-columns:1fr 1fr;gap:.8rem 1.2rem;text-align:left}
+.tp-platform-boot__steps span{display:flex;align-items:center;gap:.7rem;color:#716d80;font-size:1rem}
+.tp-platform-boot__steps i{width:.65rem;height:.65rem;flex:0 0 auto;border-radius:50%;background:#514b60}
+.tp-platform-boot__steps span.is-active{color:#eee7ff}
+.tp-platform-boot__steps span.is-active i{background:#ffca62;box-shadow:0 0 1rem #ffca62;animation:tpBootPulse 1s ease-in-out infinite}
+.tp-platform-boot__steps span.is-ready{color:#74e3c9}
+.tp-platform-boot__steps span.is-ready i{background:#5ee0c3;box-shadow:0 0 .8rem #5ee0c3}
+.tp-platform-boot__disclaimer{max-width:36rem;margin:1.3rem 0 0;color:#89859b;font-size:.95rem;line-height:1.5}
+.tp-bot-boot{background:radial-gradient(ellipse at 50% 42%,#2b2049 0%,#14131f 52%,#0b0d13 100%)}
+.tp-bot-boot__rings{position:relative;width:13rem;height:13rem;margin:0 auto 2.2rem;display:grid;place-items:center}
+.tp-bot-boot__rings i{position:absolute;inset:0;border:2px solid #a98bff88;border-radius:50%;border-left-color:#61e3d1;animation:tpOrbitSpin 2.8s linear infinite}
+.tp-bot-boot__rings i:nth-child(2){inset:1.5rem;border-color:#62e3d177;border-top-color:#b99bff;animation:tpOrbitSpinReverse 2s linear infinite}
+.tp-bot-boot__rings b{width:5rem;height:5rem;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#9a6bff,#4b24a8);box-shadow:0 0 3rem #9865ff66;font-size:1.6rem}
+.tp-bot-boot h2{margin:.8rem 0 0;font-size:2.7rem;font-weight:950}
+.tp-bot-boot__percent{margin:.8rem 0;color:#d9caff;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.tp-bot-boot>small{margin-top:1rem;color:#9690a8;font-size:1rem}
+@keyframes tpOrbitSpin{to{transform:rotate(360deg)}}
+@keyframes tpOrbitSpinReverse{to{transform:rotate(-360deg)}}
+@keyframes tpBootPulse{50%{opacity:.35;transform:scale(.75)}}
+@media(max-width:520px){.tp-platform-boot{padding:2rem 1.5rem}.tp-platform-boot__visual{height:16rem}.tp-platform-boot__earth,.tp-platform-boot__computer{width:5.8rem;height:5.8rem;font-size:3rem}.tp-platform-boot__steps{grid-template-columns:1fr}.tp-platform-boot h1{font-size:2.4rem}.tp-platform-boot__brand b{font-size:1.5rem}}
+@media(prefers-reduced-motion:reduce){.tp-platform-boot__orbit,.tp-bot-boot__rings i,.tp-platform-boot__steps span.is-active i{animation:none}}
