@@ -399,6 +399,12 @@ export class NativeDerivBotEngine {
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
                 if (config.botId === 'rise-fall-auto') {
+                    if (marketDirection !== 'up' && marketDirection !== 'down') {
+                        selectedMarketActive = false;
+                        publish('analyzing', 'CANDLE SETUP REJECTED · Direction was not a confirmed Rise or Fall pattern. No trade was sent.');
+                        NativeDerivBotEngine.lastScanAt = Date.now();
+                        continue;
+                    }
                     const setup = snapshot.directionalEntry!;
                     publish('countdown', `CANDLE SETUP CONFIRMED · ${setup.pattern} · ${marketDirection === 'up' ? 'RISE waits for 2–3 fresh downward ticks' : 'FALL waits for 2–3 fresh upward ticks'} · listening on ${activeSymbol}.`);
                     if (this.stopped) break;
