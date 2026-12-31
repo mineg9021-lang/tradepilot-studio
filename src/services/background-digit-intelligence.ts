@@ -244,7 +244,11 @@ export const validateDigitSignal = (
     const noConflictingPattern = !detected.alternating;
     const marketStrength = marketStrengthAnalysisEngine(targetShare, recentTargetShare, patterns.unique, patterns.run);
     const validation = signalValidationEngine({ complete, fresh: !stale, latestMatches, consistent, diverse, noExcessiveRepeat, noConflictingPattern });
-    const baseAccepted = validation.accepted && marketStrength.strong && digitSelectionEngine(digits, contract, barrier) !== null;
+    // `latestMatches` above is the single entry-trigger gate. Re-checking the latest
+    // digit with `digitSelectionEngine` here would silently re-apply the contract's
+    // settlement condition and reject configured Over 2 entry digits 1 or 2.
+    // Settlement remains independently verified from Deriv's expiry digit after purchase.
+    const baseAccepted = validation.accepted && marketStrength.strong;
     const confidence = selectionConfidenceEvaluator({ sampleSize: digits.length, targetShare, recentTargetShare, uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run, accepted: baseAccepted, rankScore: marketStrength.score });
     const patternComparison = patternComparisonEngine(digits);
     const quality = signalQualityFilter({ accepted: baseAccepted, sampleSize: digits.length, latestDigit, selectionConfidence: confidence.score, repetitionRun: patterns.run, patternConflict: patternComparison.alternating });
