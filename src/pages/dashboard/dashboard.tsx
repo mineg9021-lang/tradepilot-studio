@@ -213,10 +213,44 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 const DashboardComponent = observer((props: Props) => {
     void props;
     const { client } = useStore();
+    const [liveAccountBalance, setLiveAccountBalance] = useState<number | null>(null);
     useEffect(() => {
         document.body.classList.add('tp-dashboard-active');
         return () => document.body.classList.remove('tp-dashboard-active');
     }, []);
+    useEffect(() => {
+        setLiveAccountBalance(null);
+        if (!client?.is_logged_in) return undefined;
+        const api = (api_base as any)?.api;
+        if (!api?.send || api.connection?.readyState !== 1) return undefined;
+        let disposed = false;
+        let subscriptionId: string | undefined;
+        const applyBalance = (message: any) => {
+            let payload = message?.data ?? message;
+            if (typeof payload === 'string') {
+                try { payload = JSON.parse(payload); } catch { return; }
+            }
+            if (payload?.msg_type !== 'balance' && !payload?.balance) return;
+            const amount = Number(payload?.balance?.balance ?? payload?.balance);
+            if (Number.isFinite(amount) && !disposed) setLiveAccountBalance(amount);
+            if (payload?.subscription?.id) subscriptionId = String(payload.subscription.id);
+        };
+        const subscription = api.onMessage?.()?.subscribe?.(applyBalance);
+        void api.send({ balance: 1, subscribe: 1 }).then((response: any) => {
+            if (disposed) {
+                const id = response?.subscription?.id;
+                if (id) void api.send({ forget: id }).catch(() => undefined);
+                return;
+            }
+            applyBalance(response);
+            if (response?.subscription?.id) subscriptionId = String(response.subscription.id);
+        }).catch(() => undefined);
+        return () => {
+            disposed = true;
+            subscription?.unsubscribe?.();
+            if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
+        };
+    }, [client?.is_logged_in, client?.loginid]);
 
     const [screen, setScreen] = useState<Screen>('home');
     const [botBoot, setBotBoot] = useState<Bot | null>(null);
@@ -603,7 +637,7 @@ const DashboardComponent = observer((props: Props) => {
                 <audio ref={winAudioRef} src='/assets/media/tradepilot-win.mp3' preload='auto' aria-hidden='true' />
                 <div className='tp-detail__topline'><button aria-label='Back to markets' onClick={() => setScreen('bots')}>‹</button><div className={`tp-bot-row__icon tp-bot-row__icon--${bot.accent}`}>{bot.contract === 'DIGITOVER' ? '>' + bot.barrier : bot.contract === 'DIGITUNDER' ? '<' + bot.barrier : bot.contract === 'DIGITEVEN' ? 'E' : bot.contract === 'DIGITODD' ? 'O' : bot.contract === 'DIGITMATCH' ? 'M' : bot.contract === 'CALL' ? '↗' : '↘'}</div><div className='tp-detail__name'><h1>{bot.name}</h1><p>{MARKETS.find(market => market.symbol === selectedMarket)?.name}</p></div><div className='tp-detail__quote'><b>LIVE MARKET</b><small>{MARKETS.find(market => market.symbol === selectedMarket)?.name || 'Selected market'}</small></div></div>
                 <section className='tp-flash-dashboard' aria-label='Flash bot dashboard'>
-                    <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number((client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
+                    <div className='tp-flash-dashboard__balance'><small>AVAILABLE BALANCE · {client?.currency || 'USD'}</small><strong>{Number(liveAccountBalance ?? (client as any)?.balance ?? 0).toFixed(2)}</strong><span>{client?.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'}</span></div>
                     <div className='tp-flash-dashboard__stats'>
                         <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
@@ -611,6 +645,8 @@ const DashboardComponent = observer((props: Props) => {
                         <article><i>◎</i><div><small>SELECTION QUALITY</small><b>{nativeUpdate?.intelligence?.confidenceLabel ?? 'AWAITING DATA'}</b></div></article>
                         <article><i>↗</i><div><small>SESSION PROFIT · {client?.currency || 'USD'}</small><b className={(nativeUpdate?.profit ?? 0) >= 0 ? 'is-profit' : 'is-loss'}>{(nativeUpdate?.profit ?? 0) > 0 ? '+' : ''}{(nativeUpdate?.profit ?? 0).toFixed(2)}</b></div></article>
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
+                        <article><i>↘</i><div><small>LOSSES</small><b>{Math.max(0, (nativeUpdate?.trades ?? 0) - (nativeUpdate?.wins ?? 0))}</b></div></article>
+                        <article><i>▤</i><div><small>SETTLED TRADES</small><b>{nativeUpdate?.trades ?? 0}</b></div></article>
                     </div>
                 </section>
                 <section className='tp-flash-settings' aria-label='Trading bot configuration'>
@@ -633,7 +669,7 @@ const DashboardComponent = observer((props: Props) => {
                         <div><span>LIVE EXECUTION</span><h2>TRADE RESULTS</h2></div>
                         <div className={'tp-trade-board__status ' + (['buying','proposing','open'].includes(nativeUpdate?.status || '') ? 'is-active' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'is-win' : 'is-loss') : '')}>
                             <i />
-                            <b>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'LOADING…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'WAITING FOR RESULT' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'WIN 🏆' : nativeUpdate.lastTrade?.profit < 0 ? 'LOSS' : 'SETTLED') : nativeUpdate?.status === 'error' ? 'EXECUTION ERROR' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : isBotRunning ? 'LOADING…' : 'WAITING TO START'}</b>
+                            <b>{nativeUpdate?.status === 'connecting' ? 'CONNECTING DERIV' : nativeUpdate?.status === 'analyzing' ? 'SCANNING MARKETS' : nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'WAITING FOR RESULT' : nativeUpdate?.status === 'settled' ? (nativeUpdate.lastTrade?.profit > 0 ? 'WIN 🏆' : nativeUpdate.lastTrade?.profit < 0 ? 'LOSS' : 'BREAKEVEN') : nativeUpdate?.status === 'error' ? 'EXECUTION ERROR' : nativeUpdate?.status === 'stopped' ? 'BOT STOPPED' : isBotRunning ? 'SCANNER ACTIVE' : 'WAITING TO START'}</b>
                         </div>
                     </div>
                     {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> SNIPER ENGINE · FINITE MARKET ANALYSIS</div>}
@@ -642,7 +678,7 @@ const DashboardComponent = observer((props: Props) => {
                         <table className='tp-trade-board__table'>
                             <thead><tr><th>CONTRACT</th><th>ENTRY / EXIT</th><th>RESULT</th></tr></thead>
                             <tbody>
-                                {['connecting','analyzing','countdown','proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'><td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td><td><span className='tp-trade-board__spot'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'Preparing trade' : 'Awaiting settlement'}</span></td><td><span className='tp-trade-board__pnl'>{['connecting','analyzing','countdown'].includes(nativeUpdate?.status || '') ? 'LOADING…' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : 'WAITING FOR RESULT'}</span></td></tr>}
+                                {['connecting','analyzing','countdown','proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'><td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td><td><span className='tp-trade-board__spot'>{nativeUpdate?.status === 'connecting' ? 'Connecting to Deriv' : nativeUpdate?.status === 'analyzing' ? 'Scanning 13 markets · no purchase yet' : nativeUpdate?.status === 'countdown' ? nativeUpdate.message : 'Awaiting Deriv settlement'}</span></td><td><span className='tp-trade-board__pnl'>{nativeUpdate?.status === 'connecting' || nativeUpdate?.status === 'analyzing' ? 'NO CONTRACT YET' : nativeUpdate?.status === 'countdown' ? 'VALIDATING' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : 'WAITING FOR RESULT'}</span></td></tr>}
                                 {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />Entry {Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'} · digit {trade.entryDigit}</span><span className='tp-trade-board__spot'><i />Settlement {Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'} · digit {trade.settlementDigit}</span></td>
