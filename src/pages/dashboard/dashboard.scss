@@ -2181,3 +2181,13 @@ body.tp-dashboard-active {
 @keyframes tpBootPulse{50%{opacity:.35;transform:scale(.75)}}
 @media(max-width:520px){.tp-platform-boot{padding:2rem 1.5rem}.tp-platform-boot__visual{height:16rem}.tp-platform-boot__earth,.tp-platform-boot__computer{width:5.8rem;height:5.8rem;font-size:3rem}.tp-platform-boot__steps{grid-template-columns:1fr}.tp-platform-boot h1{font-size:2.4rem}.tp-platform-boot__brand b{font-size:1.5rem}}
 @media(prefers-reduced-motion:reduce){.tp-platform-boot__orbit,.tp-bot-boot__rings i,.tp-platform-boot__steps span.is-active i{animation:none}}
+
+
+/* Larger, clearer AI analysis animation on bot workspaces, including small Android screens. */
+.tp-analysis-orbit{min-height:13rem;gap:2rem;padding:1.6rem 2rem;border-radius:1.6rem}
+.tp-analysis-orbit__ring{flex-basis:8rem;width:8rem;height:8rem;border-width:3px;box-shadow:0 0 2rem rgba(113,105,255,.3)}
+.tp-analysis-orbit__ring:after{top:-.55rem;width:1.2rem;height:1.2rem;box-shadow:0 0 1.5rem currentColor}
+.tp-analysis-orbit__ring--ccw{width:6.2rem;height:6.2rem;flex-basis:6.2rem;margin-left:.9rem;border-width:2px}
+.tp-analysis-orbit__core{margin-left:2.7rem;font-size:2rem;text-shadow:0 0 1.2rem currentColor}
+.tp-analysis-orbit small{font-size:1.05rem;letter-spacing:.13em}
+@media(max-width:620px){.tp-analysis-orbit{min-height:11rem;gap:1.3rem;padding:1.3rem}.tp-analysis-orbit__ring{flex-basis:6.8rem;width:6.8rem;height:6.8rem}.tp-analysis-orbit__ring--ccw{width:5.2rem;height:5.2rem;flex-basis:5.2rem;margin-left:.7rem}.tp-analysis-orbit__core{margin-left:2.2rem;font-size:1.7rem}.tp-analysis-orbit small{font-size:.88rem}}
