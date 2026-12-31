@@ -2291,3 +2291,59 @@ body.tp-dashboard-active {
     .tp-flash-dashboard__stats small { font-size: .6rem; }
     .tp-flash-dashboard__stats b { font-size: 1.1rem; }
 }
+
+
+/* Unified TradePilot bot workspace palette: navy surfaces, cool-white type, teal accent. */
+.tp-app {
+    --tp-bg: #0b1422 !important;
+    --tp-panel: #111f31 !important;
+    --tp-panel-2: #172b40 !important;
+    --tp-border: #294056 !important;
+    --tp-text: #edf5ff !important;
+    --tp-muted: #9ab0c4 !important;
+    --tp-violet: #73ddc3 !important;
+}
+.tp-detail { color: #edf5ff; }
+.tp-detail__topline, .tp-flash-settings, .tp-live-market, .tp-analysis-orbit,
+.tp-ai-visualizer, .tp-intelligence-lab {
+    border-color: rgba(115, 221, 195, .2);
+}
+.tp-flash-settings {
+    border: 1px solid rgba(115, 221, 195, .18);
+    border-radius: 1.35rem;
+    background: linear-gradient(150deg, #111f31, #0d1929 76%, #14283a);
+    color: #edf5ff;
+    box-shadow: 0 1.1rem 2.7rem rgba(2, 8, 20, .16);
+}
+.tp-flash-settings h2, .tp-flash-settings__label { color: #edf5ff; }
+.tp-flash-settings__intro, .tp-flash-settings__hint { color: #9ab0c4; }
+.tp-flash-settings input, .tp-flash-settings select {
+    border-color: #34536a;
+    background: #0b1726;
+    color: #f4fbff;
+}
+.tp-flash-settings input:focus, .tp-flash-settings select:focus {
+    border-color: #73ddc3;
+    box-shadow: 0 0 0 3px rgba(115, 221, 195, .14);
+}
+.tp-flash-settings__scan-note {
+    border-color: rgba(115, 221, 195, .2);
+    background: rgba(115, 221, 195, .07);
+    color: #dcecf4;
+}
+.tp-flash-settings__scan-note b { color: #73ddc3; }
+.tp-detail__topline { color: #edf5ff; }
+.tp-detail__quote { border-color: rgba(115, 221, 195, .2); background: #111f31; color: #edf5ff; }
+.tp-detail__quote b { color: #73ddc3; }
+.tp-sticky-actions {
+    border-color: rgba(115, 221, 195, .2);
+    background: rgba(11, 20, 34, .94);
+    backdrop-filter: blur(18px);
+}
+.tp-sticky-actions__save { border-color: #34536a; background: #172b40; color: #dcecf4; }
+.tp-sticky-actions__start { background: linear-gradient(110deg, #73ddc3, #38b99d); color: #08251f; }
+.tp-theme-cycle { border-color: rgba(115, 221, 195, .25); background: #111f31; color: #dcecf4; }
+.tp-theme-cycle small { color: #73ddc3; }
+@media (prefers-reduced-motion: reduce) {
+    .tp-sticky-actions__start { transition: none; }
+}

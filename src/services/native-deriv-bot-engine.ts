@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
-import { analyzeMarketSnapshot, isDigitOverWinningDigit, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
+import { analyzeMarketSnapshot, isDigitOverWinningDigit } from '@/services/market-analysis-engines';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
@@ -180,7 +180,7 @@ export class NativeDerivBotEngine {
         let wins = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
-        // Over 2 is strictly a Digit Over 2 contract: eligible entry digits are 3–9; never switch to Under 7.
+        // Over 2 remains a Digit Over 2 contract. The requested live entry trigger is digit 1 or 2; settlement above barrier 2 is still required to win.
         let analysisAttempts = 0;
         const maximumAnalysisAttempts = Math.max(1, Math.min(40, Math.floor(config.maxScanCycles ?? 20)));
         let latestDigit = -1;
@@ -251,7 +251,7 @@ export class NativeDerivBotEngine {
                 publish('analyzing', config.botId === 'digit-matches'
                     ? `DIGIT MATCHES · One bounded ${scanMaxTicks}-tick selection pass across 13 markets; a fresh target is sent to Deriv for a one-tick proposal.`
                     : config.botId === 'over-two'
-                        ? `DIGIT OVER 2 · Entry digit must be 3–9; Deriv wins only when the settled digit is strictly above barrier 2. One bounded pass across 13 markets.`
+                        ? `DIGIT OVER 2 · Entry trigger is live digit 1 or 2 after all market checks; Deriv wins only when the settled digit is strictly above barrier 2. One bounded pass across 13 markets.`
                         : `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
                 let timeoutHandle: number | undefined;
                 const scanPromise = Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol })).catch(() => null)));
@@ -266,7 +266,7 @@ export class NativeDerivBotEngine {
                 const eligible = snapshots.filter(snapshot => {
                     const candidate = snapshot.analysis;
                     if (candidate.decision !== 'ready' || !snapshot.validation.accepted || !sniperTimingAnalysisEngine(snapshot.validation, Math.floor(Date.now() / 1000)).ready || !sniperTargetAnalysisEngine(snapshot.validation).ready) return false;
-                    if (config.botId === 'over-two') return isOverTwoEntryDigit(candidate.latestDigit);
+                    if (config.botId === 'over-two') return candidate.latestDigit === 1 || candidate.latestDigit === 2;
                     if (config.botId === 'over-three') return candidate.latestDigit >= 4 && candidate.latestDigit <= 9;
                     if (config.botId === 'under-seven') return candidate.latestDigit >= 0 && candidate.latestDigit <= 6;
                     if (config.botId === 'digit-matches') return Array.isArray(snapshot.validation.digitCandidates) && snapshot.validation.digitCandidates.length > 0;
@@ -314,19 +314,15 @@ export class NativeDerivBotEngine {
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                if (config.botId !== 'digit-matches') publish('countdown', `STRONG SIGNAL DETECTED · ${activeSymbol} · validating for execution.`);
-                for (let remaining = config.botId === 'digit-matches' || config.botId === 'rise-fall-auto' ? 0 : 5; remaining > 0; remaining -= 1) {
-                    if (this.stopped) break;
-                    publish('countdown', `SIGNAL VALIDATED · EXECUTING IN ${remaining}s · ${activeSymbol} · digit ${latestDigit}.`);
-                    await new Promise(resolve => window.setTimeout(resolve, 1000));
-                }
+                if (config.botId !== 'digit-matches') publish('countdown', `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
                 const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.analysis.marketDirection === marketDirection && ['up', 'down'].includes(fresh.analysis.marketDirection));
                 if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.analysis.marketDirection === 'up' ? 'CALL' : 'PUT';
-                const freshDigitMatches = contractType === 'DIGITOVER' ? isDigitOverWinningDigit(freshDigit, Number(barrier ?? 2))
+                const freshDigitMatches = config.botId === 'over-two' ? (freshDigit === 1 || freshDigit === 2)
+                    : contractType === 'DIGITOVER' ? isDigitOverWinningDigit(freshDigit, Number(barrier ?? 2))
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
                     : contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
                     : contractType === 'DIGITODD' ? freshDigit >= 0 && freshDigit % 2 === 1
