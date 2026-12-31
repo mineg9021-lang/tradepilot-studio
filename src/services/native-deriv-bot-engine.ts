@@ -201,7 +201,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, targetDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation, intelligence: activeIntelligenceReport ? { sampleSize: activeIntelligenceReport.sampleSize, targetShare: activeIntelligenceReport.targetShare, recentTargetShare: activeIntelligenceReport.recentTargetShare, rankScore: activeIntelligenceReport.rankScore, confidenceScore: activeIntelligenceReport.selectionConfidence?.score ?? 0, confidenceLabel: activeIntelligenceReport.selectionConfidence?.label ?? 'INSUFFICIENT', candidateRanking: activeIntelligenceReport.candidateRanking ?? [], patternComparison: activeIntelligenceReport.patternComparison } : undefined });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, targetDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation, intelligence: activeIntelligenceReport ? { sampleSize: activeIntelligenceReport.sampleSize, targetShare: activeIntelligenceReport.targetShare, recentTargetShare: activeIntelligenceReport.recentTargetShare, rankScore: activeIntelligenceReport.rankScore, confidenceScore: activeIntelligenceReport.selectionConfidence?.score ?? 0, confidenceLabel: activeIntelligenceReport.selectionConfidence?.label ?? 'INSUFFICIENT', candidateRanking: activeIntelligenceReport.candidateRanking ?? [], digitDistribution: activeIntelligenceReport.digitDistribution ?? [], patternComparison: activeIntelligenceReport.patternComparison } : undefined });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -349,7 +349,7 @@ export class NativeDerivBotEngine {
                 latestDigit = freshDigit;
                 if (config.botId === 'digit-matches') targetDigit = barrier = freshMatchDigit;
                 lastProcessedSignalKey = freshSignalKey;
-                selectedMarketActive = false;
+                selectedMarketActive = true;
                 if (stake > maximumStake || stake > Number(config.maxStake ?? 1000) || sessionProfit <= -config.stopLoss || consecutiveLosses >= config.maxConsecutiveLosses) {
                     publish('stopped', 'RISK LIMIT REACHED · Stake or session risk check failed. No purchase request was sent.');
                     break;
