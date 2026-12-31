@@ -210,6 +210,32 @@ const LiveMarket = observer(({ symbol, range, onDigit }: { symbol: string; range
 
 
 
+const playGalaxyCompletionSound = () => {
+    try {
+        const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioContextConstructor) return;
+        const context = new AudioContextConstructor();
+        const start = context.currentTime + 0.04;
+        // A short, original, ascending celestial chime with a soft shimmer.
+        [392, 523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            const at = start + index * 0.105;
+            oscillator.type = index % 2 ? 'sine' : 'triangle';
+            oscillator.frequency.setValueAtTime(frequency, at);
+            oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.012, at + 0.42);
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(0.075 / (1 + index * 0.16), at + 0.035);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.78);
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start(at);
+            oscillator.stop(at + 0.82);
+        });
+        window.setTimeout(() => { void context.close().catch(() => undefined); }, 1800);
+    } catch { /* Completion sound is an enhancement; loading continues if audio is unavailable. */ }
+};
+
 const DashboardComponent = observer((props: Props) => {
     void props;
     const { client } = useStore();
@@ -244,6 +270,7 @@ const DashboardComponent = observer((props: Props) => {
                     window.sessionStorage.setItem('tradepilot.platformBoot.v1', 'complete');
                     window.sessionStorage.removeItem('tradepilot.platformBoot.startedAt');
                 } catch { /* Session persistence is optional. */ }
+                playGalaxyCompletionSound();
                 setPlatformBoot(false);
             }
         }, 100);
@@ -256,6 +283,7 @@ const DashboardComponent = observer((props: Props) => {
             setBotBootProgress(progress);
             if (progress >= 100) {
                 window.clearInterval(timer);
+                playGalaxyCompletionSound();
                 setNativeUpdate(null);
                 setTradeHistory([]);
                 setFloatingResult(null);
@@ -519,14 +547,15 @@ const DashboardComponent = observer((props: Props) => {
                 <div className='tp-platform-boot__visual' aria-hidden='true'>
                     <div className='tp-platform-boot__orbit tp-platform-boot__orbit--clockwise'><i /><i /><i /><i /></div>
                     <div className='tp-platform-boot__orbit tp-platform-boot__orbit--anticlockwise'><i /><i /><i /></div>
-                    <div className='tp-platform-boot__earth'>🌎</div>
-                    <div className='tp-platform-boot__transfer'>⋯⋯⋯<b>DATA LINK</b>⋯⋯⋯</div>
                     <div className='tp-platform-boot__computer'>💻</div>
+                    <div className='tp-platform-boot__transfer'>⋯⋯⋯<b>TRADEPILOT → DERIV</b>⋯⋯⋯</div>
+                    <div className='tp-platform-boot__bubble-stream' aria-hidden='true'>{Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--bubble-delay': `${index * 0.23}s`, '--bubble-y': `${(index % 4) * 18 - 27}px` } as React.CSSProperties} />)}</div>
+                    <div className='tp-platform-boot__earth'>🌎</div>
                 </div>
                 <span className='tp-platform-boot__eyebrow'>SECURE PLATFORM INITIALISATION</span>
                 <h1>Connecting market intelligence</h1>
                 <p className='tp-platform-boot__lead'>Preparing the TradePilot workspace and its Deriv data connection.</p>
-                <div className='tp-platform-boot__route'><span>🌎 DERIV</span><i>→</i><span>💻 TRADEPILOT</span></div>
+                <div className='tp-platform-boot__route'><span>💻 TRADEPILOT STUDIO</span><i>→</i><span>🌎 DERIV</span></div>
                 <div className='tp-platform-boot__progress'><span style={{ width: `${platformBootProgress}%` }} /></div>
                 <div className='tp-platform-boot__meter'><b>{Math.floor(platformBootProgress)}%</b><span>{Math.max(0, 60 - Math.floor(platformBootProgress * 0.6))}s · platform startup</span></div>
                 <div className='tp-platform-boot__steps'>
@@ -543,7 +572,7 @@ const DashboardComponent = observer((props: Props) => {
                 <span className='tp-bot-boot__eyebrow'>WORKSPACE INITIALISATION</span>
                 <h2>{botBoot.name}</h2>
                 <p>Preparing strategy modules, selected market and Deriv data channel.</p>
-                <div className='tp-bot-boot__route'><span>🌎 DERIV</span><i>↔</i><span>💻 {botBoot.name.toUpperCase()}</span></div>
+                <div className='tp-bot-boot__route'><span>💻 TRADEPILOT · {botBoot.name.toUpperCase()}</span><i>→</i><span>🌎 DERIV</span></div>
                 <div className='tp-platform-boot__progress'><span style={{ width: `${botBootProgress}%` }} /></div>
                 <b className='tp-bot-boot__percent'>{Math.floor(botBootProgress)}%</b>
                 <small>Verifying workspace readiness before opening dashboard…</small>

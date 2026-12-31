@@ -2181,3 +2181,14 @@ body.tp-dashboard-active {
 @keyframes tpBootPulse{50%{opacity:.35;transform:scale(.75)}}
 @media(max-width:520px){.tp-platform-boot{padding:2rem 1.5rem}.tp-platform-boot__visual{height:16rem}.tp-platform-boot__earth,.tp-platform-boot__computer{width:5.8rem;height:5.8rem;font-size:3rem}.tp-platform-boot__steps{grid-template-columns:1fr}.tp-platform-boot h1{font-size:2.4rem}.tp-platform-boot__brand b{font-size:1.5rem}}
 @media(prefers-reduced-motion:reduce){.tp-platform-boot__orbit,.tp-bot-boot__rings i,.tp-platform-boot__steps span.is-active i{animation:none}}
+
+
+/* TradePilot-to-Deriv transfer stream and galaxy completion burst. */
+.tp-platform-boot__visual{flex-direction:row-reverse}
+.tp-platform-boot__transfer{font-size:1rem;letter-spacing:.08em;text-shadow:0 0 1.1rem #a98bff}
+.tp-platform-boot__bubble-stream{position:absolute;z-index:3;left:19%;right:19%;top:50%;height:1px;pointer-events:none}
+.tp-platform-boot__bubble-stream i{position:absolute;left:0;top:var(--bubble-y);width:.48rem;height:.48rem;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff 0 12%,#80f3e4 30%,#9d7aff 72%);box-shadow:0 0 .75rem #8bfff0,0 0 1.4rem #a27aff;opacity:0;animation:tpGalaxyBubble 2.2s ease-in-out infinite;animation-delay:var(--bubble-delay)}
+.tp-platform-boot__bubble-stream i:nth-child(3n){width:.72rem;height:.72rem}
+.tp-platform-boot__bubble-stream i:nth-child(4n){background:radial-gradient(circle at 30% 25%,#fff 0 12%,#ffe3a0 35%,#b77cff 75%)}
+@keyframes tpGalaxyBubble{0%{opacity:0;transform:translateX(0) scale(.25)}12%{opacity:1}72%{opacity:1;transform:translateX( min(24rem, 42vw)) scale(1.15)}88%,100%{opacity:0;transform:translateX(min(27rem,47vw)) scale(0);filter:blur(2px)}}
+@media(prefers-reduced-motion:reduce){.tp-platform-boot__bubble-stream i{animation:none;opacity:.55}}
