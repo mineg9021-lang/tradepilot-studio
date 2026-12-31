@@ -209,7 +209,8 @@ export const validateDigitSignal = (
     barrier = contract === 'DIGITUNDER' ? 7 : 2,
     latestEpoch: number | null = null,
     nowEpoch = Math.floor(Date.now() / 1000),
-    maxTicks = 80
+    maxTicks = 80,
+    entryDigits?: number[]
 ): IntelligenceReport => {
     const quotes = digitFetchingEngine(quotesInput, maxTicks);
     const digits = digitRecognitionEngine(digitProcessingEngine(quotes, pipSize));
@@ -234,7 +235,9 @@ export const validateDigitSignal = (
     const recentTargetShare = recent.length ? recentTargetCount / recent.length : 0;
     const stale = latestEpoch === null || !Number.isFinite(latestEpoch) || nowEpoch - latestEpoch > 15 || latestEpoch > nowEpoch + 2;
     const complete = digits.length === maxTicks;
-    const latestMatches = latestDigit >= 0 && targetMatches(latestDigit, contract, barrier);
+    // Entry eligibility is separate from contract settlement: Over 2 may trigger on 1 or 2,
+    // while the purchased DIGITOVER contract still wins only when its expiry digit is > 2.
+    const latestMatches = latestDigit >= 0 && (entryDigits ? entryDigits.includes(latestDigit) : targetMatches(latestDigit, contract, barrier));
     const consistent = recent.length === 12 && recentTargetShare >= 0.5;
     const diverse = patterns.unique >= 5;
     const noExcessiveRepeat = patterns.run <= 2;
@@ -248,7 +251,7 @@ export const validateDigitSignal = (
     const accepted = quality.accepted;
     const reason = !complete ? `Incomplete live sample: ${digits.length}/${maxTicks} ticks.`
         : stale ? 'Rejected stale or undated market data.'
-        : !latestMatches ? `Latest digit ${latestDigit} does not satisfy the selected contract.`
+        : !latestMatches ? `Latest digit ${latestDigit} does not satisfy the configured entry trigger.`
         : !consistent ? 'Recent ticks do not agree with the historical target distribution.'
         : !diverse ? 'Recent digit diversity is too low.'
         : !noExcessiveRepeat ? 'Repeated-digit run is too long.'

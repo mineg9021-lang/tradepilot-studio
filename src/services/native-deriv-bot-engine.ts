@@ -100,7 +100,8 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: stri
     const times = response?.history?.times;
     const latestEpochValue = Array.isArray(times) ? Number(times[times.length - 1]) : NaN;
     const latestEpoch = Number.isFinite(latestEpochValue) ? latestEpochValue : null;
-    const validation: IntelligenceReport = validateDigitSignal(prices, pipSize, config.contractType, config.barrier, latestEpoch, Math.floor(Date.now() / 1000), maxTicks);
+    const entryDigits = config.botId === 'over-two' ? [1, 2] : undefined;
+    const validation: IntelligenceReport = validateDigitSignal(prices, pipSize, config.contractType, config.barrier, latestEpoch, Math.floor(Date.now() / 1000), maxTicks, entryDigits);
     let directionalEntry;
     if (config.botId === 'rise-fall-auto') {
         const candleResponse = await api.send({ ticks_history: symbol, count: 3, end: 'latest', style: 'candles', granularity: 60 });
