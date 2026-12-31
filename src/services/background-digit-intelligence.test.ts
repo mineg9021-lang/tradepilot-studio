@@ -1,4 +1,4 @@
-import { validateDigitSignal, digitFetchingEngine, digitProcessingEngine, digitPickerAlgorithmEngine, digitSelectionEngine, marketStrengthAnalysisEngine, signalValidationEngine, marketRankingEngine, executionReadinessEngine, dynamicDigitSelectionEngine, illustrativeDigitSequenceEngine, repetitionPatternEngine, backtestingEngine, forwardTestingEngine, randomBaselineComparator, payoutExpectedValueCalculator, lossProtectionEngine, duplicateTradePreventionEngine, tradeValidationEngine, executionConfirmationEngine, independentResultVerificationEngine } from './background-digit-intelligence';
+import { validateDigitSignal, digitFetchingEngine, digitProcessingEngine, digitPickerAlgorithmEngine, digitSelectionEngine, marketStrengthAnalysisEngine, signalValidationEngine, marketRankingEngine, executionReadinessEngine, dynamicDigitSelectionEngine, illustrativeDigitSequenceEngine, repetitionPatternEngine, backtestingEngine, forwardTestingEngine, randomBaselineComparator, payoutExpectedValueCalculator, lossProtectionEngine, duplicateTradePreventionEngine, tradeValidationEngine, executionConfirmationEngine, independentResultVerificationEngine, candidateDigitRankingEngine, digitRotationController, patternComparisonEngine, selectionConfidenceEvaluator, signalQualityFilter } from './background-digit-intelligence';
 
 describe('background digit intelligence pipeline', () => {
     const quotes = Array.from({ length: 80 }, (_, index) => 100 + Number((index % 10).toFixed(2)) / 100);
@@ -37,6 +37,17 @@ describe('background digit intelligence pipeline', () => {
         expect(ranked.every(candidate => candidate.digit >= 3 && candidate.digit <= 9)).toBe(true);
         expect(sequence).toEqual(ranked.map(candidate => candidate.digit));
         expect(new Set(sequence).size).toBe(sequence.length);
+    });
+    it('runs layered candidate ranking, rotation, pattern comparison, confidence and quality filtering', () => {
+        const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 4, 5, 6, 7, 8, 9, 3, 4, 5, 6, 7, 8, 9, 3];
+        const ranked = candidateDigitRankingEngine(digits, [3, 4, 5, 6, 7, 8, 9]);
+        expect(ranked).toHaveLength(7);
+        expect(digitRotationController(ranked, ranked[0].digit).some(item => item.digit !== ranked[0].digit)).toBe(true);
+        expect(patternComparisonEngine(digits).unique).toBeGreaterThan(0);
+        const confidence = selectionConfidenceEvaluator({ sampleSize: 80, targetShare: 0.7, recentTargetShare: 0.7, uniqueRecentDigits: 7, repetitionRun: 1, accepted: true, rankScore: 80 });
+        expect(confidence.isProbability).toBe(false);
+        expect(signalQualityFilter({ accepted: true, sampleSize: 80, latestDigit: 7, selectionConfidence: 70, repetitionRun: 1, patternConflict: false }).accepted).toBe(true);
+        expect(signalQualityFilter({ accepted: true, sampleSize: 20, latestDigit: 7, selectionConfidence: 90, repetitionRun: 1, patternConflict: false }).accepted).toBe(false);
     });
     it('detects repeated runs, repeated pairs, alternation and short repeating cycles', () => {
         const patterns = repetitionPatternEngine([1, 2, 1, 2, 1, 2, 4, 4, 4]);

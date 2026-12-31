@@ -22,6 +22,10 @@ export type IntelligenceReport = {
     backtest?: { observations: number; hits: number; hitRate: number };
     forwardTest?: { observations: number; matched: number; matchRate: number };
     randomBaseline?: { baselineRate: number; observedRate: number; lift: number };
+    candidateRanking?: { digit: number; count: number; recentCount: number; recency: number; score: number }[];
+    digitDistribution?: { digit: number; count: number }[];
+    selectionConfidence?: { score: number; label: 'INSUFFICIENT' | 'LOW' | 'MODERATE' | 'STRONG'; isProbability: false };
+    patternComparison?: { alternating: boolean; cycleLength: number; repeatedPairs: number; unique: number; changedFromPreviousWindow: number };
 };
 
 export const digitFetchingEngine = (quotes: number[], maxTicks = 80) =>
@@ -83,6 +87,66 @@ export const dynamicDigitSelectionEngine = (
     }).sort((a, b) => b.score - a.score || b.recentCount - a.recentCount || a.digit - b.digit);
     return candidates.slice(0, Math.max(1, Math.min(10, Math.floor(sequenceLength))));
 };
+
+/** Explicit candidate-ranking layer; scores are descriptive, not future-digit probabilities. */
+export const candidateDigitRankingEngine = (digits: number[], eligibleDigits: number[]) =>
+    dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length);
+
+/** Stable rotation of a ranked candidate list for UI/workflow fairness; never overrides contract eligibility. */
+export const digitRotationController = (ranked: { digit: number; score: number }[], previousDigit?: number) => {
+    const ordered = [...ranked];
+    if (ordered.length < 2 || previousDigit === undefined) return ordered;
+    const nextIndex = ordered.findIndex(item => item.digit !== previousDigit);
+    return nextIndex > 0 ? [...ordered.slice(nextIndex), ...ordered.slice(0, nextIndex)] : ordered;
+};
+
+/** Compare the latest pattern window with the preceding window without forecasting the next tick. */
+export const patternComparisonEngine = (digitsInput: number[]) => {
+    const digits = digitRecognitionEngine(digitsInput).slice(-24);
+    const recent = digits.slice(-12);
+    const previous = digits.slice(-24, -12);
+    const currentPattern = repetitionPatternEngine(recent);
+    const previousPattern = repetitionPatternEngine(previous);
+    const changedFromPreviousWindow = previous.length
+        ? Math.abs(currentPattern.repeatedPairs - previousPattern.repeatedPairs) +
+          Math.abs(currentPattern.unique - previousPattern.unique) +
+          Math.abs(currentPattern.longestRun - previousPattern.longestRun)
+        : 0;
+    return { alternating: currentPattern.alternating, cycleLength: currentPattern.cycleLength,
+        repeatedPairs: currentPattern.repeatedPairs, unique: currentPattern.unique, changedFromPreviousWindow };
+};
+
+/** A transparent descriptive quality index. It is explicitly not a probability or forecast. */
+export const selectionConfidenceEvaluator = (input: {
+    sampleSize: number; targetShare: number; recentTargetShare: number; uniqueRecentDigits: number;
+    repetitionRun: number; accepted: boolean; rankScore: number;
+}) => {
+    const coverage = Math.min(1, Math.max(0, input.sampleSize) / 80);
+    const agreement = Math.min(1, Math.max(0, (input.targetShare + input.recentTargetShare) / 2));
+    const diversity = Math.min(1, Math.max(0, input.uniqueRecentDigits) / 10);
+    const repetitionPenalty = Math.min(1, Math.max(0, input.repetitionRun - 1) / 5);
+    const score = Math.round(Math.max(0, Math.min(100, (coverage * 30 + agreement * 35 + diversity * 20 +
+        Math.min(1, Math.max(0, input.rankScore) / 100) * 15) * (1 - repetitionPenalty))));
+    const label = !input.accepted || input.sampleSize < 30 ? 'INSUFFICIENT' as const
+        : score >= 75 ? 'STRONG' as const : score >= 55 ? 'MODERATE' as const : 'LOW' as const;
+    return { score, label, isProbability: false as const };
+};
+
+/** Final execution filter: only accepted evidence can reach proposal/purchase validation. */
+export const signalQualityFilter = (input: {
+    accepted: boolean; sampleSize: number; latestDigit: number; selectionConfidence: number;
+    repetitionRun: number; patternConflict: boolean;
+}) => ({
+    accepted: input.accepted && input.sampleSize >= 30 && input.latestDigit >= 0 &&
+        input.selectionConfidence >= 55 && input.repetitionRun <= 2 && !input.patternConflict,
+    reason: !input.accepted ? 'Base evidence validation failed.'
+        : input.sampleSize < 30 ? 'Insufficient sample coverage.'
+        : input.latestDigit < 0 ? 'No recognised final digit.'
+        : input.selectionConfidence < 55 ? 'Selection quality is below the execution threshold.'
+        : input.repetitionRun > 2 ? 'Excessive repeated-digit run.'
+        : input.patternConflict ? 'Conflicting repetition pattern.'
+        : 'Signal quality passed.',
+});
 
 /** Human-readable ordered illustration of the current rolling digit ranking. */
 export const illustrativeDigitSequenceEngine = (
@@ -159,7 +223,9 @@ export const validateDigitSignal = (
         : contract === 'DIGITEVEN' ? [0, 2, 4, 6, 8]
         : contract === 'DIGITODD' ? [1, 3, 5, 7, 9]
         : Array.from({ length: 10 }, (_, digit) => digit);
-    const selectedDigits = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length).map(candidate => candidate.digit);
+    const candidateRanking = candidateDigitRankingEngine(digits, eligibleDigits);
+    const rotatedCandidates = digitRotationController(candidateRanking, latestDigit);
+    const selectedDigits = rotatedCandidates.map(candidate => candidate.digit);
     const illustrativeSequence = illustrativeDigitSequenceEngine(digits, eligibleDigits, Math.min(7, eligibleDigits.length));
     const targetCount = digits.filter(digit => targetMatches(digit, contract, barrier)).length;
     const recent = digits.slice(-12);
@@ -175,7 +241,11 @@ export const validateDigitSignal = (
     const noConflictingPattern = !detected.alternating;
     const marketStrength = marketStrengthAnalysisEngine(targetShare, recentTargetShare, patterns.unique, patterns.run);
     const validation = signalValidationEngine({ complete, fresh: !stale, latestMatches, consistent, diverse, noExcessiveRepeat, noConflictingPattern });
-    const accepted = validation.accepted && marketStrength.strong && digitSelectionEngine(digits, contract, barrier) !== null;
+    const baseAccepted = validation.accepted && marketStrength.strong && digitSelectionEngine(digits, contract, barrier) !== null;
+    const confidence = selectionConfidenceEvaluator({ sampleSize: digits.length, targetShare, recentTargetShare, uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run, accepted: baseAccepted, rankScore: marketStrength.score });
+    const patternComparison = patternComparisonEngine(digits);
+    const quality = signalQualityFilter({ accepted: baseAccepted, sampleSize: digits.length, latestDigit, selectionConfidence: confidence.score, repetitionRun: patterns.run, patternConflict: patternComparison.alternating });
+    const accepted = quality.accepted;
     const reason = !complete ? `Incomplete live sample: ${digits.length}/${maxTicks} ticks.`
         : stale ? 'Rejected stale or undated market data.'
         : !latestMatches ? `Latest digit ${latestDigit} does not satisfy the selected contract.`
@@ -183,6 +253,7 @@ export const validateDigitSignal = (
         : !diverse ? 'Recent digit diversity is too low.'
         : !noExcessiveRepeat ? 'Repeated-digit run is too long.'
         : !noConflictingPattern ? 'Conflicting alternating pattern detected.'
+        : !quality.accepted ? quality.reason
         : 'All configured data-quality and signal-agreement gates passed.';
     const dynamicRank = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length)[0]?.score ?? 0;
     const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 + dynamicRank * 0.1 : 0;
@@ -196,7 +267,7 @@ export const validateDigitSignal = (
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
         marketDirection: processed.direction, rankScore, digitCandidates: selectedDigits,
         selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
-        backtest, forwardTest, randomBaseline,
+        backtest, forwardTest, randomBaseline, candidateRanking, digitDistribution: picked, selectionConfidence: confidence, patternComparison,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
     };
 };
