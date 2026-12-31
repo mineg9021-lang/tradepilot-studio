@@ -47,11 +47,11 @@ const BOTS: BotProfile[] = [
     },
     {
         id: 'rise-fall', name: 'Rise / Fall Auto', symbol: 'R_100', category: 'Rise/Fall', contract: 'Call / Put', duration: '1 tick',
-        entry: 'Choose Rise (Call) or Fall (Put); the loaded XML submits only that selected one-tick contract.',
-        purchase: 'XML purchase stack submits only the selected CALL or PUT one-tick contract.',
+        entry: 'Analyze completed candlestick patterns. Fall waits for a bearish setup and 2–3 upward pullback ticks; Rise waits for a bullish setup and 2–3 downward pullback ticks.',
+        purchase: 'Recheck the completed candle pattern and fresh counter-trend tick pullback before submitting only the selected CALL or PUT contract.',
         sell: 'Use Deriv’s check-sell condition; sell only if Deriv reports an early sale is available, otherwise hold to expiry and use the official settlement result.',
         restart: 'Record settlement, reset stake after a win, apply capped 1.5x progression after a loss, and continue only while fewer than 3 consecutive losses have occurred.',
-        detail: 'This is a fixed-direction Rise/Fall contract template. It does not claim a predictive market edge or guaranteed accuracy.',
+        detail: 'The native Rise/Fall engine requires a completed two-candle directional setup and a 2–3 tick counter-trend pullback, then rechecks the live signal before proposing a contract. This is a confirmation rule, not a guarantee of reversal or profit.',
     },
 ];
 
