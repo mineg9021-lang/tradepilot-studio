@@ -542,8 +542,7 @@ const DashboardComponent = observer((props: Props) => {
             {platformBoot && <section className='tp-platform-boot' role='status' aria-live='polite' aria-label='TradePilot platform startup'>
                 <div className='tp-platform-boot__brand'><span>TP</span><div><b>TRADEPILOT</b><small>.STUDIO · INTELLIGENCE WORKSPACE</small></div></div>
                 <div className='tp-platform-boot__visual' aria-hidden='true'>
-                    <div className='tp-platform-boot__orbit tp-platform-boot__orbit--clockwise'><i /><i /><i /><i /></div>
-                    <div className='tp-platform-boot__orbit tp-platform-boot__orbit--anticlockwise'><i /><i /><i /></div>
+                    
                     <div className='tp-platform-boot__earth'>🌎</div>
                     <div className='tp-platform-boot__transfer'>⋯⋯⋯<b>DATA LINK</b>⋯⋯⋯</div>
                     <div className='tp-platform-boot__computer'>💻</div>
@@ -564,7 +563,7 @@ const DashboardComponent = observer((props: Props) => {
                 <small className='tp-platform-boot__disclaimer'>{client?.is_logged_in ? 'Deriv account session detected. Live quotes are requested by each workspace.' : 'Deriv live market data becomes available after you connect your account.'}</small>
             </section>}
             {botBoot && <section className='tp-bot-boot' role='status' aria-live='polite' aria-label={`Preparing ${botBoot.name} workspace`}>
-                <div className='tp-bot-boot__rings'><i /><i /><b>TP</b></div>
+                <div className='tp-bot-boot__data-route' aria-hidden='true'><span>🌎</span><i>··· DATA ···→</i><b>💻</b></div>
                 <span className='tp-bot-boot__eyebrow'>WORKSPACE INITIALISATION</span>
                 <h2>{botBoot.name}</h2>
                 <p>Preparing strategy modules, selected market and Deriv data channel.</p>
@@ -601,8 +600,8 @@ const DashboardComponent = observer((props: Props) => {
                 </>}
             </section>}
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
-                <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
-                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
+                <div className='tp-ai-visualizer__data-route' aria-hidden='true'><span>🌎</span><i>··· DATA ···→</i><b>💻</b></div>
+                <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : ['proposing','buying'].includes(nativeUpdate?.status || '') ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'WAITING FOR WIN / LOSS RESULT' : '🌎 GENERATING DATA FOR 💻 TRADEPILOT'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
             </section>}
             <nav className='tp-design4-sidebar' aria-label='TradePilot navigation'>
                 <div className='tp-design4-sidebar__label'>WORKSPACE</div>
@@ -683,7 +682,7 @@ const DashboardComponent = observer((props: Props) => {
                         <article><i>⚡</i><div><small>TRADES REMAINING</small><b>{Math.max(0, 20 - (nativeUpdate?.trades || 0))} / 20</b></div></article>
                         <article><i>◷</i><div><small>COOLDOWN</small><b>{isBotRunning ? 'ACTIVE' : 'READY'}</b></div></article>
                         <article><i>◎</i><div><small>AI MARKET SCANNER</small><b>13 INDICES</b></div></article>
-                        <article><i>↗</i><div><small>SESSION PROFIT</small><b className={(nativeUpdate?.profit ?? 0) > 0 ? 'is-profit' : (nativeUpdate?.profit ?? 0) < 0 ? 'is-loss' : ''}>{(nativeUpdate?.profit ?? 0).toFixed(2)} {client?.currency || 'USD'}</b></div></article>
+                        
                         <article><i>🏆</i><div><small>WINS</small><b>{nativeUpdate?.wins ?? 0}</b></div></article>
                     </div>
                 </section>
@@ -714,21 +713,26 @@ const DashboardComponent = observer((props: Props) => {
                     {runMessage && <p className='tp-trade-board__message'>{runMessage}</p>}
                     {tradeHistory.length > 0 && <div className='tp-trade-board__table-wrap'>
                         <table className='tp-trade-board__table'>
-                            <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>BUY PRICE AND P/L</th></tr></thead>
+                            <thead><tr><th>TYPE</th><th>ENTRY / EXIT SPOT</th><th>TRADE STATUS</th></tr></thead>
                             <tbody>
-                                {tradeHistory.length ? tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : ''}>
+                                {['proposing','buying','open'].includes(nativeUpdate?.status || '') && <tr className='is-pending'>
+                                    <td><span className='tp-trade-board__type'><b>◉</b><span>{nativeUpdate?.selectedMarket || selectedMarket}</span><strong>{bot.contract.replace('DIGIT','')}</strong></span></td>
+                                    <td><span className='tp-trade-board__spot'>Purchase submitted</span><span className='tp-trade-board__spot'>Awaiting settlement</span></td>
+                                    <td><span className='tp-trade-board__pnl is-pending'>{nativeUpdate?.status === 'open' ? 'WAITING FOR RESULT…' : 'PURCHASING…'}</span></td>
+                                </tr>}
+                                {tradeHistory.map(trade => trade && <tr key={trade.contractId} className={trade.profit > 0 ? 'is-win' : 'is-loss'}>
                                     <td><span className='tp-trade-board__type'><b>◉</b><span>{trade.symbol}</span><strong>{trade.contractType.replace('DIGIT','')}</strong></span></td>
                                     <td><span className='tp-trade-board__spot'><i className='is-entry' />{Number.isFinite(Number(trade.entrySpot)) ? Number(trade.entrySpot).toFixed(2) : '—'}</span><span className='tp-trade-board__spot'><i />{Number.isFinite(Number(trade.exitSpot)) ? Number(trade.exitSpot).toFixed(2) : '—'}</span></td>
-                                    <td><span className='tp-trade-board__money'>{trade.buyPrice.toFixed(2)} {client?.currency || 'USD'}</span><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : trade.profit < 0 ? 'is-loss' : '')}>{trade.profit > 0 ? '+' : ''}{trade.profit.toFixed(2)} {client?.currency || 'USD'}</span></td>
-                                </tr>) : null}
+                                    <td><span className={'tp-trade-board__pnl ' + (trade.profit > 0 ? 'is-win' : 'is-loss')}>{trade.profit > 0 ? 'WIN 🏆' : 'LOSS'}</span></td>
+                                </tr>)}
                             </tbody>
                         </table>
                     </div>}
                     {tradeHistory.length > 0 && <div className='tp-trade-board__footer'><span>{tradeHistory.length} SETTLED {tradeHistory.length === 1 ? 'TRADE' : 'TRADES'} · MOST RECENT FIRST</span><span>RESULTS VERIFIED FROM DERIV</span></div>}
                 </section>
                 {floatingResult && <div key={floatingResult.contractId} className={'tp-result-float ' + (floatingResult.profit > 0 ? 'is-win' : floatingResult.profit < 0 ? 'is-loss' : '')} role='status'>
-                    <strong>{floatingResult.profit > 0 ? '🏆 WIN' : floatingResult.profit < 0 ? 'LOSS' : 'SETTLED'}</strong>
-                    <span>{floatingResult.profit > 0 ? '+' : ''}{floatingResult.profit.toFixed(2)} {client?.currency || 'USD'}</span>
+                    <strong>{floatingResult.profit > 0 ? '🏆 WIN' : 'LOSS'}</strong>
+                    <span>DERIV CONTRACT SETTLED</span>
                 </div>}
                 <div className='tp-sticky-actions' role='group' aria-label='Bot settings and execution controls'>
                     <button type='button' className='tp-sticky-actions__save' onClick={saveBotSettings}>SAVE SETTINGS</button>
@@ -750,12 +754,11 @@ const DashboardComponent = observer((props: Props) => {
                         <div className='tp-target-modal__celebrate'>CONGRATULATIONS 🎊</div>
                         <h2 id='tp-target-modal-title'>TARGET PROFIT REACHED</h2>
                     </div>
-                    <div className='tp-target-modal__profit'><span>↗</span> +{nativeUpdate?.profit.toFixed(2) ?? '0.00'} <small>{client?.currency || 'USD'}</small></div>
-                    <p className='tp-target-modal__take-profit'>TAKE YOUR PROFIT.</p>
+                    <p className='tp-target-modal__take-profit'>SESSION TARGET REACHED.</p>
                     <p id='tp-target-modal-message' className='tp-target-modal__warning'>🛡 DON'T OVERTRADE.</p>
                     <div className='tp-target-modal__summary'>
                         <span><i>✓</i><small>Settled trades</small><b>{nativeUpdate?.trades ?? 0}</b></span>
-                        <span><i>▥</i><small>Session profit</small><b>+{nativeUpdate?.profit.toFixed(2) ?? '0.00'} {client?.currency || 'USD'}</b></span>
+                        <span><i>🏆</i><small>Wins / settled trades</small><b>{nativeUpdate?.wins ?? 0} / {nativeUpdate?.trades ?? 0}</b></span>
                         <span><i>◷</i><small>Bot status</small><b>Stopped</b></span>
                     </div>
                     <button type='button' className='tp-target-modal__ok' autoFocus onClick={() => setShowTargetProfitModal(false)}><span>✓</span> OK · CLOSE</button>
