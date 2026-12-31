@@ -2204,3 +2204,10 @@ body.tp-dashboard-active {
 .tp-trade-board__table tr.is-pending .tp-trade-board__pnl{color:#e7c87d}
 @media(max-width:760px){.tp-intelligence-lab__layers{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-intelligence-lab__ranking{align-items:flex-start;flex-direction:column}}
 @media(max-width:460px){.tp-intelligence-lab{padding:1rem}.tp-intelligence-lab__layers{grid-template-columns:1fr}.tp-intelligence-lab__layers span{min-height:0}.tp-ai-visualizer__transfer{min-width:0;font-size:1.5rem}.tp-ai-visualizer__transfer i{font-size:.6rem}}
+
+.tp-intelligence-lab__distribution{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;margin-top:.45rem}
+.tp-intelligence-lab__distribution i{display:flex;align-items:center;justify-content:space-between;gap:.25rem;padding:.25rem .35rem;border:1px solid rgba(145,129,190,.18);border-radius:.35rem;background:rgba(255,255,255,.035);font-style:normal}
+.tp-intelligence-lab__distribution i b{color:#e6d9ff;font-size:.68rem}.tp-intelligence-lab__distribution i small{color:#73dccc;font-size:.66rem}
+.tp-intelligence-lab__rank-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin-top:.7rem}
+.tp-intelligence-lab__rank-list span{display:flex;flex-direction:column;gap:.15rem;padding:.5rem .65rem;border:1px solid rgba(160,139,224,.16);border-radius:.55rem;background:rgba(255,255,255,.025)}
+.tp-intelligence-lab__rank-list b{color:#e9d9ff;font-size:.72rem}.tp-intelligence-lab__rank-list small{color:#a9a1bd;font-size:.65rem}
