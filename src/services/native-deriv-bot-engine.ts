@@ -126,6 +126,7 @@ const waitForDirectionalPullback = async (
     let baseline: number | null = null;
     let previous: number | null = null;
     let firstPullbackQuote: number | null = null;
+    let firstPullbackStartQuote: number | null = null;
     let consecutivePullbackTicks = 0;
     let pendingQuotes: number[] = [];
     let timer: number | undefined;
@@ -142,15 +143,19 @@ const waitForDirectionalPullback = async (
         if (quote === previous) return;
         const counterTrend = direction === 'down' ? quote > previous : quote < previous;
         if (counterTrend) {
-            if (consecutivePullbackTicks === 0) firstPullbackQuote = quote;
+            if (consecutivePullbackTicks === 0) {
+                firstPullbackStartQuote = previous;
+                firstPullbackQuote = quote;
+            }
             consecutivePullbackTicks += 1;
         } else {
             consecutivePullbackTicks = 0;
             firstPullbackQuote = null;
+            firstPullbackStartQuote = null;
         }
         previous = quote;
-        if (consecutivePullbackTicks >= 2 && firstPullbackQuote !== null) {
-            finish([baseline ?? previous, firstPullbackQuote, quote]);
+        if (consecutivePullbackTicks >= 2 && firstPullbackQuote !== null && firstPullbackStartQuote !== null) {
+            finish([firstPullbackStartQuote, firstPullbackQuote, quote]);
         }
     };
     messageSubscription = api.onMessage().subscribe(message => {
