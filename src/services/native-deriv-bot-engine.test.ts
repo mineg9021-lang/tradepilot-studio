@@ -3,7 +3,7 @@ jest.mock('@/external/bot-skeleton/services/api/api-base', () => ({
 }));
 
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
-import { NativeDerivBotEngine, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
+import { NativeDerivBotEngine, waitForDirectionalPullback, type NativeBotConfig, type NativeBotUpdate } from './native-deriv-bot-engine';
 
 jest.setTimeout(20000);
 
@@ -109,6 +109,51 @@ const installDerivMock = (options: { sameFreshTick?: boolean; buyError?: boolean
     (api_base as any).pip_sizes = Object.fromEntries(symbols.map(symbol => [symbol, 2]));
     return { send, historyCalls, releaseFreshRecheck: () => releaseFreshRecheck?.() };
 };
+
+describe('live Rise/Fall pullback subscription', () => {
+    const makeTickApi = (historical: number[], liveQuotes: number[]) => {
+        let listener: ((message: any) => void) | undefined;
+        const send = jest.fn(async (request: Record<string, any>) => {
+            if (request.subscribe === 1) {
+                liveQuotes.forEach((quote, index) => {
+                    window.setTimeout(() => listener?.({ data: { msg_type: 'tick', tick: { symbol: 'R_75', quote } } }), index * 3);
+                });
+                return { history: { prices: historical }, subscription: { id: 'live-subscription' } };
+            }
+            return {};
+        });
+        return {
+            api: {
+                send,
+                onMessage: () => ({ subscribe: (callback: (message: any) => void) => {
+                    listener = callback;
+                    return { unsubscribe: jest.fn() };
+                } }),
+            } as any,
+            send,
+        };
+    };
+
+    it('waits for two new upward Deriv ticks after the baseline before confirming Fall', async () => {
+        const { api, send } = makeTickApi([100, 101, 102], [103, 104]);
+        const result = await waitForDirectionalPullback(api, 'R_75', 'down', 100);
+        expect(result).toEqual([102, 103, 104]);
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ subscribe: 1, style: 'ticks' }));
+        expect(send).toHaveBeenCalledWith({ forget: 'live-subscription' });
+    });
+
+    it('waits for two new downward Deriv ticks after the baseline before confirming Rise', async () => {
+        const { api } = makeTickApi([102, 101, 100], [99, 98]);
+        const result = await waitForDirectionalPullback(api, 'R_75', 'up', 100);
+        expect(result).toEqual([100, 99, 98]);
+    });
+
+    it('does not accept historical pullback ticks when no fresh ticks arrive', async () => {
+        const { api } = makeTickApi([100, 101, 102], []);
+        const result = await waitForDirectionalPullback(api, 'R_75', 'down', 15);
+        expect(result).toBeNull();
+    });
+});
 
 describe('native Deriv bot bounded execution', () => {
     afterEach(() => {
