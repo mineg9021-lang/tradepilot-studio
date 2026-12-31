@@ -710,7 +710,7 @@ const DashboardComponent = observer((props: Props) => {
                     </div>
                     {nativeUpdate?.status === 'analyzing' && <div className='tp-trade-board__scanning'><span className='tp-execution-orb' /> SNIPER ENGINE · FINITE MARKET ANALYSIS</div>}
                     {runMessage && <p className='tp-trade-board__message'>{runMessage}</p>}
-                    {tradeHistory.length > 0 && <div className='tp-trade-board__table-wrap'>
+                    {(tradeHistory.length > 0 || ['buying','open'].includes(nativeUpdate?.status || '')) && <div className='tp-trade-board__table-wrap'>
                         <table className='tp-trade-board__table'>
                             <thead><tr><th>CONTRACT</th><th>ENTRY / EXIT</th><th>PURCHASE / RESULT</th></tr></thead>
                             <tbody>
@@ -736,6 +736,7 @@ const DashboardComponent = observer((props: Props) => {
                         <article><small>06 · VALIDATION LAYER</small><b>Trade Validation</b><span>Validate evidence, live quote, payout and risk</span><strong>{nativeUpdate?.status === 'buying' || nativeUpdate?.status === 'open' ? 'Passed for current contract' : 'Required before every purchase'}</strong></article>
                     </div>
                     <div className='tp-intelligence-lab__ranking'><div><span>DYNAMIC DIGIT PICKER</span><b>Illustrative sequence of selected digits</b><small>Illustrative only · ranking is not a forecast</small></div><div className='tp-intelligence-lab__digits'>{(nativeUpdate?.illustrativeSequence?.length ? nativeUpdate.illustrativeSequence : [3,4,5,6,7,8,9]).map((digit,index)=><i key={`${digit}-${index}`}>{digit}</i>)}</div></div>
+                    {nativeUpdate?.intelligence?.candidateRanking?.length ? <div className='tp-intelligence-lab__rank-list' aria-label='Ranked candidate digit statistics'>{nativeUpdate.intelligence.candidateRanking.map((candidate,index)=><span key={candidate.digit}><b>#{index+1} · {candidate.digit}</b><small>{candidate.count} total · {candidate.recentCount} recent · score {candidate.score.toFixed(1)}</small></span>)}</div> : null}
                     <div className='tp-intelligence-lab__engines'><span>Candidate Digit Ranking Engine</span><span>Dynamic Digit Picker</span><span>Digit Rotation Controller</span><span>Pattern Comparison Engine</span><span>Signal Quality Filter</span><span>Selection Confidence Evaluator</span></div>
                     <footer>SELECTION QUALITY INDEX · {nativeUpdate?.intelligence?.confidenceScore ?? 0}/100 · {nativeUpdate?.intelligence?.confidenceLabel ?? 'AWAITING DATA'} · NOT A WIN PROBABILITY</footer>
                 </section>
