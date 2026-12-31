@@ -220,6 +220,19 @@ const DashboardComponent = observer((props: Props) => {
     }, []);
 
     const [screen, setScreen] = useState<Screen>('home');
+    // New Year is anchored to midnight in Kenya (UTC+3): 2027-01-01 00:00.
+    const [newYearNow, setNewYearNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNewYearNow(Date.now()), 1000);
+        return () => window.clearInterval(timer);
+    }, []);
+    const newYearStart = Date.UTC(2026, 11, 31, 21, 0, 0);
+    const newYearEnd = newYearStart + 28 * 24 * 60 * 60 * 1000;
+    const newYearRemaining = Math.max(0, newYearStart - newYearNow);
+    const newYearDays = Math.floor(newYearRemaining / 86400000);
+    const newYearHours = Math.floor((newYearRemaining % 86400000) / 3600000);
+    const newYearMinutes = Math.floor((newYearRemaining % 3600000) / 60000);
+    const newYearSeconds = Math.floor((newYearRemaining % 60000) / 1000);
     const [themeIndex, setThemeIndex] = useState(0);
     const dashboardTheme = DASHBOARD_THEMES[themeIndex];
     const [selectedBotId, setSelectedBotId] = useState(BOTS[0].id);
@@ -466,6 +479,27 @@ const DashboardComponent = observer((props: Props) => {
                 <div className='tp-app__brand'><span className='tp-app__brand-mark'>TP</span><span><b>TradePilot</b><small>.STUDIO</small></span></div>
                 {client?.is_logged_in ? <div className='tp-account-picker'><button type='button' className='tp-app__balance' aria-expanded={accountMenuOpen} aria-haspopup='listbox' onClick={() => setAccountMenuOpen(open => !open)}><small>{client.is_virtual ? 'DEMO ACCOUNT' : 'REAL ACCOUNT'} · {client.loginid}</small><b>SELECT ACCOUNT <span aria-hidden='true'>⌄</span></b></button>{accountMenuOpen && <div className='tp-account-picker__menu' role='listbox' aria-label='Choose Deriv trading account'>{availableAccounts.map((account: any) => <button type='button' role='option' aria-selected={account.loginid === client.loginid} key={account.loginid} onClick={() => selectTradingAccount(account.loginid)}><span><b>{account.is_virtual ? 'Demo account' : 'Real account'}</b><small>{account.loginid}</small></span></button>)}</div>}</div> : <div className='tp-app__auth'><button type='button' className='tp-app__signup' onClick={() => void connectDeriv('registration')}>Sign up</button><button type='button' className='tp-app__login' onClick={() => void connectDeriv()}>Log in</button></div>}
             </header>
+            {screen === 'home' && newYearNow < newYearEnd && <section className={newYearNow >= newYearStart ? 'tp-new-year is-celebrating' : 'tp-new-year'} aria-live='off' aria-label='New Year countdown'>
+                {newYearNow < newYearStart ? <>
+                    <span className='tp-new-year__eyebrow'>A NEW CHAPTER IS ALMOST HERE</span>
+                    <div className='tp-new-year__heading'><span className='tp-new-year__sparkle'>✦</span><h2>COUNTING DOWN TO <em>2027</em></h2><span className='tp-new-year__sparkle'>✧</span></div>
+                    <p>TradePilot Studio wishes you a bright, bold and successful year ahead.</p>
+                    <div className='tp-new-year__clock' role='timer' aria-label={`${newYearDays} days, ${newYearHours} hours, ${newYearMinutes} minutes and ${newYearSeconds} seconds until 2027`}>
+                        <div><strong>{String(newYearDays).padStart(2, '0')}</strong><small>DAYS</small></div><i>:</i>
+                        <div><strong>{String(newYearHours).padStart(2, '0')}</strong><small>HOURS</small></div><i>:</i>
+                        <div><strong>{String(newYearMinutes).padStart(2, '0')}</strong><small>MINUTES</small></div><i>:</i>
+                        <div><strong>{String(newYearSeconds).padStart(2, '0')}</strong><small>SECONDS</small></div>
+                    </div>
+                    <span className='tp-new-year__timezone'>MIDNIGHT · 1 JANUARY 2027 · EAST AFRICA TIME</span>
+                </> : <>
+                    <div className='tp-new-year__fireworks' aria-hidden='true'><i /><i /><i /><i /><i /><i /></div>
+                    <div className='tp-new-year__logo' aria-hidden='true'><span>TP</span><b>✦</b></div>
+                    <span className='tp-new-year__eyebrow'>A FRESH CHAPTER BEGINS</span>
+                    <h2>HAPPY NEW YEAR <em>2027!</em> 🎉</h2>
+                    <p>May your year be filled with bold ideas, bright opportunities and beautiful wins.</p>
+                    <span className='tp-new-year__signature'>WITH BEST WISHES · TRADEPILOT STUDIO</span>
+                </>}
+            </section>}
             {isBotRunning && screen === 'detail' && <section className={`tp-ai-visualizer ${nativeUpdate?.status === 'countdown' ? 'is-validating' : ''}`} role='status' aria-live='polite'>
                 <div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--cw'><i /><i /><i /><i /></div><div className='tp-ai-visualizer__orbit tp-ai-visualizer__orbit--ccw'><i /><i /><i /></div><div className='tp-ai-visualizer__core'><span>AI</span><b>✦</b></div>
                 <div className='tp-ai-visualizer__copy'><strong>{nativeUpdate?.status === 'countdown' ? 'SIGNAL VALIDATED' : nativeUpdate?.status === 'proposing' ? 'PREPARING EXECUTION' : nativeUpdate?.status === 'buying' ? 'PURCHASING…' : nativeUpdate?.status === 'open' ? 'TRACKING CONTRACT' : 'AI DIGIT INTELLIGENCE'}</strong><small>{nativeUpdate?.message || '12 background engines · live Deriv feed'}</small></div>
