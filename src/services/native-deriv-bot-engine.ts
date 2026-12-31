@@ -60,6 +60,7 @@ export type NativeBotUpdate = {
     forwardTest?: IntelligenceReport['forwardTest'];
     randomBaseline?: IntelligenceReport['randomBaseline'];
     payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
+    intelligence?: { sampleSize: number; targetShare: number; recentTargetShare: number; rankScore: number; confidenceScore: number; confidenceLabel: string; candidateRanking: { digit: number; score: number; count: number; recentCount: number }[]; patternComparison?: IntelligenceReport['patternComparison'] };
 };
 
 type Api = {
@@ -200,7 +201,7 @@ export class NativeDerivBotEngine {
         const scanTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(config.scanTimeoutMs ?? 25000)));
 
         const publish = (status: NativeBotUpdate['status'], message: string, lastTrade?: NativeTradeResult) => {
-            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, targetDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation });
+            onUpdate({ status, message, profit: sessionProfit, trades, wins, consecutiveLosses, nextStake: stake, lastTrade, latestDigit, targetDigit, marketDirection, analysisAttempts, selectedMarket: selectedMarketActive ? activeSymbol : null, selectedDigits, illustrativeSequence, repetitionPatterns, backtest: activeIntelligenceReport?.backtest, forwardTest: activeIntelligenceReport?.forwardTest, randomBaseline: activeIntelligenceReport?.randomBaseline, payoutEvaluation: latestPayoutEvaluation, intelligence: activeIntelligenceReport ? { sampleSize: activeIntelligenceReport.sampleSize, targetShare: activeIntelligenceReport.targetShare, recentTargetShare: activeIntelligenceReport.recentTargetShare, rankScore: activeIntelligenceReport.rankScore, confidenceScore: activeIntelligenceReport.selectionConfidence?.score ?? 0, confidenceLabel: activeIntelligenceReport.selectionConfidence?.label ?? 'INSUFFICIENT', candidateRanking: activeIntelligenceReport.candidateRanking ?? [], patternComparison: activeIntelligenceReport.patternComparison } : undefined });
         };
 
         // Each cycle is a finite 13-market pass. Failed candidates are discarded and retried
@@ -285,6 +286,7 @@ export class NativeDerivBotEngine {
                 activeSymbol = selected.symbol;
                 selectedMarketActive = true;
                 const snapshot = selected;
+                activeIntelligenceReport = snapshot.validation;
                 selectedDigits = snapshot.validation.digitCandidates ?? snapshot.validation.selectedDigits ?? [];
                 illustrativeSequence = snapshot.validation.illustrativeSequence ?? [];
                 repetitionPatterns = snapshot.validation.repetitionPatterns;
@@ -440,7 +442,7 @@ export class NativeDerivBotEngine {
                     exitSpot: Number(contract?.exit_tick ?? contract?.exit_tick_display ?? contract?.exit_spot ?? NaN),
                 };
                 selectedMarketActive = false;
-                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType === 'DIGITMATCH' ? `Digit Matches ${targetDigit}` : contractType} contract #${contractId} settled. Realized P/L: ${profit.toFixed(2)} ${config.currency}.`, settled);
+                publish('settled', `RESULT · ${contractType === 'DIGITOVER' ? 'Digit Over 2' : contractType === 'DIGITUNDER' ? 'Digit Under 7' : contractType === 'DIGITMATCH' ? `Digit Matches ${targetDigit}` : contractType} contract #${contractId} settled and independently verified: ${profit > 0 ? 'WIN' : profit < 0 ? 'LOSS' : 'BREAKEVEN'}.`, settled);
                 NativeDerivBotEngine.lastScanAt = Date.now();
             }
             if (this.stopped) publish('stopped', 'Bot stopped. Any already-open contract was allowed to settle; no new contracts will be purchased.');
