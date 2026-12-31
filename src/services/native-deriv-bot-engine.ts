@@ -174,6 +174,7 @@ export const waitForDirectionalPullback = async (
         if (!Number.isFinite(baseline)) throw new Error('Deriv did not provide a valid baseline quote for the Rise/Fall pullback.');
         previous = baseline;
         subscriptionId = response?.subscription?.id;
+        if (!subscriptionId) throw new Error('Deriv did not confirm the live tick subscription. No Rise/Fall entry will be attempted.');
         const queued = pendingQuotes;
         pendingQuotes = [];
         queued.forEach(processQuote);
