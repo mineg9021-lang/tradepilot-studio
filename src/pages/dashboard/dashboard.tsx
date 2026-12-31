@@ -219,6 +219,59 @@ const DashboardComponent = observer((props: Props) => {
     }, []);
 
     const [screen, setScreen] = useState<Screen>('home');
+    const [platformBoot, setPlatformBoot] = useState(() => {
+        try { return window.sessionStorage.getItem('tradepilot.platformBoot.v1') !== 'complete'; }
+        catch { return true; }
+    });
+    const [platformBootProgress, setPlatformBootProgress] = useState(0);
+    const [botBoot, setBotBoot] = useState<Bot | null>(null);
+    const [botBootProgress, setBotBootProgress] = useState(0);
+    const [botBootStartedAt, setBotBootStartedAt] = useState<number | null>(null);
+    useEffect(() => {
+        if (!platformBoot) return;
+        let startedAt = Date.now();
+        try {
+            const savedStart = Number(window.sessionStorage.getItem('tradepilot.platformBoot.startedAt'));
+            if (Number.isFinite(savedStart) && savedStart > 0) startedAt = savedStart;
+            else window.sessionStorage.setItem('tradepilot.platformBoot.startedAt', String(startedAt));
+        } catch { /* The boot sequence still runs if session storage is unavailable. */ }
+        const timer = window.setInterval(() => {
+            const progress = Math.min(100, ((Date.now() - startedAt) / 60000) * 100);
+            setPlatformBootProgress(progress);
+            if (progress >= 100) {
+                window.clearInterval(timer);
+                try {
+                    window.sessionStorage.setItem('tradepilot.platformBoot.v1', 'complete');
+                    window.sessionStorage.removeItem('tradepilot.platformBoot.startedAt');
+                } catch { /* Session persistence is optional. */ }
+                setPlatformBoot(false);
+            }
+        }, 100);
+        return () => window.clearInterval(timer);
+    }, [platformBoot]);
+    useEffect(() => {
+        if (!botBoot || botBootStartedAt === null) return;
+        const timer = window.setInterval(() => {
+            const progress = Math.min(100, ((Date.now() - botBootStartedAt) / 7200) * 100);
+            setBotBootProgress(progress);
+            if (progress >= 100) {
+                window.clearInterval(timer);
+                setNativeUpdate(null);
+                setTradeHistory([]);
+                setFloatingResult(null);
+                setShowTargetProfitModal(false);
+                setRunMessage('');
+                setSelectedBotId(botBoot.id);
+                setSelectedMarket(botBoot.symbol);
+                setScreen('detail');
+                setChartRange('ticks');
+                setBotBoot(null);
+                setBotBootStartedAt(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }, 100);
+        return () => window.clearInterval(timer);
+    }, [botBoot, botBootStartedAt]);
     // New Year is anchored to midnight in Kenya (UTC+3): 2027-01-01 00:00.
     const [newYearNow, setNewYearNow] = useState(() => Date.now());
     useEffect(() => {
@@ -454,19 +507,47 @@ const DashboardComponent = observer((props: Props) => {
         setRunMessage('Stop requested. The current Deriv contract will settle before another purchase is allowed.');
     };
     const openMarketView = (item: Bot) => {
-        setNativeUpdate(null);
-        setTradeHistory([]);
-        setFloatingResult(null);
-        setShowTargetProfitModal(false);
-        setRunMessage('');
-        setSelectedBotId(item.id);
-        setSelectedMarket(item.symbol);
-        setScreen('detail');
-        setChartRange('ticks');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (botBoot) return;
+        setBotBootProgress(0);
+        setBotBootStartedAt(Date.now());
+        setBotBoot(item);
     };
     return (
         <main className='tp-app' style={{ '--tp-bg': dashboardTheme.bg, '--tp-panel': dashboardTheme.panel, '--tp-panel-2': dashboardTheme.panel2, '--tp-border': dashboardTheme.border, '--tp-text': dashboardTheme.text, '--tp-muted': dashboardTheme.muted, '--tp-violet': dashboardTheme.accent } as React.CSSProperties}>
+            {platformBoot && <section className='tp-platform-boot' role='status' aria-live='polite' aria-label='TradePilot platform startup'>
+                <div className='tp-platform-boot__brand'><span>TP</span><div><b>TRADEPILOT</b><small>.STUDIO · INTELLIGENCE WORKSPACE</small></div></div>
+                <div className='tp-platform-boot__visual' aria-hidden='true'>
+                    <div className='tp-platform-boot__orbit tp-platform-boot__orbit--clockwise'><i /><i /><i /><i /></div>
+                    <div className='tp-platform-boot__orbit tp-platform-boot__orbit--anticlockwise'><i /><i /><i /></div>
+                    <div className='tp-platform-boot__earth'>🌎</div>
+                    <div className='tp-platform-boot__transfer'>⋯⋯⋯<b>DATA LINK</b>⋯⋯⋯</div>
+                    <div className='tp-platform-boot__computer'>💻</div>
+                </div>
+                <span className='tp-platform-boot__eyebrow'>SECURE PLATFORM INITIALISATION</span>
+                <h1>Connecting market intelligence</h1>
+                <p className='tp-platform-boot__lead'>Preparing the TradePilot workspace and its Deriv data connection.</p>
+                <div className='tp-platform-boot__route'><span>🌎 DERIV</span><i>→</i><span>💻 TRADEPILOT</span></div>
+                <div className='tp-platform-boot__progress'><span style={{ width: `${platformBootProgress}%` }} /></div>
+                <div className='tp-platform-boot__meter'><b>{Math.floor(platformBootProgress)}%</b><span>{Math.max(0, 60 - Math.floor(platformBootProgress * 0.6))}s · platform startup</span></div>
+                <div className='tp-platform-boot__steps'>
+                    <span className={platformBootProgress >= 8 ? 'is-ready' : 'is-active'}><i /> Initialising platform modules</span>
+                    <span className={platformBootProgress >= 32 ? 'is-ready' : platformBootProgress >= 8 ? 'is-active' : ''}><i /> Checking Deriv session</span>
+                    <span className={platformBootProgress >= 58 ? 'is-ready' : platformBootProgress >= 32 ? 'is-active' : ''}><i /> Preparing market-data channel</span>
+                    <span className={platformBootProgress >= 82 ? 'is-ready' : platformBootProgress >= 58 ? 'is-active' : ''}><i /> Loading bot workspaces</span>
+                    <span className={platformBootProgress >= 100 ? 'is-ready' : platformBootProgress >= 82 ? 'is-active' : ''}><i /> Opening TradePilot Studio</span>
+                </div>
+                <small className='tp-platform-boot__disclaimer'>{client?.is_logged_in ? 'Deriv account session detected. Live quotes are requested by each workspace.' : 'Deriv live market data becomes available after you connect your account.'}</small>
+            </section>}
+            {botBoot && <section className='tp-bot-boot' role='status' aria-live='polite' aria-label={`Preparing ${botBoot.name} workspace`}>
+                <div className='tp-bot-boot__rings'><i /><i /><b>TP</b></div>
+                <span className='tp-bot-boot__eyebrow'>WORKSPACE INITIALISATION</span>
+                <h2>{botBoot.name}</h2>
+                <p>Preparing strategy modules, selected market and Deriv data channel.</p>
+                <div className='tp-bot-boot__route'><span>🌎 DERIV</span><i>↔</i><span>💻 {botBoot.name.toUpperCase()}</span></div>
+                <div className='tp-platform-boot__progress'><span style={{ width: `${botBootProgress}%` }} /></div>
+                <b className='tp-bot-boot__percent'>{Math.floor(botBootProgress)}%</b>
+                <small>Verifying workspace readiness before opening dashboard…</small>
+            </section>}
             
             <header className='tp-app__header'>
                 <button type='button' className='tp-theme-cycle' onClick={() => setThemeIndex(index => (index + 1) % DASHBOARD_THEMES.length)} aria-label={`Change dashboard colour theme. Current theme: ${dashboardTheme.name}`} title={`Theme: ${dashboardTheme.name} · click to change`}><span aria-hidden='true'>◉</span><small>{dashboardTheme.name}</small></button>
