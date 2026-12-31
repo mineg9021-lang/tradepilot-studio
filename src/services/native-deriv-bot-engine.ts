@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
-import { analyzeMarketSnapshot, isDigitOverWinningDigit, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
+import { analyzeMarketSnapshot, isDigitOverWinningDigit } from '@/services/market-analysis-engines';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
@@ -314,12 +314,7 @@ export class NativeDerivBotEngine {
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                if (config.botId !== 'digit-matches') publish('countdown', `STRONG SIGNAL DETECTED · ${activeSymbol} · validating for execution.`);
-                for (let remaining = 0; remaining > 0; remaining -= 1) {
-                    if (this.stopped) break;
-                    publish('countdown', `SIGNAL VALIDATED · EXECUTING IN ${remaining}s · ${activeSymbol} · digit ${latestDigit}.`);
-                    await new Promise(resolve => window.setTimeout(resolve, 1000));
-                }
+                if (config.botId !== 'digit-matches') publish('countdown', `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 activeIntelligenceReport = fresh.validation;
