@@ -220,6 +220,8 @@ const DashboardComponent = observer((props: Props) => {
 
     const [screen, setScreen] = useState<Screen>('home');
     const [botBoot, setBotBoot] = useState<Bot | null>(null);
+    const [botBootProgress, setBotBootProgress] = useState(0);
+    const [botBootStartedAt, setBotBootStartedAt] = useState<number | null>(null);
 
     useEffect(() => {
         if (!botBoot || botBootStartedAt === null) return;
