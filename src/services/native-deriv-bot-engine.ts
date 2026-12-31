@@ -60,7 +60,7 @@ export type NativeBotUpdate = {
     forwardTest?: IntelligenceReport['forwardTest'];
     randomBaseline?: IntelligenceReport['randomBaseline'];
     payoutEvaluation?: { breakEvenProbability: number; expectedValue: number; estimatedWinRate: number; isPositive: boolean };
-    intelligence?: { sampleSize: number; targetShare: number; recentTargetShare: number; rankScore: number; confidenceScore: number; confidenceLabel: string; candidateRanking: { digit: number; score: number; count: number; recentCount: number }[]; patternComparison?: IntelligenceReport['patternComparison'] };
+    intelligence?: { sampleSize: number; targetShare: number; recentTargetShare: number; rankScore: number; confidenceScore: number; confidenceLabel: string; candidateRanking: { digit: number; score: number; count: number; recentCount: number }[]; digitDistribution: { digit: number; count: number }[]; patternComparison?: IntelligenceReport['patternComparison'] };
 };
 
 type Api = {
