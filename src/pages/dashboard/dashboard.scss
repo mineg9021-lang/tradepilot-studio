@@ -2056,3 +2056,45 @@ body.tp-dashboard-active {
     .tp-home__section-head p { color: #4c5668; }
     .tp-home__section-head > button { width: 100%; justify-content: center; }
 }
+
+
+/* New Year 2027: Kenya-time countdown and four-week homepage celebration. */
+.tp-new-year {
+  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:1.1rem;margin:2rem clamp(1rem,3vw,4.2rem) 1.6rem 27rem;padding:2.5rem 2rem;
+  min-height:22rem;border:1px solid rgba(255,220,139,.55);border-radius:2.1rem;text-align:center;color:#fff;
+  background:radial-gradient(ellipse at 12% 15%,rgba(255,105,180,.3),transparent 34%),radial-gradient(ellipse at 88% 12%,rgba(60,218,255,.27),transparent 32%),radial-gradient(ellipse at 50% 110%,rgba(255,194,76,.2),transparent 42%),linear-gradient(125deg,#160c3b 0%,#30206c 48%,#07506a 100%);
+  box-shadow:0 1.5rem 4rem rgba(4,7,28,.35),inset 0 1px rgba(255,255,255,.16);
+}
+.tp-new-year:before,.tp-new-year:after{content:'✦';position:absolute;color:rgba(255,226,156,.45);font-size:5rem;pointer-events:none;animation:tp-new-year-twinkle 2.2s ease-in-out infinite alternate}
+.tp-new-year:before{left:5%;top:12%}.tp-new-year:after{right:6%;bottom:10%;animation-delay:.7s}
+.tp-new-year__eyebrow{color:#ffe09a;font-size:.95rem;font-weight:950;letter-spacing:.2em}
+.tp-new-year__heading{display:flex;align-items:center;justify-content:center;gap:1rem}
+.tp-new-year__heading h2,.tp-new-year h2{margin:0;color:#fff;font-size:clamp(1.7rem,3vw,3.1rem);font-weight:1000;letter-spacing:-.04em}
+.tp-new-year h2 em,.tp-new-year__heading em{color:#ffdc83;font-style:normal;text-shadow:0 0 1.8rem rgba(255,202,96,.45)}
+.tp-new-year p{max-width:62rem;margin:0;color:#e5e7ff;font-size:1.15rem;line-height:1.6}
+.tp-new-year__sparkle{color:#72e7ff;font-size:2.1rem;text-shadow:0 0 1.2rem #72e7ff}
+.tp-new-year__clock{display:flex;align-items:center;justify-content:center;gap:clamp(.5rem,2vw,1.6rem);margin:.6rem 0 .2rem}
+.tp-new-year__clock>div{min-width:clamp(4.8rem,8vw,8.2rem);padding:.9rem .7rem;border:1px solid rgba(255,255,255,.24);border-radius:1.2rem;background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.055));box-shadow:inset 0 1px rgba(255,255,255,.12),0 .7rem 1.5rem rgba(0,0,0,.15);backdrop-filter:blur(10px)}
+.tp-new-year__clock strong{display:block;color:#fff;font-variant-numeric:tabular-nums;font-size:clamp(2.1rem,4vw,3.5rem);line-height:1.1;font-weight:1000;text-shadow:0 0 1.2rem rgba(112,221,255,.25)}
+.tp-new-year__clock small{display:block;margin-top:.45rem;color:#bfeeff;font-size:.72rem;font-weight:950;letter-spacing:.16em}
+.tp-new-year__clock>i{color:#ffdc83;font-size:2rem;font-style:normal;font-weight:900}
+.tp-new-year__timezone,.tp-new-year__signature{color:#d3d6f4;font-size:.75rem;font-weight:900;letter-spacing:.16em}
+.tp-new-year.is-celebrating{min-height:29rem;gap:1.2rem;border-color:rgba(255,224,145,.8);background:radial-gradient(ellipse at 50% 0%,rgba(255,198,91,.23),transparent 42%),radial-gradient(ellipse at 10% 80%,rgba(255,76,159,.22),transparent 35%),radial-gradient(ellipse at 90% 80%,rgba(52,219,255,.2),transparent 35%),linear-gradient(130deg,#160a3d,#3a1767 48%,#07536a)}
+.tp-new-year__logo{position:relative;display:grid;place-items:center;width:8rem;height:8rem;border:2px solid #ffe3a0;border-radius:2.2rem;background:linear-gradient(145deg,#7b45e8,#0a8bb0);box-shadow:0 0 3rem rgba(255,209,112,.45),inset 0 0 1.5rem rgba(255,255,255,.2);transform:rotate(-7deg);animation:tp-new-year-logo 3s ease-in-out infinite}
+.tp-new-year__logo span{color:white;font-size:2.8rem;font-weight:1000;letter-spacing:-.1em}
+.tp-new-year__logo b{position:absolute;right:-1rem;top:-1.2rem;color:#ffe28b;font-size:2.2rem;text-shadow:0 0 1.3rem #ffd76d}
+.tp-new-year__fireworks{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.tp-new-year__fireworks i{position:absolute;left:var(--x);top:var(--y);width:.5rem;height:.5rem;border-radius:50%;background:var(--burst);box-shadow:0 -3.2rem 0 var(--burst),0 3.2rem 0 var(--burst),3.2rem 0 0 var(--burst),-3.2rem 0 0 var(--burst),2.2rem 2.2rem 0 var(--burst),-2.2rem -2.2rem 0 var(--burst),2.2rem -2.2rem 0 var(--burst),-2.2rem 2.2rem 0 var(--burst);animation:tp-firework 2.2s ease-out infinite}
+.tp-new-year__fireworks i:nth-child(1){--x:14%;--y:30%;--burst:#ffdc76;animation-delay:0s}
+.tp-new-year__fireworks i:nth-child(2){--x:82%;--y:27%;--burst:#67e9ff;animation-delay:.5s}
+.tp-new-year__fireworks i:nth-child(3){--x:28%;--y:75%;--burst:#ff77b7;animation-delay:1s}
+.tp-new-year__fireworks i:nth-child(4){--x:75%;--y:72%;--burst:#a9ff9a;animation-delay:1.4s}
+.tp-new-year__fireworks i:nth-child(5){--x:50%;--y:15%;--burst:#c6a0ff;animation-delay:.8s}
+.tp-new-year__fireworks i:nth-child(6){--x:92%;--y:52%;--burst:#ffc078;animation-delay:1.7s}
+@keyframes tp-new-year-twinkle{from{opacity:.35;transform:scale(.8) rotate(-12deg)}to{opacity:1;transform:scale(1.15) rotate(12deg)}}
+@keyframes tp-new-year-logo{0%,100%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(5deg) translateY(-.6rem)}}
+@keyframes tp-firework{0%{opacity:0;transform:scale(.1)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
+@media(max-width:900px){.tp-new-year{margin:1.2rem 1rem;padding:2rem 1rem;min-height:19rem}.tp-new-year.is-celebrating{min-height:26rem}}
+@media(max-width:520px){.tp-new-year__clock{gap:.35rem}.tp-new-year__clock>div{min-width:4rem;padding:.8rem .35rem}.tp-new-year__clock strong{font-size:1.8rem}.tp-new-year__clock>i{font-size:1.2rem}.tp-new-year__eyebrow,.tp-new-year__timezone,.tp-new-year__signature{font-size:.65rem;letter-spacing:.1em}}
+@media(prefers-reduced-motion:reduce){.tp-new-year:before,.tp-new-year:after,.tp-new-year__logo,.tp-new-year__fireworks i{animation:none}}
