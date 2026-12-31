@@ -1,7 +1,7 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
 import { analyzeMarketSnapshot, isDigitOverWinningDigit } from '@/services/market-analysis-engines';
-import { analyzeDirectionalCandleEntry } from '@/services/raise-fall-candlestick-engine';
+import { analyzeDirectionalCandlePattern, confirmDirectionalPullback } from '@/services/raise-fall-candlestick-engine';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
@@ -107,9 +107,84 @@ const getMarketAnalysis = async (api: Api, config: NativeBotConfig, symbol: stri
         const candleResponse = await api.send({ ticks_history: symbol, count: 3, end: 'latest', style: 'candles', granularity: 60 });
         if (candleResponse?.error) throw new Error(candleResponse.error.message || 'Unable to read completed candlesticks.');
         const candles = Array.isArray(candleResponse?.candles) ? candleResponse.candles.slice(0, -1).map((c: any) => ({ open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close), epoch: Number(c.epoch) })) : [];
-        directionalEntry = analyzeDirectionalCandleEntry(candles, prices);
+        directionalEntry = analyzeDirectionalCandlePattern(candles);
     }
     return { analysis, validation, latestEpoch, latestPrice: prices[prices.length - 1], directionalEntry };
+};
+
+/**
+ * Wait for two consecutive live counter-trend ticks AFTER the completed-candle
+ * pattern has been detected. Historical ticks are never accepted as pullback proof.
+ */
+export const waitForDirectionalPullback = async (
+    api: Api,
+    symbol: string,
+    direction: 'up' | 'down',
+    timeoutMs = 30000
+): Promise<number[] | null> => {
+    let subscriptionId: string | undefined;
+    let baseline: number | null = null;
+    let previous: number | null = null;
+    let firstPullbackQuote: number | null = null;
+    let firstPullbackStartQuote: number | null = null;
+    let consecutivePullbackTicks = 0;
+    let pendingQuotes: number[] = [];
+    let timer: number | undefined;
+    let messageSubscription: { unsubscribe: () => void } | undefined;
+    let resolvePullback: (ticks: number[] | null) => void = () => {};
+    const pullbackPromise = new Promise<number[] | null>(resolve => { resolvePullback = resolve; });
+    const finish = (ticks: number[] | null) => resolvePullback(ticks);
+    const processQuote = (quote: number) => {
+        if (!Number.isFinite(quote)) return;
+        if (previous === null) {
+            previous = quote;
+            return;
+        }
+        if (quote === previous) return;
+        const counterTrend = direction === 'down' ? quote > previous : quote < previous;
+        if (counterTrend) {
+            if (consecutivePullbackTicks === 0) {
+                firstPullbackStartQuote = previous;
+                firstPullbackQuote = quote;
+            }
+            consecutivePullbackTicks += 1;
+        } else {
+            consecutivePullbackTicks = 0;
+            firstPullbackQuote = null;
+            firstPullbackStartQuote = null;
+        }
+        previous = quote;
+        if (consecutivePullbackTicks >= 2 && firstPullbackQuote !== null && firstPullbackStartQuote !== null) {
+            finish([firstPullbackStartQuote, firstPullbackQuote, quote]);
+        }
+    };
+    messageSubscription = api.onMessage().subscribe(message => {
+        const data = message?.data ?? message;
+        if (data?.msg_type !== 'tick' || (data.tick?.symbol && data.tick.symbol !== symbol)) return;
+        const quote = Number(data.tick?.quote);
+        if (baseline === null) pendingQuotes.push(quote);
+        else processQuote(quote);
+    });
+    timer = window.setTimeout(() => finish(null), timeoutMs);
+    try {
+        const response = await api.send({ ticks_history: symbol, count: 1, end: 'latest', style: 'ticks', subscribe: 1 });
+        if (response?.error) throw new Error(response.error.message || 'Unable to subscribe to live ticks for the Rise/Fall pullback.');
+        const prices = response?.history?.prices;
+        baseline = Array.isArray(prices) && prices.length ? Number(prices[prices.length - 1]) : NaN;
+        if (!Number.isFinite(baseline)) throw new Error('Deriv did not provide a valid baseline quote for the Rise/Fall pullback.');
+        previous = baseline;
+        subscriptionId = response?.subscription?.id;
+        if (!subscriptionId) throw new Error('Deriv did not confirm the live tick subscription. No Rise/Fall entry will be attempted.');
+        const queued = pendingQuotes;
+        pendingQuotes = [];
+        queued.forEach(processQuote);
+        const ticks = await pullbackPromise;
+        return ticks;
+    } finally {
+        if (timer !== undefined) window.clearTimeout(timer);
+        messageSubscription?.unsubscribe();
+        if (subscriptionId) void api.send({ forget: subscriptionId }).catch(() => undefined);
+    }
 };
 
 const waitForSettlement = async (api: Api, contractId: number, onOpen: () => void) => {
@@ -281,7 +356,7 @@ export class NativeDerivBotEngine {
                     if (config.botId === 'digit-matches') return Array.isArray(snapshot.validation.digitCandidates) && snapshot.validation.digitCandidates.length > 0;
                     if (config.botId === 'rise-only') return candidate.marketDirection === 'up';
                     if (config.botId === 'fall-only') return candidate.marketDirection === 'down';
-                    if (config.botId === 'rise-fall-auto') return snapshot.directionalEntry?.ready === true;
+                    if (config.botId === 'rise-fall-auto') return snapshot.directionalEntry?.pattern !== 'none';
                     return true;
                 });
                 if (!eligible.length) {
@@ -323,12 +398,34 @@ export class NativeDerivBotEngine {
                 }
                 lastProcessedSignalKey = signalKey;
                 if (this.stopped) break;
-                if (config.botId !== 'digit-matches') publish('countdown', config.botId === 'rise-fall-auto' ? `CANDLE PATTERN CONFIRMED · ${marketDirection === 'up' ? 'bullish' : 'bearish'} setup with 2–3 counter-trend ticks · rechecking ${activeSymbol}.` : `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
+                if (config.botId === 'rise-fall-auto') {
+                    const setup = snapshot.directionalEntry!;
+                    publish('countdown', `CANDLE SETUP CONFIRMED · ${setup.pattern} · ${marketDirection === 'up' ? 'RISE waits for 2–3 fresh downward ticks' : 'FALL waits for 2–3 fresh upward ticks'} · listening on ${activeSymbol}.`);
+                    if (this.stopped) break;
+                    const livePullbackTicks = await waitForDirectionalPullback(api, activeSymbol, marketDirection, 30000);
+                    if (this.stopped) break;
+                    if (!livePullbackTicks) {
+                        selectedMarketActive = false;
+                        publish('analyzing', `PULLBACK TIMEOUT · ${activeSymbol} did not produce two consecutive fresh ${marketDirection === 'up' ? 'downward' : 'upward'} ticks within 30 seconds. No trade was sent; scanning again.`);
+                        NativeDerivBotEngine.lastScanAt = Date.now();
+                        continue;
+                    }
+                    const pullback = confirmDirectionalPullback(setup, livePullbackTicks);
+                    if (!pullback.ready) {
+                        selectedMarketActive = false;
+                        publish('analyzing', `PULLBACK REJECTED · ${pullback.reason} No trade was sent.`);
+                        NativeDerivBotEngine.lastScanAt = Date.now();
+                        continue;
+                    }
+                    publish('countdown', `LIVE PULLBACK CONFIRMED · ${pullback.pullbackTicks} fresh counter-trend tick movements after ${setup.pattern} · now rechecking candles and market freshness.`);
+                } else if (config.botId !== 'digit-matches') {
+                    publish('countdown', `SIGNAL VALIDATED · immediate fresh-tick recheck · ${activeSymbol} · digit ${latestDigit}.`);
+                }
                 if (this.stopped) break;
                 const fresh = await getMarketAnalysis(api, config, activeSymbol);
                 activeIntelligenceReport = fresh.validation;
                 const freshDigit = fresh.validation.latestDigit;
-                const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.directionalEntry?.ready === true && fresh.directionalEntry.direction === marketDirection);
+                const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.directionalEntry?.pattern !== 'none' && fresh.directionalEntry?.direction === marketDirection);
                 if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.directionalEntry!.direction === 'up' ? 'CALL' : 'PUT';
                 const freshDigitMatches = config.botId === 'over-two' ? (freshDigit === 1 || freshDigit === 2)
                     : contractType === 'DIGITOVER' ? isDigitOverWinningDigit(freshDigit, Number(barrier ?? 2))
