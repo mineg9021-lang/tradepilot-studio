@@ -1,4 +1,4 @@
-import { analyzeMarketSnapshot, isOverTwoEntryDigit } from './market-analysis-engines';
+import { analyzeMarketSnapshot, isDigitOverWinningDigit, isOverTwoEntryDigit } from './market-analysis-engines';
 
 describe('bounded background market analysis engines', () => {
     it('processes no more than the latest 80 ticks', () => {
@@ -19,6 +19,15 @@ describe('bounded background market analysis engines', () => {
     it('accepts only digits 3 through 9 as Over 2 entry signals', () => {
         expect([0, 1, 2].some(isOverTwoEntryDigit)).toBe(false);
         expect([3, 4, 5, 6, 7, 8, 9].every(isOverTwoEntryDigit)).toBe(true);
+    });
+
+    it('uses Deriv strict Over barrier outcomes: 3–9 win Over 2, while 0–2 do not', () => {
+        expect([0, 1, 2].some(digit => isDigitOverWinningDigit(digit, 2))).toBe(false);
+        expect([3, 4, 5, 6, 7, 8, 9].every(digit => isDigitOverWinningDigit(digit, 2))).toBe(true);
+        expect(isDigitOverWinningDigit(3, 3)).toBe(false);
+        expect(isDigitOverWinningDigit(4, 3)).toBe(true);
+        expect(isDigitOverWinningDigit(9, 8)).toBe(true);
+        expect(isDigitOverWinningDigit(9, 9)).toBe(false);
     });
 
     it('reports a directional bias from the recent quote sample', () => {

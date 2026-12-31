@@ -1,6 +1,6 @@
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { duplicateTradePreventionEngine, executionConfirmationEngine, independentResultVerificationEngine, lossProtectionEngine, tradeValidationEngine, payoutExpectedValueCalculator } from '@/services/background-digit-intelligence';
-import { analyzeMarketSnapshot, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
+import { analyzeMarketSnapshot, isDigitOverWinningDigit, isOverTwoEntryDigit } from '@/services/market-analysis-engines';
 import { validateDigitSignal, executionReadinessEngine, marketRankingEngine, sniperTimingAnalysisEngine, sniperTargetAnalysisEngine, type IntelligenceReport } from '@/services/background-digit-intelligence';
 
 export type NativeBotConfig = {
@@ -178,7 +178,7 @@ export class NativeDerivBotEngine {
         let wins = 0;
         let consecutiveLosses = 0;
         let stake = config.stake;
-        // Over 2 is the default leg; after a settled loss, alternate to Under 7.
+        // Over 2 is strictly a Digit Over 2 contract: eligible entry digits are 3–9; never switch to Under 7.
         let analysisAttempts = 0;
         const maximumAnalysisAttempts = Math.max(1, Math.min(40, Math.floor(config.maxScanCycles ?? 20)));
         let latestDigit = -1;
@@ -248,7 +248,9 @@ export class NativeDerivBotEngine {
                 if (scanSymbols.length !== 13) throw new Error(`A complete scan requires all 13 Volatility Indices; only ${scanSymbols.length} are available. No trade was attempted.`);
                 publish('analyzing', config.botId === 'digit-matches'
                     ? `DIGIT MATCHES · One bounded ${scanMaxTicks}-tick selection pass across 13 markets; a fresh target is sent to Deriv for a one-tick proposal.`
-                    : `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
+                    : config.botId === 'over-two'
+                        ? `DIGIT OVER 2 · Entry digit must be 3–9; Deriv wins only when the settled digit is strictly above barrier 2. One bounded pass across 13 markets.`
+                        : `AI ANALYSIS · One bounded pass across all 13 Volatility Indices · ${scanMaxTicks} ticks each · ${Math.round(scanTimeoutMs / 1000)}s maximum.`);
                 let timeoutHandle: number | undefined;
                 const scanPromise = Promise.all(scanSymbols.map(symbol => getMarketAnalysis(api, config, symbol).then(snapshot => ({ ...snapshot, symbol })).catch(() => null)));
                 const snapshotResults = await Promise.race([scanPromise, new Promise<null>((_, reject) => { timeoutHandle = window.setTimeout(() => reject(new Error('Market scan timed out. No trade was attempted.')), scanTimeoutMs); })]).finally(() => { if (timeoutHandle !== undefined) window.clearTimeout(timeoutHandle); });
@@ -321,7 +323,7 @@ export class NativeDerivBotEngine {
                 const freshDigit = fresh.validation.latestDigit;
                 const freshDirectionMatches = config.botId !== 'rise-fall-auto' || (fresh.analysis.marketDirection === marketDirection && ['up', 'down'].includes(fresh.analysis.marketDirection));
                 if (config.botId === 'rise-fall-auto' && freshDirectionMatches) contractType = fresh.analysis.marketDirection === 'up' ? 'CALL' : 'PUT';
-                const freshDigitMatches = contractType === 'DIGITOVER' ? freshDigit > Number(barrier ?? 2)
+                const freshDigitMatches = contractType === 'DIGITOVER' ? isDigitOverWinningDigit(freshDigit, Number(barrier ?? 2))
                     : contractType === 'DIGITUNDER' ? freshDigit >= 0 && freshDigit < Number(barrier ?? 7)
                     : contractType === 'DIGITEVEN' ? freshDigit >= 0 && freshDigit % 2 === 0
                     : contractType === 'DIGITODD' ? freshDigit >= 0 && freshDigit % 2 === 1

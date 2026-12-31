@@ -18,8 +18,11 @@ const digitOf = (quote: number, pipSize: number) => {
     return Number(fixed.replace('.', '').slice(-1));
 };
 
-/** One finite pass over the latest 80 valid ticks; no percentage threshold is used. */
-export const isOverTwoEntryDigit = (digit: number) => Number.isInteger(digit) && digit >= 3 && digit <= 9;
+/** Deriv Digit Over wins only when the settled last digit is strictly greater than its barrier. */
+export const isDigitOverWinningDigit = (digit: number, barrier: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9 && Number.isInteger(barrier) && digit > barrier;
+
+/** Over 2 entry candidates are exactly the digits 3 through 9. */
+export const isOverTwoEntryDigit = (digit: number) => isDigitOverWinningDigit(digit, 2);
 export const analyzeMarketSnapshot = (
     quotes: number[],
     pipSize: number,
@@ -36,7 +39,7 @@ export const analyzeMarketSnapshot = (
     const dominantShare = digits.length ? counts[dominantDigit] / digits.length : 0;
     const selectedDigit = counts.indexOf(Math.max(...counts));
     const targetCount = contractType === 'DIGITOVER'
-        ? digits.filter(digit => digit > barrier).length
+        ? digits.filter(digit => isDigitOverWinningDigit(digit, barrier)).length
         : contractType === 'DIGITUNDER'
             ? digits.filter(digit => digit < barrier).length
             : digits.length;
