@@ -23,6 +23,7 @@ export type IntelligenceReport = {
     forwardTest?: { observations: number; matched: number; matchRate: number };
     randomBaseline?: { baselineRate: number; observedRate: number; lift: number };
     candidateRanking?: { digit: number; count: number; recentCount: number; recency: number; score: number }[];
+    digitDistribution?: { digit: number; count: number }[];
     selectionConfidence?: { score: number; label: 'INSUFFICIENT' | 'LOW' | 'MODERATE' | 'STRONG'; isProbability: false };
     patternComparison?: { alternating: boolean; cycleLength: number; repeatedPairs: number; unique: number; changedFromPreviousWindow: number };
 };
@@ -265,7 +266,7 @@ export const validateDigitSignal = (
         uniqueRecentDigits: patterns.unique, repetitionRun: patterns.run,
         marketDirection: processed.direction, rankScore, digitCandidates: selectedDigits,
         selectedDigits, illustrativeSequence, repetitionPatterns: patterns,
-        backtest, forwardTest, randomBaseline, candidateRanking, selectionConfidence: confidence, patternComparison,
+        backtest, forwardTest, randomBaseline, candidateRanking, digitDistribution: picked, selectionConfidence: confidence, patternComparison,
         signalKey: `${latestEpoch ?? 'undated'}:${quotes[quotes.length - 1] ?? 'no-quote'}:${latestDigit}`,
     };
 };
