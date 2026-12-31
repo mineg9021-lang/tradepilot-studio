@@ -224,7 +224,7 @@ export const validateDigitSignal = (
         : contract === 'DIGITODD' ? [1, 3, 5, 7, 9]
         : Array.from({ length: 10 }, (_, digit) => digit);
     const candidateRanking = candidateDigitRankingEngine(digits, eligibleDigits);
-    const rotatedCandidates = digitRotationController(candidateRanking);
+    const rotatedCandidates = digitRotationController(candidateRanking, latestDigit);
     const selectedDigits = rotatedCandidates.map(candidate => candidate.digit);
     const illustrativeSequence = illustrativeDigitSequenceEngine(digits, eligibleDigits, Math.min(7, eligibleDigits.length));
     const targetCount = digits.filter(digit => targetMatches(digit, contract, barrier)).length;
@@ -253,6 +253,7 @@ export const validateDigitSignal = (
         : !diverse ? 'Recent digit diversity is too low.'
         : !noExcessiveRepeat ? 'Repeated-digit run is too long.'
         : !noConflictingPattern ? 'Conflicting alternating pattern detected.'
+        : !quality.accepted ? quality.reason
         : 'All configured data-quality and signal-agreement gates passed.';
     const dynamicRank = dynamicDigitSelectionEngine(digits, eligibleDigits, eligibleDigits.length)[0]?.score ?? 0;
     const rankScore = accepted ? marketStrength.score + (Math.min(processed.clean.length, maxTicks) / maxTicks * 10) + (picked[0]?.count ?? 0) * 0.05 + dynamicRank * 0.1 : 0;
