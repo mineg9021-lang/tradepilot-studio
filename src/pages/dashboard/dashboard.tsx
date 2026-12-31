@@ -250,6 +250,29 @@ const DashboardComponent = observer((props: Props) => {
         return () => window.clearInterval(timer);
     }, [platformBoot]);
     useEffect(() => {
+        if (!startupCelebration || !galaxySoundEnabled) return;
+        try {
+            const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+            if (!Ctx) return;
+            const ctx = new Ctx();
+            void ctx.resume();
+            [392, 523.25, 659.25, 783.99].forEach((frequency, index) => {
+                const oscillator = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const start = ctx.currentTime + index * 0.16;
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(frequency, start);
+                oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, start + 0.42);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(0.055, start + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
+                oscillator.connect(gain); gain.connect(ctx.destination);
+                oscillator.start(start); oscillator.stop(start + 0.9);
+            });
+            window.setTimeout(() => void ctx.close(), 1800);
+        } catch { /* Sound remains optional when browser audio is unavailable. */ }
+    }, [startupCelebration, galaxySoundEnabled]);
+    useEffect(() => {
         if (!botBoot || botBootStartedAt === null) return;
         const timer = window.setInterval(() => {
             const progress = Math.min(100, ((Date.now() - botBootStartedAt) / 7200) * 100);
