@@ -2347,3 +2347,73 @@ body.tp-dashboard-active {
 @media (prefers-reduced-motion: reduce) {
     .tp-sticky-actions__start { transition: none; }
 }
+
+
+/* Final unified dark treatment for bot settings and stable live execution panel. */
+.tp-flash-settings {
+    background: linear-gradient(145deg, #111f31 0%, #0d1929 72%, #14283a 100%) !important;
+    border-color: rgba(115, 221, 195, .22) !important;
+    color: #edf5ff !important;
+}
+.tp-flash-settings h2,
+.tp-flash-settings__label,
+.tp-flash-settings__grid > label {
+    color: #edf5ff !important;
+}
+.tp-flash-settings h2 span { color: #73ddc3 !important; }
+.tp-flash-settings__intro,
+.tp-flash-settings__hint {
+    color: #9ab0c4 !important;
+}
+.tp-flash-settings__grid > label {
+    background: linear-gradient(145deg, #172b40, #122337) !important;
+    border-color: #29465d !important;
+}
+.tp-flash-settings__grid > label .tp-flash-settings__label {
+    color: #9be8d7 !important;
+}
+.tp-flash-settings__grid > label input,
+.tp-flash-settings__grid > label select {
+    background: #091625 !important;
+    border-color: #34536a !important;
+    color: #f4fbff !important;
+    color-scheme: dark;
+}
+.tp-flash-settings__grid > label input:focus,
+.tp-flash-settings__grid > label select:focus {
+    border-color: #73ddc3 !important;
+    outline: 2px solid rgba(115, 221, 195, .16) !important;
+    box-shadow: 0 0 0 3px rgba(115, 221, 195, .12) !important;
+}
+.tp-flash-settings__scan-note {
+    background: rgba(115, 221, 195, .07) !important;
+    border-color: rgba(115, 221, 195, .22) !important;
+}
+.tp-flash-settings__scan-note b { color: #73ddc3 !important; }
+.tp-flash-settings__scan-note span { color: #c4d7e4 !important; }
+.tp-trade-board {
+    min-height: 12rem;
+    contain: layout paint;
+    overflow-anchor: none;
+}
+.tp-trade-board__head,
+.tp-trade-board__scanning,
+.tp-trade-board__message,
+.tp-trade-board__table-wrap {
+    overflow-anchor: none;
+}
+.tp-trade-board__status.is-active i {
+    animation: none !important;
+}
+.tp-trade-board__table tr.is-win,
+.tp-trade-board__table tr.is-loss {
+    animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .tp-trade-board *,
+    .tp-flash-settings * {
+        scroll-behavior: auto !important;
+        animation: none !important;
+        transition: none !important;
+    }
+}
