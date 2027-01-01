@@ -321,7 +321,7 @@ export class NativeDerivBotEngine {
 
                 let contractType = config.contractType;
                 let barrier = config.barrier;
-                const cooldownMs = Math.max(0, Math.min(30000, Number(config.scanCooldownMs ?? 3000)));
+                const cooldownMs = config.botId === 'over-two' ? 0 : Math.max(0, Math.min(30000, Number(config.scanCooldownMs ?? 3000)));
                 const cooldownRemaining = NativeDerivBotEngine.lastScanAt + cooldownMs - Date.now();
                 if (cooldownRemaining > 0) {
                     publish('analyzing', `COOLDOWN · Next bounded scan can start in ${Math.ceil(cooldownRemaining / 1000)}s.`);
