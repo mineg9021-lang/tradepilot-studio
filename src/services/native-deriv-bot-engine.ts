@@ -266,7 +266,9 @@ export class NativeDerivBotEngine {
         let stake = config.stake;
         // Over 2 remains a Digit Over 2 contract. The requested live entry trigger is digit 1 or 2; settlement above barrier 2 is still required to win.
         let analysisAttempts = 0;
-        const maximumAnalysisAttempts = Math.max(1, Math.min(40, Math.floor(config.maxScanCycles ?? 20)));
+        const maximumAnalysisAttempts = config.maxScanCycles !== undefined
+            ? Math.max(1, Math.min(40, Math.floor(config.maxScanCycles)))
+            : config.botId === 'over-two' ? Number.POSITIVE_INFINITY : 20;
         let latestDigit = -1;
         let targetDigit: number | undefined;
         let marketDirection: NativeBotUpdate['marketDirection'] = 'sideways';
